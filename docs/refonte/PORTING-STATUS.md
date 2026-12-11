@@ -37,7 +37,7 @@
 | `magicpotions` | Potions | 8 | 702 | 6.9 |  | legacy |
 | `math101` | Math101: Addition, Math101: All operations, Math101: Division, Math101: Multiplication, Math101: Substraction | 18 | 1035 | 5.8 |  | legacy |
 | `memory` | Memory, MemoryLetters, MemoryNumbers, OpenMemory, OpenMemoryLetters, OpenMemoryNumbers | 15 | 1095 | 0.5 |  | legacy |
-| `moles` | WhacAMole | 7 | 685 | 0.3 |  | legacy |
+| `moles` | WhacAMole | 7 | 685 | 0.3 |  | **porté** (`v2/games/moles`, variantes BIBOULE et USERP) ; écarts : limiteur et zones d'intérêt (AOI) v1 non portés, couleur de jauge non lue, jauge « fantôme » v1 (taupe tapée à sa sortie suivante sans regard) supprimée ; ressources 306 → 163 Ko (WAV non convertis) |
 | `ninja` | Ninja | 7 | 604 | 0.1 |  | **porté** (`v2/games/ninja`, 10 variantes) ; écarts : bug v1 de `DYNAMIC_HORIZONTAL` corrigé (la cible sortait sous l'écran dans ~40 % des cas en 1920×1080 : ordonnée lue sur `layoutX`), limiteur v1 non porté, jauge sans les réglages de couleur/taille ; son 157 → 12 Ko, vignette 133 → 21 Ko |
 | `opinions` | Opinions | 6 | 330 | 5.2 | vide | legacy |
 | `order` | Order | 6 | 378 | 0.0 |  | legacy |
