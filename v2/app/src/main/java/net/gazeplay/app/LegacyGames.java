@@ -21,12 +21,12 @@ record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, Strin
     private static final Logger log = LoggerFactory.getLogger(LegacyGames.class);
 
     /**
-     * The 1.x games of the distribution at {@code home} (if any), minus those {@code ported} provides.
+     * The 1.x games of the distribution at {@code home} (if any), minus those {@code ported} provides, for the
+     * default profile. Reads the distribution (its manifest, {@code lib/}): never on the JavaFX thread.
      *
      * @param manifestRequired whether the distribution must come with its SHA-256 manifest (shipped one)
      */
-    static Optional<LegacyGames> locate(Optional<Path> home, boolean manifestRequired, GameCatalog ported,
-                                        String user) {
+    static Optional<LegacyGames> locate(Optional<Path> home, boolean manifestRequired, GameCatalog ported) {
         Optional<LegacyInstallation> installation = home.flatMap(path -> LegacyInstallation.at(path, manifestRequired));
         if (installation.isEmpty()) {
             log.info("No GazePlay 1.x distribution in {}: only the ported games are available", home);
@@ -35,11 +35,16 @@ record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, Strin
         LegacyCatalog remaining = LegacyCatalog.load().without(ported.games().stream()
             .map(GameDescriptor::legacyName).filter(name -> !name.isEmpty()).toList());
         log.info("{} GazePlay 1.x games run by {}", remaining.games().size(), installation.get().home());
+        return Optional.of(new LegacyGames(installation.get(), remaining, null));
+    }
+
+    /** The same games for the profile {@code user} (null: default profile). No I/O. */
+    LegacyGames forUser(String user) {
         String profile = user;
         if (user != null && !LegacyLaunch.isValidUser(user)) {
             log.warn("Ignored profile name {}: not a simple name; GazePlay 1.x games use the default profile", user);
             profile = null;
         }
-        return Optional.of(new LegacyGames(installation.get(), remaining, profile));
+        return new LegacyGames(installation, catalog, profile);
     }
 }

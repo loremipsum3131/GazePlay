@@ -56,8 +56,15 @@ public final class GazePlayApplication extends Application {
     private ProfileScreen.Choice defaultChoice;
     private List<ProfileScreen.Choice> choices = List.of();
     private KeyCode quitKey = KeyCode.Q;
+    /** The v2 games, found by {@link #init()}. */
+    private GameCatalog catalog;
+    /** The GazePlay 1.x games not ported yet, for the default profile, found by {@link #init()}. */
+    private Optional<LegacyGames> legacyGames = Optional.empty();
 
-    /** Reads the profiles and their settings: launcher thread, never the JavaFX thread (I/O). */
+    /**
+     * Reads the profiles and their settings, the game catalog and the GazePlay 1.x distribution (its manifest,
+     * {@code lib/}): launcher thread, never the JavaFX thread (I/O).
+     */
     @Override
     public void init() {
         Launcher.LaunchOptions launch = options;
@@ -75,6 +82,11 @@ public final class GazePlayApplication extends Application {
                 .toList();
             log.info("{} profiles: the player chooses", choices.size());
         }
+        catalog = GameCatalog.discover(getClass().getClassLoader());
+        log.info("{} games found", catalog.games().size());
+        // A location given explicitly (development) may have no manifest; the shipped legacy/ must have one.
+        boolean manifestRequired = isBlank(System.getProperty(LEGACY_HOME_PROPERTY));
+        legacyGames = LegacyGames.locate(legacyHome(), manifestRequired, catalog);
     }
 
     @Override
@@ -131,12 +143,8 @@ public final class GazePlayApplication extends Application {
             settings.game().fixationLength().toMillis(), settings.game().locale());
 
         BundleTranslations texts = texts(settings);
-        GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
-        log.info("{} games found", catalog.games().size());
-        // A location given explicitly (development) may have no manifest; the shipped legacy/ must have one.
-        boolean manifestRequired = isBlank(System.getProperty(LEGACY_HOME_PROPERTY));
-        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), manifestRequired, catalog,
-            profile.profile().name());
+        // Found in init(), off the JavaFX thread; only the profile name changes here.
+        Optional<LegacyGames> legacy = legacyGames.map(games -> games.forUser(profile.profile().name()));
 
         if (running != null
             && sameTracker(trackerSetting(withOverride(firstProfile.settings(), launch), launch), trackerSetting)) {
