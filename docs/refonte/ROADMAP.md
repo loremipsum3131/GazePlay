@@ -58,11 +58,11 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 1 — Nouveau socle de build
 
-- ◐ Build autonome `v2/` (ADR-0009) : Gradle 9.9.4 (wrapper avec SHA-256) + Kotlin DSL, `v2/gradle/libs.versions.toml`, `v2/build-logic/` — conventions `gazeplay.java-conventions` et `gazeplay.javafx-conventions` en place ; `gazeplay.game` et `gazeplay.packaging` à venir (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
+- ◐ Build autonome `v2/` (ADR-0009) : Gradle 9.9.4 (wrapper avec SHA-256) + Kotlin DSL, `v2/gradle/libs.versions.toml`, `v2/build-logic/` — conventions `gazeplay.java-conventions`, `gazeplay.javafx-conventions`, `gazeplay.game` et `gazeplay.packaging` en place (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
 - ☑ Java 25 LTS (toolchain auto-provisionnée, `-Xlint:all -Werror`, Error Prone, Spotless, JaCoCo) + JavaFX 25.0.5.1 au catalogue (ADR-0001) ; Spotless (format), Error Prone ou PMD bloquant sur le nouveau code, JaCoCo
 - ☑ `v2/gradle/verification-metadata.xml` (SHA-256 de 163 composants, vérifié à froid), configuration cache, build cache, dépôts centralisés (`FAIL_ON_PROJECT_REPOS`)
 - ◐ Squelette `platform/gaze-api` ; inclusion automatique de `games/*` ; `app`, `sdk`, `core` et règles de dépendance vérifiées à venir
-- ☐ Packaging `jlink` + `jpackage` sur les 3 OS (d'abord en empaquetant l'app v1), matrice CI, artefacts
+- ◐ Packaging `jlink` + `jpackage` (convention `gazeplay.packaging`, ADR-0006) : runtime minimal (modules JDK mesurés par `jdeps` et revérifiés à chaque empaquetage, JavaFX lié depuis les jmods OpenJFX téléchargés en HTTPS avec SHA-256 vérifié), image, `.deb` + `.tar.gz` (Linux x64), `.msi` (Windows x64), `.dmg` (macOS arm64 et x64), `SHA256SUMS` ; natifs Tobii seulement sous Windows x64 et Linux x64 ; distribution 1.x optionnelle dans `legacy/` (`-PlegacyDistribution`) avec manifeste SHA-256. CI `.github/workflows/v2.yml` (check sur 3 OS, installeurs en artefacts). Vérifié sous Linux (image lancée, jeu 1.x lancé depuis l'image) ; **Windows et macOS : à valider au premier passage de la CI**
 - ☐ Signature Windows / notarisation macOS dans `release.yml` (secrets à fournir)
 
 **Sortie** : un installeur v1 produit par la nouvelle chaîne sur chaque OS, plus petit, signé.
@@ -89,7 +89,7 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 - ◐ `app` : composition sans Spring, CLI picocli compatible v1 (`--game` accepte l'id v2 ou le nom v1, `--variant`), menu par catégories (clic, comme v1), écran de variantes générique, touche de sortie `QUIT_KEY`, alerte unique « tracker indisponible », avis si le tracker configuré n'est pas pris en charge — reste : réglages, profils, écrans de stats, défilement du menu ; choix du jeu au regard avec jauge et défilement au regard (décision du 2026-12-11), bouton Accueil au clic seul
 - ☑ Lancement **in-process** avec `GameScope` + test de fuite automatique (`GameHarness` : scope vide, cibles désinscrites, jeu récupérable par le GC)
 - ◐ `legacy-bridge` (ADR-0010, proposée) : les 72 jeux v1 non portés apparaissent dans le menu v2 et sont lancés avec la distribution 1.x dans leur propre processus. Le shell attend la fin de toute l'arborescence de processus, la boîte de variantes 1.x comprise. Vérifié sous Linux, en mode souris. Restent :
-  - embarquer `legacy/` dans les installeurs, avec un manifeste SHA-256 vérifié avant lancement ;
+  - ☑ embarquer `legacy/` dans les installeurs, avec un manifeste SHA-256 vérifié avant lancement (`legacy.sha256`, vérifié au démarrage puis avant chaque lancement, hors thread FX) ;
   - valider sur Tobii, sous Windows et sous Linux (deux clients Stream Engine, DLL dans `LocalAppData`) ;
   - vérifier sous macOS.
 - ◐ SDK : images de l'utilisateur (`userImages`) ☑ ; reste le limiteur de partie (score / temps) de la v1, la priorité d'affichage des jeux, l'heure d'entrée dans `NodeGazeHandler` (jeux v1 qui lisent `GazeEvent.getTime()`)

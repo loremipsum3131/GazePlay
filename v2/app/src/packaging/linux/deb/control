@@ -1,0 +1,11 @@
+Package: APPLICATION_PACKAGE
+Version: APPLICATION_VERSION_WITH_RELEASE
+Section: APPLICATION_SECTION
+Maintainer: APPLICATION_MAINTAINER
+Priority: optional
+Architecture: APPLICATION_ARCH
+Provides: APPLICATION_PACKAGE
+Description: APPLICATION_DESCRIPTION
+Depends: libc6, libstdc++6, libgcc-s1, zlib1g, libgtk-3-0, libgl1, libxxf86vm1, libxtst6, libfreetype6, libfontconfig1, libasound2, libavcodec61 | libavcodec60 | libavcodec59 | libavcodec58, libavformat61 | libavformat60 | libavformat59 | libavformat58, xdg-utils
+Installed-Size: APPLICATION_INSTALLED_SIZE
+APPLICATION_HOMEPAGE
