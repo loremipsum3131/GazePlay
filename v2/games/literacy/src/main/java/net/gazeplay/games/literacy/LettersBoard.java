@@ -40,8 +40,6 @@ final class LettersBoard {
 
     /** v1 {@code QUESTION_LENGTH} default (not among the v2 settings): the question stays this long, then drops. */
     static final Duration QUESTION_LENGTH = Duration.ofSeconds(5);
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_STYLE = " -fx-progress-color: YELLOW";
     /** v1 font of the question and of the letters (the system default font when it is not installed). */
     private static final String FONT = "Tsukushi A Round Gothic Bold";
     /** v1 picture folder ({@code Utils.getImagesSubdirectory("blocs")}), default images when empty. */
@@ -221,7 +219,7 @@ final class LettersBoard {
             letter.setMouseTransparent(true);
             stack.setPickOnBounds(false);
             gauge.setMouseTransparent(true);
-            gauge.setStyle(GAUGE_STYLE);
+            gauge.setStyle(context.settings().progressBarStyle());
             gauge.getStyleClass().add("literacy-gauge");
             node.getChildren().addAll(stack, gauge);
             dim = context.scope().animate(
