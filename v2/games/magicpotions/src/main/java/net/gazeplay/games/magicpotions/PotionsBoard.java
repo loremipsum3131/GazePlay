@@ -8,7 +8,6 @@ import javafx.animation.TranslateTransition;
 import javafx.collections.ObservableList;
 import javafx.scene.Group;
 import javafx.scene.Node;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -24,11 +23,8 @@ import net.gazeplay.games.magicpotions.logic.Hue;
 import net.gazeplay.games.magicpotions.logic.PotionMix;
 import net.gazeplay.games.magicpotions.logic.Primary;
 import net.gazeplay.games.magicpotions.logic.TableLayout;
-import net.gazeplay.gaze.GazeEventType;
-import net.gazeplay.sdk.DwellRegistration;
-import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameContext;
-import net.gazeplay.sdk.GazeRegistration;
+import net.gazeplay.sdk.ProgressButton;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -72,8 +68,6 @@ final class PotionsBoard {
     static final Duration TASTE = POUR;
     /** v1: the explosion fades out in 4 s, then a new round. */
     static final Duration EXPLOSION_FADE = Duration.seconds(4);
-    /** v1 {@code ProgressButton}: gauge shown at half opacity from the entry. */
-    private static final double GAUGE_OPACITY = 0.5;
     /** v1: a chosen potion stays at 30 % opacity. */
     private static final double CHOSEN_OPACITY = 0.3;
 
@@ -85,7 +79,7 @@ final class PotionsBoard {
     private final Timeline fade;
     private final Map<Primary, Group> potions = new EnumMap<>(Primary.class);
     private final Map<Primary, StackPane> buttons = new EnumMap<>(Primary.class);
-    private final List<GazeRegistration> registrations = new ArrayList<>();
+    private final List<ProgressButton> progressButtons = new ArrayList<>();
 
     private Brew brew;
     private Ellipse brewColour;
@@ -113,8 +107,8 @@ final class PotionsBoard {
             tastes.get(colour).stop();
         }
         fade.stop();
-        registrations.forEach(GazeRegistration::close);
-        registrations.clear();
+        progressButtons.forEach(ProgressButton::disarm);
+        progressButtons.clear();
         potions.clear();
         buttons.clear();
         ObservableList<Node> children = context.root().getChildren();
@@ -163,8 +157,8 @@ final class PotionsBoard {
     }
 
     /**
-     * v1 {@code Potion}: a group holding a {@code ProgressButton}, i.e. an invisible circle (radius never set), the
-     * picture fitted in its box with a drop shadow, and the gauge.
+     * v1 {@code Potion}: a group holding a {@code ProgressButton}, i.e. an invisible circle (radius never set, so the
+     * gauge gets a minimum size of 0), the picture fitted in its box with a drop shadow, and the gauge.
      */
     private Group potion(Primary colour) {
         String name = colour.name().toLowerCase(Locale.ROOT);
@@ -182,40 +176,19 @@ final class PotionsBoard {
         picture.setEffect(shadow);
         picture.setMouseTransparent(true);
 
-        ProgressIndicator gauge = new ProgressIndicator(0);
-        gauge.setMouseTransparent(true);
-        gauge.setOpacity(0);
-        gauge.setStyle(context.settings().progressBarStyle());
-        // v1 sizeProgressIndicator: radius x PROGRESS_BAR_SIZE / 50, with a radius of 0.
-        gauge.setMinSize(0, 0);
-        gauge.getStyleClass().add(GAUGE_STYLE);
-        gauge.setId(GAUGE_STYLE + "-" + name);
-
-        Circle circle = new Circle();
-        circle.setFill(Color.LIGHTGREY);
-        StackPane button = new StackPane(circle, picture, gauge);
+        ProgressButton progressButton = new ProgressButton(context, picture);
+        progressButton.gauge().getStyleClass().add(GAUGE_STYLE);
+        progressButton.gauge().setId(GAUGE_STYLE + "-" + name);
+        StackPane button = progressButton.node();
         button.setTranslateX(layout.potionX(colour));
         button.setTranslateY(layout.potionY());
         button.getStyleClass().add(POTION_STYLE);
         button.setId(POTION_STYLE + "-" + name);
 
-        // v1 ProgressButton.assignIndicatorUpdatable: 300 ms, then the fixation length.
-        DwellRegistration dwell = context.gaze().onDwell(button,
-            DwellSpec.button(context.settings().fixationLength()), () -> chosen(colour));
-        gauge.progressProperty().bind(dwell.progressProperty());
-        // v1: the gauge appears at the entry (before the 300 ms delay) and hides at the exit, while in use.
-        GazeRegistration shown = context.gaze().onGaze(button, (type, x, y) -> {
-            if (button.isDisable()) {
-                return;
-            }
-            if (type == GazeEventType.ENTERED) {
-                gauge.setOpacity(GAUGE_OPACITY);
-            } else if (type == GazeEventType.EXITED) {
-                gauge.setOpacity(0);
-            }
-        });
-        registrations.add(dwell);
-        registrations.add(shown);
+        // v1 ProgressButton.assignIndicatorUpdatable: 300 ms, then the fixation length; the gauge appears at the
+        // entry (before the 300 ms delay) and hides at the exit.
+        progressButton.arm(() -> chosen(colour));
+        progressButtons.add(progressButton);
 
         Group potion = new Group(button);
         potions.put(colour, potion);

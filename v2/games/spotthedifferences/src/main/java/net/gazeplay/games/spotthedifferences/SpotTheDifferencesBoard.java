@@ -1,7 +1,6 @@
 package net.gazeplay.games.spotthedifferences;
 
 import javafx.geometry.Pos;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
@@ -17,11 +16,9 @@ import net.gazeplay.games.spotthedifferences.logic.DifferenceGaze;
 import net.gazeplay.games.spotthedifferences.logic.Puzzle;
 import net.gazeplay.games.spotthedifferences.logic.Puzzles;
 import net.gazeplay.games.spotthedifferences.logic.Score;
-import net.gazeplay.gaze.GazeEventType;
-import net.gazeplay.sdk.DwellRegistration;
-import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameContext;
 import net.gazeplay.sdk.GazeRegistration;
+import net.gazeplay.sdk.ProgressButton;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -54,13 +51,6 @@ final class SpotTheDifferencesBoard {
     private static final String NEXT_IMAGE = "images/next.png";
     /** v1 {@code playWinTransition(200, ...)}. */
     private static final Duration WIN_DELAY = Duration.ofMillis(200);
-    /** v1 {@code ProgressButton}: opacity of the gauge while the button is looked at. */
-    private static final double GAUGE_OPACITY = 0.5;
-    /**
-     * Radius of the v1 {@code ProgressButton} disc: never set by this game, so the disc is invisible and the gauge
-     * gets a minimum size of 0 ({@code sizeProgressIndicator}: radius x size / 50).
-     */
-    private static final double NEXT_DISC_RADIUS = 0;
 
     private final GameContext context;
     private final ImageView leftImage = new ImageView();
@@ -124,43 +114,24 @@ final class SpotTheDifferencesBoard {
         return text;
     }
 
-    /** v1 {@code ProgressButton} with the "next" picture, {@code assignIndicatorUpdatable(event -> launch())}. */
+    /**
+     * v1 {@code ProgressButton} with the "next" picture, {@code assignIndicatorUpdatable(event -> launch())}. The
+     * disc's radius is never set by this game, so the disc is invisible and the gauge gets a minimum size of 0.
+     */
     private StackPane nextButton() {
-        Circle disc = new Circle(NEXT_DISC_RADIUS, Color.LIGHTGREY);
         double size = height / 8;
         ImageView image = new ImageView(context.assets().image(NEXT_IMAGE, size, size));
         image.setFitHeight(size);
         image.setFitWidth(size);
-        image.setMouseTransparent(true);
 
-        ProgressIndicator gauge = new ProgressIndicator(0);
-        gauge.setMouseTransparent(true);
-        gauge.setOpacity(0);
-        gauge.setStyle(context.settings().progressBarStyle());
-        double gaugeSize = NEXT_DISC_RADIUS * context.settings().progressBarSize() / 50;
-        gauge.setMinSize(gaugeSize, gaugeSize);
-        gauge.getStyleClass().add(GAUGE_STYLE);
-
-        StackPane button = new StackPane(disc, image, gauge);
+        ProgressButton progressButton = new ProgressButton(context, image);
+        progressButton.gauge().getStyleClass().add(GAUGE_STYLE);
+        StackPane button = progressButton.node();
         button.setId(NEXT_ID);
         button.setLayoutX(width / 2 - size / 2);
         button.setLayoutY(height - 1.1 * size);
-
         // v1 ProgressButton.assignIndicatorUpdatable: 300 ms, then the fixation length, once per visit.
-        DwellRegistration dwell = context.gaze().onDwell(button,
-            DwellSpec.button(context.settings().fixationLength()), () -> {
-                gauge.setOpacity(0);
-                launch();
-            });
-        gauge.progressProperty().bind(dwell.progressProperty());
-        // v1: the gauge appears at the entry (before the 300 ms delay) and hides at the exit or at the end.
-        context.gaze().onGaze(button, (type, x, y) -> {
-            if (type == GazeEventType.ENTERED) {
-                gauge.setOpacity(GAUGE_OPACITY);
-            } else if (type == GazeEventType.EXITED) {
-                gauge.setOpacity(0);
-            }
-        });
+        progressButton.arm(this::launch);
         return button;
     }
 
