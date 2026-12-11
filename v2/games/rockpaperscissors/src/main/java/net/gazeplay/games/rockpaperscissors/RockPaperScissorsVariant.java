@@ -1,10 +1,12 @@
 package net.gazeplay.games.rockpaperscissors;
 
+import net.gazeplay.sdk.GroupedVariant;
+
 /**
  * v1 {@code RockPaperScissorsGameVariant}, same names and order. Labels: {@code variant.<NAME>}, made of the v1 tab
  * ({@code Hide} / {@code Visible}) and the v1 label; the label alone ({@code playoff.<NAME>}) is shown in the game.
  */
-public enum RockPaperScissorsVariant {
+public enum RockPaperScissorsVariant implements GroupedVariant {
     HIDE_BO3(false, 2),
     HIDE_BO5(false, 3),
     HIDE_BO7(false, 4),
@@ -29,5 +31,11 @@ public enum RockPaperScissorsVariant {
     /** Rounds the player (or, hidden, the opponent) must win to end the game (v1 {@code getNbRounds()}). */
     public int roundsToWin() {
         return roundsToWin;
+    }
+
+    /** v1 tabs of the variant dialog: Hide, Visible. */
+    @Override
+    public String group() {
+        return opponentVisible ? "VISIBLE" : "HIDE";
     }
 }
