@@ -11,7 +11,8 @@ import net.gazeplay.sdk.NoVariant;
  * looking at a difference for a second circles it in red on both pictures. Finding all the differences of a puzzle
  * ends the round with the win transition; the "next" button skips to the next puzzle. No variant.
  */
-@GazePlayGame(id = "spotthedifferences", legacyName = "SpotDifference", category = GameCategory.SELECTION)
+@GazePlayGame(id = "spotthedifferences", legacyName = "SpotDifference",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS})
 public final class SpotTheDifferencesGame implements Game<NoVariant> {
 
     @Override
