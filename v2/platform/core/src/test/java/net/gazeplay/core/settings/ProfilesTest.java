@@ -46,7 +46,7 @@ class ProfilesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "..", "../x", "a/b", "a\\b", ".hidden", "-x", "a..b", "Léo.", "Léo ", "CON",
-        "nul", "com1.txt", "LPT9", "a:b", "a\nb", "a*b", "a\"b", "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcde"})
+        "nul", "com1.txt", "LPT9", "COM¹", "LPT².txt", "¹x", "a⅓", "a:b", "a\nb", "a*b", "a\"b", "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcde"})
     void otherNamesAreRefused(String name) {
         assertThat(Profiles.isValidName(name)).isFalse();
         assertThat(Profiles.named(home, name)).isEmpty();

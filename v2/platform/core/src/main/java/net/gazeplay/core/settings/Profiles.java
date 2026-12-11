@@ -32,10 +32,11 @@ public final class Profiles {
 
     private static final Logger log = LoggerFactory.getLogger(Profiles.class);
     /**
-     * A simple name: letters, digits, space and {@code _'().-}, starting with a letter, a digit or {@code _}
-     * (same rule as the GazePlay 1.x bridge, {@code LegacyLaunch.isValidUser}).
+     * A simple name: letters, decimal digits, space and {@code _'().-}, starting with a letter, a digit or
+     * {@code _} (same rule as the GazePlay 1.x bridge, {@code LegacyLaunch.isValidUser}). Decimal digits only:
+     * superscript digits would let through {@code COM¹} or {@code LPT²}, which Windows reserves too.
      */
-    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_][\\p{L}\\p{N} _'().-]{0,63}");
+    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{Nd}_][\\p{L}\\p{Nd} _'().-]{0,63}");
     /** Names Windows reserves for devices, whatever the extension. */
     private static final Set<String> WINDOWS_DEVICES = Set.of("CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
