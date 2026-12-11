@@ -11,7 +11,8 @@ import net.gazeplay.sdk.NoVariant;
  * words, fingers, dice and money. Gameplay identical to v1 ({@code flowerOfNumbers.FlowerOfNumbersGame}). The v1
  * categories were selection, logic and maths; the menu shows the first one.
  */
-@GazePlayGame(id = "flowerofnumbers", legacyName = "FlowerOfNumbers", category = GameCategory.SELECTION)
+@GazePlayGame(id = "flowerofnumbers", legacyName = "FlowerOfNumbers",
+    category = {GameCategory.SELECTION, GameCategory.LOGIC_MATHS})
 public final class FlowerOfNumbersGame implements Game<NoVariant> {
 
     @Override
