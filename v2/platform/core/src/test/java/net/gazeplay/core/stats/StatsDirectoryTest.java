@@ -264,6 +264,48 @@ class StatsDirectoryTest {
         assertThat(new StatsDirectory(temp.resolve("none")).deleteAll()).isZero();
     }
 
+    /** A save queued while a long read runs is written at close, and the read is interrupted. */
+    @Test
+    void aSaveSubmittedBehindASlowReadIsWrittenAtClose() throws Exception {
+        StatsService service = new StatsService(new StatsDirectory(statistics()));
+        java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
+        var slowRead = service.submit(() -> {
+            reading.countDown();
+            Thread.sleep(TimeUnit.MINUTES.toMillis(5));
+            return "never";
+        });
+        assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
+        var saved = service.save(SessionFormatTest.sample());
+        var queuedRead = service.list();
+
+        long start = System.nanoTime();
+        service.close();
+
+        assertThat(TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start)).isLessThan(20);
+        assertThat(saved).isCompleted();
+        assertThat(saved.get()).exists();
+        assertThat(slowRead).isCancelled();
+        assertThat(queuedRead).isCancelled();
+    }
+
+    @Test
+    void cancelledReadsLeaveTheServiceUsable() throws Exception {
+        try (StatsService service = new StatsService(new StatsDirectory(statistics()))) {
+            java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
+            var slowRead = service.submit(() -> {
+                reading.countDown();
+                Thread.sleep(TimeUnit.MINUTES.toMillis(5));
+                return "never";
+            });
+            assertThat(reading.await(10, TimeUnit.SECONDS)).isTrue();
+
+            service.cancelReads();
+
+            assertThat(slowRead).isCancelled();
+            assertThat(service.list().get(10, TimeUnit.SECONDS)).isEmpty();
+        }
+    }
+
     @Test
     void theServiceRunsEverythingInOrderOffTheCallingThread() throws Exception {
         StatsService service = new StatsService(new StatsDirectory(statistics()));

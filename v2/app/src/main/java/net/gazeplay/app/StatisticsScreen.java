@@ -465,10 +465,14 @@ final class StatisticsScreen implements AutoCloseable {
         });
     }
 
-    /** Stops the replay; late background results are ignored. */
+    /**
+     * Stops the replay and cancels the reads in progress (list, game, heat map); late background results are
+     * ignored. An export or a deletion already asked for still completes.
+     */
     @Override
     public void close() {
         closed = true;
+        statistics.cancelReads();
         replayTimer.stop();
         heat.setImage(null);
         shown = null;
