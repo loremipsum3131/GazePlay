@@ -1,11 +1,13 @@
 package net.gazeplay.games.egg;
 
+import net.gazeplay.sdk.GroupedVariant;
+
 /**
  * Number of fixations before the egg hatches, and whether the shell shrinks at each step (v1
  * {@code EggGameVariantGenerator}: {@code IntStringGameVariant(steps, "Classic" | "ImageShrink")}, same order).
  * Labels: {@code variant.<NAME>}.
  */
-public enum EggVariant {
+public enum EggVariant implements GroupedVariant {
     CLASSIC_2(2, false),
     CLASSIC_3(3, false),
     CLASSIC_4(4, false),
@@ -31,5 +33,11 @@ public enum EggVariant {
     /** Whether the shell shrinks at each step (v1 {@code "ImageShrink"}). */
     public boolean shrink() {
         return shrink;
+    }
+
+    /** v1 tabs of the variant dialog: Classic, ImageShrink. */
+    @Override
+    public String group() {
+        return shrink ? "IMAGE_SHRINK" : "CLASSIC";
     }
 }
