@@ -29,9 +29,10 @@ public final class Launcher implements Callable<Integer> {
     @Option(names = "--tracker", description = "Override EYE_TRACKER: mouse_control, tobii.")
     String tracker;
 
-    @Option(names = "--gaze-cursor", description = "The mouse pointer is moved by the gaze through another program "
-        + "(TD Control, Eye Control): the in-game home button asks for a confirmation. Same as GAZE_DRIVEN_CURSOR=true.")
-    boolean gazeCursor;
+    @Option(names = "--gaze-cursor", arity = "0..1", fallbackValue = "true", description = "The mouse pointer is moved "
+        + "by the gaze through another program (TD Control): menu tiles ignore its clicks and the in-game home button "
+        + "asks for a confirmation (true) or is replaced by the quit key (keyboard). Same as GAZE_DRIVEN_CURSOR.")
+    String gazeCursor;
 
     @Option(names = "--windowed", description = "Start in a window instead of full screen.")
     boolean windowed;
@@ -90,7 +91,7 @@ public final class Launcher implements Callable<Integer> {
      *                {@link #v2Variant()} gives the variant name for v2 games
      */
     record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
-                         boolean gazeCursor) {
+                         String gazeCursor) {
 
         String v2Variant() {
             return v1Variant(variant);

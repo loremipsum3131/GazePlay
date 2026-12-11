@@ -41,8 +41,10 @@ class LegacySettingsReaderTest {
 
     @Test
     void readsTheGazeDrivenCursorOption() throws IOException {
-        assertThat(read("").gazeDrivenCursor()).isFalse();
-        assertThat(read("GAZE_DRIVEN_CURSOR=true\n").gazeDrivenCursor()).isTrue();
+        assertThat(read("").gazeCursor()).isEqualTo(AppSettings.GazeCursor.OFF);
+        assertThat(read("GAZE_DRIVEN_CURSOR=true\n").gazeCursor()).isEqualTo(AppSettings.GazeCursor.CONFIRM);
+        assertThat(read("GAZE_DRIVEN_CURSOR=keyboard\n").gazeCursor()).isEqualTo(AppSettings.GazeCursor.KEYBOARD);
+        assertThat(read("GAZE_DRIVEN_CURSOR=maybe\n").gazeDrivenCursor()).isFalse();
     }
 
     @Test

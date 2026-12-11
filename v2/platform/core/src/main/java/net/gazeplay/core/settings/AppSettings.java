@@ -11,22 +11,51 @@ import java.util.Objects;
  * @param eyeTracker {@code EYE_TRACKER}: {@code mouse_control}, {@code tobii} or {@code eyetribe}
  * @param quitKey    {@code QUIT_KEY}: name of the JavaFX {@code KeyCode} that leaves a game, default {@code Q}
  * @param filesDirectory {@code FILE_DIR}: the user's files (images...), default {@code ~/GazePlay/files}
- * @param gazeDrivenCursor {@code GAZE_DRIVEN_CURSOR} (v2 only, ignored by v1), default false: the mouse pointer is
- *                         moved by the user's gaze through another program (Tobii Dynavox TD Control, Windows
- *                         Eye Control...), which may also click where the user looks. The in-game home button
- *                         then asks for a confirmation elsewhere on the screen, so that a gaze resting in its
- *                         corner never leaves the game.
+ * @param gazeCursor {@code GAZE_DRIVEN_CURSOR} (v2 only, ignored by v1), default {@link GazeCursor#OFF}: whether
+ *                   the mouse pointer is moved by the user's gaze through another program (Tobii Dynavox TD
+ *                   Control), which may also click where the user looks
  */
 public record AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
-                          boolean gazeDrivenCursor) {
+                          GazeCursor gazeCursor) {
+
+    /**
+     * Pointer moved by the gaze through another program that may click after a fixation ({@code GAZE_DRIVEN_CURSOR}).
+     * Menu tiles then ignore clicks (GazePlay's own fixation selects, armed only after the gaze left the tile):
+     * a click of that program after GazePlay's selection would otherwise select on the next screen.
+     */
+    public enum GazeCursor {
+        /** {@code false} (default): a real mouse, or a pointer that never clicks by itself. */
+        OFF,
+        /** {@code true}: the in-game home button asks for a confirmation elsewhere on the screen. */
+        CONFIRM,
+        /** {@code keyboard}: no in-game home button, the quit key only (users who cannot read a confirmation). */
+        KEYBOARD;
+
+        /** The value of {@code GAZE_DRIVEN_CURSOR} (false when missing or unknown). */
+        public static GazeCursor parse(String value) {
+            if (value == null) {
+                return OFF;
+            }
+            return switch (value.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "true", "confirm" -> CONFIRM;
+                case "keyboard" -> KEYBOARD;
+                default -> OFF;
+            };
+        }
+    }
 
     /** Settings without a gaze-driven cursor. */
     public AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory) {
-        this(game, eyeTracker, quitKey, filesDirectory, false);
+        this(game, eyeTracker, quitKey, filesDirectory, GazeCursor.OFF);
     }
 
-    /** The same settings with {@link #gazeDrivenCursor()} set (command-line override). */
-    public AppSettings withGazeDrivenCursor(boolean value) {
+    /** Whether the pointer is moved by the gaze through another program. */
+    public boolean gazeDrivenCursor() {
+        return gazeCursor != GazeCursor.OFF;
+    }
+
+    /** The same settings with {@link #gazeCursor()} set (command-line override). */
+    public AppSettings withGazeCursor(GazeCursor value) {
         return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value);
     }
 
@@ -35,5 +64,6 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         Objects.requireNonNull(eyeTracker, "eyeTracker");
         Objects.requireNonNull(quitKey, "quitKey");
         Objects.requireNonNull(filesDirectory, "filesDirectory");
+        Objects.requireNonNull(gazeCursor, "gazeCursor");
     }
 }

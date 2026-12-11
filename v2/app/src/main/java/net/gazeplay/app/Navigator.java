@@ -49,7 +49,9 @@ import java.util.stream.Stream;
  * (ADR-0004): names, variants and thumbnails come from each game's descriptor and resources.
  * <p>
  * Choosing a game (menu, variants, back) works by click or by gaze fixation, so that a player can choose
- * alone (product decision of 2026-12-11; v1 was click only). The in-game home button stays click only:
+ * alone (product decision of 2026-12-11; v1 was click only). With a gaze-driven cursor (GAZE_DRIVEN_CURSOR),
+ * tiles are selected by fixation only and the home button asks for a confirmation or is replaced by the quit
+ * key. Otherwise the in-game home button stays click only:
  * a gaze following a target into a corner must never leave the game. Every gaze registration of a screen
  * lives in that screen's scope and is released when leaving it.
  * <p>
@@ -164,12 +166,14 @@ final class Navigator {
         area.getStyleClass().add("game-area");
         // Click only: a gaze following a target into this corner must never leave the game.
         StackPane screen = new StackPane(area);
-        Node home = tile(texts.text("game.home"), null,
-            settings.gazeDrivenCursor() ? () -> askToLeave(screen) : this::leaveGame, false);
-        home.getStyleClass().add("home-button");
-        StackPane.setAlignment(home, Pos.TOP_RIGHT);
-        StackPane.setMargin(home, new Insets(12));
-        screen.getChildren().add(home);
+        if (settings.gazeCursor() != AppSettings.GazeCursor.KEYBOARD) {
+            Node home = tile(texts.text("game.home"), null,
+                settings.gazeDrivenCursor() ? () -> askToLeave(screen) : this::leaveGame, false);
+            home.getStyleClass().add("home-button");
+            StackPane.setAlignment(home, Pos.TOP_RIGHT);
+            StackPane.setMargin(home, new Insets(12));
+            screen.getChildren().add(home);
+        }
         homeConfirmation.reset();
         content.getChildren().setAll(screen);
         // The game area must have its final size before the game builds itself.
@@ -180,7 +184,9 @@ final class Navigator {
         session.setOnRoundEnd(() -> roundEnded(game, variant));
         try {
             session.start();
-            home.toFront();
+            // The home button above the game (absent when the quit key is the only way out).
+            screen.getChildren().stream().filter(node -> node.getStyleClass().contains("home-button"))
+                .toList().forEach(Node::toFront);
         } catch (RuntimeException e) {
             log.error("Game {} failed to start", game.id(), e);
             leaveGame();
@@ -289,15 +295,20 @@ final class Navigator {
      * the bottom of the screen, far from its corner, available for {@link HomeConfirmation#WINDOW}.
      */
     private void askToLeave(StackPane screen) {
-        if (homeConfirmation.offered(System.nanoTime())) {
+        long now = System.nanoTime();
+        if (homeConfirmation.offered(now)) {
             return;
         }
-        homeConfirmation.ask(System.nanoTime());
+        homeConfirmation.ask(now);
+        // Counted only once the pointer has come onto it: it appears far from the pointer, so a click of the
+        // gaze-driving program needs a gaze that went there on purpose.
+        boolean[] reached = {false};
         Node confirm = tile(texts.text("game.leaveConfirm"), null, () -> {
-            if (homeConfirmation.confirm(System.nanoTime())) {
+            if (reached[0] && homeConfirmation.confirm(System.nanoTime())) {
                 leaveGame();
             }
         }, false);
+        confirm.addEventHandler(MouseEvent.MOUSE_ENTERED, event -> reached[0] = true);
         confirm.getStyleClass().add("home-confirm");
         // Its own size only: a confirmation covering the screen would be pressed wherever the user looks.
         if (confirm instanceof javafx.scene.layout.Region region) {
@@ -307,10 +318,14 @@ final class Navigator {
         StackPane.setMargin(confirm, new Insets(24));
         screen.getChildren().add(confirm);
         PauseTransition hide = new PauseTransition(Duration.millis((double) HomeConfirmation.WINDOW.toMillis()));
-        hide.setOnFinished(event -> {
+        Runnable dismiss = () -> {
+            hide.stop();
             screen.getChildren().remove(confirm);
             homeConfirmation.reset();
-        });
+        };
+        hide.setOnFinished(event -> dismiss.run());
+        // Owned by the game screen: leaving it stops the timer, which can never dismiss a later confirmation.
+        screenScope.add(dismiss);
         hide.play();
     }
 
@@ -375,6 +390,12 @@ final class Navigator {
             screenScope.add(dwell::close);
             screenScope.add(progress.progressProperty()::unbind);
             screenScope.add(progress.visibleProperty()::unbind);
+        }
+        if (byGaze && settings.gazeDrivenCursor()) {
+            // Pointer moved by the gaze through a program that also clicks after a fixation: GazePlay's own
+            // fixation selects (armed only after the gaze left the tile); a click of that program after it would
+            // select whatever lies under the still pointer on the next screen.
+            return tile;
         }
         tile.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
             // A double press must not also select what appears under the pointer on the next screen.

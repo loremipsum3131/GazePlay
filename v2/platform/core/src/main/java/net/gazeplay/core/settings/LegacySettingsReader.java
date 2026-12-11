@@ -94,7 +94,7 @@ public final class LegacySettingsReader {
             (eyeTracker == null || eyeTracker.isBlank()) ? "tobii" : eyeTracker.trim(),
             (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim(),
             path(filesDirectory, defaultFilesDirectory),
-            bool(p.getProperty("GAZE_DRIVEN_CURSOR"), false));
+            AppSettings.GazeCursor.parse(p.getProperty("GAZE_DRIVEN_CURSOR")));
     }
 
     /** An invalid path (forbidden characters on Windows...) falls back to the default, never stops start-up. */

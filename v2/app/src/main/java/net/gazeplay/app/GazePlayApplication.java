@@ -28,7 +28,7 @@ public final class GazePlayApplication extends Application {
     private static final Logger log = LoggerFactory.getLogger(GazePlayApplication.class);
 
     /** Set by {@link Launcher} before {@link Application#launch}. */
-    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null, false);
+    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null, null);
 
     /** System property naming the GazePlay 1.x distribution (development: {@code -PlegacyHome=<dir>}). */
     static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
@@ -41,10 +41,11 @@ public final class GazePlayApplication extends Application {
         Launcher.LaunchOptions launch = options;
         Path configFile = LegacySettingsReader.defaultProfileFile(Path.of(System.getProperty("user.home")));
         AppSettings read = LegacySettingsReader.read(configFile, Locale.getDefault());
-        AppSettings settings = launch.gazeCursor() ? read.withGazeDrivenCursor(true) : read;
+        AppSettings settings = launch.gazeCursor() == null ? read
+            : read.withGazeCursor(AppSettings.GazeCursor.parse(launch.gazeCursor()));
         String trackerSetting = launch.tracker() != null ? launch.tracker() : settings.eyeTracker();
         log.info("Settings from {}: tracker {}{}, fixation {} ms, locale {}", configFile, trackerSetting,
-            settings.gazeDrivenCursor() ? " (gaze-driven cursor)" : "",
+            settings.gazeDrivenCursor() ? " (gaze-driven cursor: " + settings.gazeCursor() + ")" : "",
             settings.game().fixationLength().toMillis(), settings.game().locale());
 
         BundleTranslations texts = BundleTranslations.load(getClass().getClassLoader(), settings.game().locale(),
