@@ -75,6 +75,11 @@ final class BlocsBoard {
 
     /** v1 {@code launch()}: a new picture under a full grid, laid out for the current size of the game area. */
     private void newRound() {
+        // v1 onGameStarted(2000), after each new picture: the game area is disabled for 2 s. JavaFX does not
+        // pick inside a disabled subtree, so only the mouse is held back; the eye tracker reads each node's own
+        // flag and is never blocked (same as v1).
+        context.root().setDisable(true);
+        context.scope().after(java.time.Duration.ofSeconds(2), () -> context.root().setDisable(false));
         double width = context.widthProperty().get();
         double height = context.heightProperty().get();
         grid.reset();

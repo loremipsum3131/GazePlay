@@ -114,4 +114,20 @@ class BlocsGameSmokeTest {
             assertThat(harness.goalsReached()).isEqualTo(1);
         }
     }
+
+    /** v1 onGameStarted(2000): the mouse is held back for 2 s after each picture, the eye tracker is not. */
+    @Test
+    void theGameAreaIgnoresTheMouseForTwoSecondsAfterEachPicture() {
+        try (GameHarness harness = GameHarness.launch(BlocsGame.class, BlocsVariant.SIZE_3X3, SETTINGS_FOR_GUARD)) {
+            assertThat(rootDisabled(harness)).isTrue();
+            harness.waitFor(java.time.Duration.ofMillis(2300));
+            assertThat(rootDisabled(harness)).isFalse();
+        }
+    }
+
+    private static final net.gazeplay.sdk.Settings SETTINGS_FOR_GUARD = net.gazeplay.sdk.Settings.defaults();
+
+    private static boolean rootDisabled(GameHarness harness) {
+        return net.gazeplay.sdk.testkit.FxToolkit.call(() -> harness.context().root().isDisable());
+    }
 }

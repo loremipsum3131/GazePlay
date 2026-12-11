@@ -8,7 +8,7 @@
 |---|---|---:|---:|---:|---|---|
 | `TowerDefense` | TowerDefense | 21 | 1794 | 0.5 |  | legacy |
 | `biboulejump` | BibJump | 8 | 708 | 0.0 |  | legacy |
-| `blocs` | Blocks | 4 | 350 | 0.0 | vide | legacy |
+| `blocs` | Blocks | 4 | 350 | 0.0 | vide | **porté** (`v2/games/blocs` : Blocks → `blocs`, variantes 2×2 à 9×9) ; une classe commune avec ScratchCard comme en v1 ; écarts : limiteur v1 non porté ; vignette 143 → 15 Ko |
 | `bottle` | Bottle | 5 | 473 | 1.9 | vide | legacy |
 | `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | **porté** (`v2/games/bubbles` : ColoredBubbles → id `bubbles`, PortraitBubbles → id `bubbles-portrait`, ressources partagées) ; écarts connus : limiteur de partie v1 (score/temps) non porté — la notion manque au SDK ; bulles portraits : les éclats montrent la photo éclatée (v1 : dix autres photos décodées par bulle) |
 | `cakes` | Cakes | 7 | 883 | 0.8 |  | legacy |
@@ -47,7 +47,7 @@
 | `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | legacy |
 | `room` | Room | 6 | 330 | 1.1 | vide | legacy |
 | `rushhour` | RushHour | 6 | 2874 | 0.0 |  | legacy |
-| `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (`v2/games/scratchcard`, regroupement avec `blocs` en cours) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
+| `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (dans `v2/games/blocs`, id `blocs-scratchcard`, même code que Blocks comme en v1) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
 | `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | legacy |
 | `simon` | Simon | 8 | 702 | 1.3 |  | legacy |
 | `slidingpuzzle` | Puzzle | 6 | 685 | 0.0 |  | legacy |
