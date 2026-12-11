@@ -8,7 +8,8 @@ import static java.util.Map.entry;
 /**
  * Contents of the games, generated from the resources of this module and the v1 {@code variants.json}
  * files: the SDK cannot list a resource folder (v1 scanned the class path with Reflections). Kept in step
- * with the resources by {@code ContentsTest}. Do not edit by hand.
+ * with the resources by {@code ContentsTest}. Do not edit by hand: regenerate with
+ * {@code python3 -I scripts/games/whereisit/gen_contents.py} from the repository root.
  */
 final class Contents {
 

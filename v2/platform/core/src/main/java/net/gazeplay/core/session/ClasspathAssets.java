@@ -4,20 +4,32 @@ import javafx.scene.image.Image;
 import net.gazeplay.sdk.Assets;
 
 import java.net.URL;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * Game resources from the class path, cached for the duration of one game session only, so that a game
+ * Game resources from the class path, cached (the {@value #CACHE_SIZE} most recently used images) for the
+ * duration of one game session only, so that a game
  * never keeps its images in memory after it ends (v1 loaded the same images again and again: AUDIT §4).
  */
 public final class ClasspathAssets implements Assets {
 
+    /** Images kept decoded at most. */
+    static final int CACHE_SIZE = 64;
+
     private final ClassLoader loader;
     private final List<String> roots;
-    private final Map<String, Image> images = new HashMap<>();
+    /**
+     * Most recently used images (bounded: a game drawing from large picture sets, such as the 150 photos of
+     * whereisit's animals, must not keep them all in memory for the whole session).
+     */
+    private final Map<String, Image> images = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+            return size() > CACHE_SIZE;
+        }
+    };
 
     /**
      * Creates the assets of one session.

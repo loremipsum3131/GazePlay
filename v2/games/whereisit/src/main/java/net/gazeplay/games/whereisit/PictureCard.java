@@ -26,8 +26,6 @@ final class PictureCard extends Group {
     static final String GAUGE_STYLE = "whereisit-gauge";
     /** Style class of the cross of a wrong choice. */
     static final String ERROR_STYLE = "whereisit-error";
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_COLOR = " -fx-progress-color: YELLOW";
 
     private final int index;
     private final boolean winner;
@@ -77,6 +75,7 @@ final class PictureCard extends Group {
      */
     void arm(GameContext context, Runnable chosen) {
         dwell = context.gaze().onDwell(this, DwellSpec.of(context.settings().fixationLength()), chosen);
+        gauge.setStyle(context.settings().progressBarStyle());
         gauge.progressProperty().bind(dwell.progressProperty());
         gauge.visibleProperty().bind(dwell.progressProperty().greaterThan(0).and(selectable));
     }
@@ -138,7 +137,6 @@ final class PictureCard extends Group {
         indicator.setMinHeight(height / 2);
         indicator.setOpacity(0.5);
         indicator.setVisible(false);
-        indicator.setStyle(GAUGE_COLOR);
         indicator.getStyleClass().add(GAUGE_STYLE);
         return indicator;
     }
