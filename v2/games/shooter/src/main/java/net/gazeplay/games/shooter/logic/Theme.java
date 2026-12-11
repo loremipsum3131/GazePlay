@@ -52,9 +52,9 @@ public enum Theme {
 
     /**
      * v1 text of the score label: {@code "<date>\n\tScore:<n>"} for the biboules, {@code "<n>"} for the robots
-     * (whose "Score:" is a separate label).
+     * (whose "Score:" is a separate label); {@code label} is the translated word.
      */
-    public String scoreText(String date, int score) {
-        return dated ? date + "\n\t" + "Score:" + score : String.valueOf(score);
+    public String scoreText(String date, String label, int score) {
+        return dated ? date + "\n\t" + label + ":" + score : String.valueOf(score);
     }
 }

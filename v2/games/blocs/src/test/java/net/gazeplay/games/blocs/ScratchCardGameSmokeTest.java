@@ -54,8 +54,8 @@ class ScratchCardGameSmokeTest {
     @EnumSource(BackgroundStyle.class)
     void theCardHasTheColourOfTheBackground(BackgroundStyle style) {
         try (GameHarness harness = GameHarness.launch(ScratchCardGame.class, NoVariant.DEFAULT, settings(style))) {
-            // A still pointer of the display over the window may scratch one disc (mouse channel).
-            assertThat(visibleBlocks(harness)).isBetween(BLOCKS - 315, BLOCKS);
+            // The harness parks the display's pointer away from the window: nothing scratched before the gaze.
+            assertThat(visibleBlocks(harness)).isEqualTo(BLOCKS);
             assertThat(blockFill(harness)).isEqualTo(style == BackgroundStyle.LIGHT ? Color.WHITE : Color.BLACK);
         }
     }
@@ -97,8 +97,7 @@ class ScratchCardGameSmokeTest {
 
             // The win transition lasts about 7 s, then a new card covers a new picture.
             harness.lookAway();
-            harness.waitFor(Duration.ofSeconds(9));
-            assertThat(visibleBlocks(harness)).isBetween(BLOCKS - 315, BLOCKS);
+            harness.waitUntil(() -> visibleBlocks(harness) == BLOCKS, Duration.ofSeconds(15), "a new card");
             assertThat(harness.goalsReached()).isEqualTo(1);
         }
     }

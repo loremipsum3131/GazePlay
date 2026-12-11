@@ -12,7 +12,10 @@ import java.util.Objects;
  */
 public record DwellSpec(Duration startDelay, Duration fixation, boolean repeat) {
 
-    /** Start delay of the v1 {@code ProgressButton} and {@code ProgressPortrait}. */
+    /**
+     * Start delay of the v1 {@code ProgressButton.assignIndicatorUpdatable} and {@code ProgressPortrait.assignIndicator}
+     * ({@code ProgressPortrait.assignIndicatorUpdatable} has none: {@link #of}).
+     */
     public static final Duration V1_BUTTON_START_DELAY = Duration.ofMillis(300);
 
     public DwellSpec {

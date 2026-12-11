@@ -7,8 +7,9 @@ import java.util.Objects;
  * Fires an action once the gaze has stayed continuously on a target for an optional start delay plus
  * the fixation length (the user's {@code FIXATION_LENGTH} setting, GAZE-COMPAT invariant 3).
  * <p>
- * v1 timings to reproduce when porting: {@code ProgressButton} and {@code ProgressPortrait} wait
- * {@link #V1_BUTTON_START_DELAY} before counting the fixation; {@code GazeIndicator} has no start delay.
+ * v1 timings to reproduce when porting: {@code ProgressButton.assignIndicatorUpdatable} and
+ * {@code ProgressPortrait.assignIndicator} wait {@link #V1_BUTTON_START_DELAY} before counting the fixation;
+ * {@code ProgressPortrait.assignIndicatorUpdatable} and {@code GazeIndicator} have no start delay.
  * <p>
  * Feed it the target's gaze events ({@link #onGaze}) and call {@link #tick(long)} every frame so that
  * the fixation completes even when the eye is perfectly still and the source sends no new sample.
@@ -16,7 +17,10 @@ import java.util.Objects;
  */
 public final class DwellDetector implements GazeListener {
 
-    /** Start delay of the v1 {@code ProgressButton} / {@code ProgressPortrait} ({@code setDelay(300)}). */
+    /**
+     * Start delay ({@code setDelay(300)}) of the v1 {@code ProgressButton.assignIndicatorUpdatable} and
+     * {@code ProgressPortrait.assignIndicator} (not of {@code ProgressPortrait.assignIndicatorUpdatable}).
+     */
     public static final Duration V1_BUTTON_START_DELAY = Duration.ofMillis(300);
 
     private final long startDelayNanos;

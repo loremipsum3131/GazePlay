@@ -68,7 +68,7 @@ public final class MolesGame implements Game<MolesVariant> {
         context.root().getChildren().add(burrows);
         context.root().getChildren().add(ground(field, "images/molesGroundTransparent.png", brightness));
 
-        score.setText(Appearance.scoreText(whacked));
+        score.setText(Appearance.scoreText(context.translations().text("score"), whacked));
         score.setTextFill(light ? Color.BLACK : Color.WHITE);
         score.setFont(Font.font(field.height() / 14));
         score.setLineSpacing(10);
@@ -106,6 +106,6 @@ public final class MolesGame implements Game<MolesVariant> {
     private void moleWhacked() {
         whacked++;
         context.stats().goalReached();
-        score.setText(Appearance.scoreText(whacked));
+        score.setText(Appearance.scoreText(context.translations().text("score"), whacked));
     }
 }

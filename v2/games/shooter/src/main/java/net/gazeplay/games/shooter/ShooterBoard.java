@@ -34,7 +34,6 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The board of v1 {@code ShooterGame}: five targets keep flying out of a moving cage towards the border of the
@@ -96,8 +95,8 @@ final class ShooterBoard {
     private ShooterBoard(GameContext context, Theme theme) {
         this.context = context;
         this.theme = theme;
-        // v1: "d MMMM uuuu " in the default locale of the JVM, computed when the game is created.
-        this.date = DateTimeFormatter.ofPattern("d MMMM uuuu ", Locale.getDefault(Locale.Category.FORMAT))
+        // v1: "d MMMM uuuu ", computed when the game is created; in the user's language (v1: the JVM's).
+        this.date = DateTimeFormatter.ofPattern("d MMMM uuuu ", context.settings().locale())
             .format(LocalDate.now(ZoneId.systemDefault()));
     }
 
@@ -184,11 +183,11 @@ final class ShooterBoard {
         layer.getChildren().add(hand);
         hand.toFront();
 
-        score = new Label(theme.scoreText(date, scoreboard.initial()));
+        score = new Label(theme.scoreText(date, context.translations().text("score"), scoreboard.initial()));
         score.setTextFill(Color.WHITE);
         score.getStyleClass().add(SCORE_STYLE);
         if (!theme.dated()) {
-            title = new Label("Score:");
+            title = new Label(context.translations().text("score") + ":");
             title.setTextFill(Color.WHITE);
             title.setLineSpacing(10);
             score.setLineSpacing(10);
@@ -290,6 +289,7 @@ final class ShooterBoard {
         slot.node.setLayoutY(y);
         context.stats().addGoalsToReach(1);
         fly(slot, x, y);
+        slot.arm();
     }
 
     /** v1 {@code moveTarget}. */
@@ -318,7 +318,7 @@ final class ShooterBoard {
         slot.shot = true;
         slot.flight.stop();
         context.stats().goalReached();
-        score.setText(theme.scoreText(date, scoreboard.shoot()));
+        score.setText(theme.scoreText(date, context.translations().text("score"), scoreboard.shoot()));
         context.audio().play("sounds/hand_sound" + (1 + context.random().nextInt(3)) + ".mp3");
         slot.views[FLASH].setOpacity(1);
         handShot.setOpacity(1);
@@ -337,6 +337,7 @@ final class ShooterBoard {
         private final ParallelTransition flight;
         private final ParallelTransition vanish;
         private boolean shot;
+        private net.gazeplay.sdk.GazeRegistration gaze;
 
         private Slot() {
             for (int i = 0; i < FRAMES.length; i++) {
@@ -371,12 +372,27 @@ final class ShooterBoard {
             vanish = context.scope().animate(new ParallelTransition(fadeTarget, fadeShot));
             vanish.setOnFinished(event -> spawn(this));
 
-            // v1 filters on MOUSE_ENTERED / GAZE_ENTERED: a target is shot as soon as it is touched, once.
-            context.gaze().onGaze(node, (type, x, y) -> {
+        }
+
+        /**
+         * v1 filters on MOUSE_ENTERED / GAZE_ENTERED: a target is shot as soon as it is touched, once. v1 made a
+         * new node for each target, so a gaze or a pointer resting at the cage exit shot each target leaving it:
+         * the registration is renewed at each flight (the tracker then reports ENTERED for a gaze already
+         * there) and a pointer already over the target shoots it, as JavaFX does not re-enter a node it did not
+         * leave.
+         */
+        private void arm() {
+            if (gaze != null) {
+                gaze.close();
+            }
+            gaze = context.gaze().onGaze(node, (type, x, y) -> {
                 if (type == GazeEventType.ENTERED && !shot) {
                     shoot(this);
                 }
             });
+            if (node.isHover() && !shot) {
+                shoot(this);
+            }
         }
 
         /** A new target: first colour only, original size, at the cage. */

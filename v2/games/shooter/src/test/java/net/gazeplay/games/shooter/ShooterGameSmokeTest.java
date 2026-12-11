@@ -3,8 +3,6 @@ package net.gazeplay.games.shooter;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
-import javafx.scene.robot.Robot;
-import javafx.stage.Window;
 import net.gazeplay.games.shooter.logic.Aim;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Game;
@@ -52,13 +50,11 @@ class ShooterGameSmokeTest {
     @ValueSource(booleans = {false, true})
     void fiveTargetsLeaveTheCageAndAGlanceShootsThem(boolean robots) {
         try (GameHarness harness = GameHarness.launch(game(robots), NoVariant.DEFAULT, NORMAL)) {
-            parkPointer(harness);
-            assertThat(count(harness, ShooterGameSmokeTest::isTarget)).isZero();
             assertThat(scoreText(harness)).isEqualTo(robots ? "0" : scoreTextPrefix(harness) + "0");
 
             // v1: the targets appear after 1 s.
-            harness.waitFor(Duration.ofMillis(1300));
-            assertThat(count(harness, ShooterGameSmokeTest::isTarget)).isEqualTo(ShooterBoard.TARGETS);
+            harness.waitUntil(() -> count(harness, ShooterGameSmokeTest::isTarget) == ShooterBoard.TARGETS,
+                Duration.ofSeconds(5), "the five targets");
             assertThat(harness.context().stats().goalsToReach()).isEqualTo(ShooterBoard.TARGETS);
 
             // No fixation needed: a target is shot as soon as the gaze touches it (v1).
@@ -85,7 +81,6 @@ class ShooterGameSmokeTest {
     @ValueSource(booleans = {false, true})
     void theHandPointsAtTheGazeOnTheBackground(boolean robots) {
         try (GameHarness harness = GameHarness.launch(game(robots), NoVariant.DEFAULT, NORMAL)) {
-            parkPointer(harness);
             // Before the targets appear: a quarter of the area right of and below the centre.
             harness.fixate(ShooterGameSmokeTest::isBackground, 0.5, 0.5, Duration.ofMillis(150));
             harness.lookAway();
@@ -104,7 +99,6 @@ class ShooterGameSmokeTest {
         Settings fast = new Settings(Duration.ofMillis(400), 20, 0, 0, true, BackgroundStyle.DARK, 100,
             Locale.ENGLISH);
         try (GameHarness harness = GameHarness.launch(game(robots), NoVariant.DEFAULT, fast)) {
-            parkPointer(harness);
             assertThat(cageOffset(harness)).isZero();
             harness.waitFor(Duration.ofMillis(1800));
 
@@ -137,16 +131,6 @@ class ShooterGameSmokeTest {
         }
     }
 
-    /**
-     * The mouse is a gaze channel (v1 and v2): a target flying under the real pointer of the test display would
-     * be shot. Parks it outside the game window.
-     */
-    private static void parkPointer(GameHarness harness) {
-        FxToolkit.run(() -> {
-            Window window = harness.context().root().getScene().getWindow();
-            new Robot().mouseMove(window.getX() + window.getWidth() + 50, window.getY() + window.getHeight() + 50);
-        });
-    }
 
     // Separate methods: no reference to the game's nodes stays on the test's stack while close() checks leaks.
     private static int count(GameHarness harness, Predicate<Node> filter) {

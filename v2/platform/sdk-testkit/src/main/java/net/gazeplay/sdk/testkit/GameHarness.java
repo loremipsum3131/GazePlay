@@ -75,13 +75,41 @@ public final class GameHarness implements AutoCloseable {
 
     /**
      * The real pointer is a gaze channel too (mouse mode): left over the game window, it would select targets
-     * by itself. Moved to the screen corner farthest from the window before every game.
+     * by itself. When it is over the window, it is moved to the screen corner farthest from the window; a
+     * pointer elsewhere is left alone (on a developer's display, it moves only if it was over the test window).
      */
     private static void parkPointer(Stage stage) {
+        javafx.scene.robot.Robot robot = new javafx.scene.robot.Robot();
+        javafx.geometry.Point2D pointer = robot.getMousePosition();
+        boolean overWindow = pointer.getX() >= stage.getX() && pointer.getX() < stage.getX() + stage.getWidth()
+            && pointer.getY() >= stage.getY() && pointer.getY() < stage.getY() + stage.getHeight();
+        if (!overWindow) {
+            return;
+        }
         javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getBounds();
-        double x = stage.getX() > screen.getWidth() - stage.getX() - stage.getWidth() ? screen.getMinX() : screen.getMaxX() - 1;
-        double y = stage.getY() > screen.getHeight() - stage.getY() - stage.getHeight() ? screen.getMinY() : screen.getMaxY() - 1;
-        new javafx.scene.robot.Robot().mouseMove(x, y);
+        double spaceLeft = stage.getX() - screen.getMinX();
+        double spaceRight = screen.getMaxX() - stage.getX() - stage.getWidth();
+        double spaceTop = stage.getY() - screen.getMinY();
+        double spaceBottom = screen.getMaxY() - stage.getY() - stage.getHeight();
+        robot.mouseMove(spaceLeft > spaceRight ? screen.getMinX() : screen.getMaxX() - 1,
+            spaceTop > spaceBottom ? screen.getMinY() : screen.getMaxY() - 1);
+    }
+
+    /**
+     * Waits until {@code condition} holds, at most {@code timeout}: for
+     * assertions that depend on animations, never a fixed duration (machines under load are slow). The
+     * condition is evaluated on the calling thread: read the scene through {@link FxToolkit#call}.
+     *
+     * @throws AssertionError if the condition still does not hold after {@code timeout}
+     */
+    public void waitUntil(java.util.function.BooleanSupplier condition, Duration timeout, String what) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        while (!condition.getAsBoolean()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("Timed out after " + timeout.toMillis() + " ms waiting for " + what);
+            }
+            waitFor(Duration.ofMillis(20));
+        }
     }
 
     /** The context given to the game. */
@@ -130,6 +158,21 @@ public final class GameHarness implements AutoCloseable {
      */
     public void fixate(Predicate<Node> filter, double offsetX, double offsetY, Duration duration) {
         fixate(find(filter), offsetX, offsetY, duration);
+    }
+
+    /**
+     * Looks at the point ({@code x}, {@code y}) of the first node matching {@code filter}, in that node's own
+     * coordinates, without following the node: a gaze resting on a place of the screen.
+     */
+    public void fixatePoint(Predicate<Node> filter, double x, double y, Duration duration) {
+        Node node = find(filter);
+        javafx.geometry.Point2D point = FxToolkit.call(() -> node.localToScreen(x, y));
+        long end = System.nanoTime() + duration.toNanos();
+        while (System.nanoTime() < end) {
+            gaze.lookAt(point.getX(), point.getY());
+            sleep(10);
+        }
+        sleep(50);
     }
 
     private void fixate(Node node, double offsetX, double offsetY, Duration duration) {

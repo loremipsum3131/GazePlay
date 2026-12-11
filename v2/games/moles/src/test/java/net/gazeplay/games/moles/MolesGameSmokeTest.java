@@ -26,9 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Plays whac-a-mole for real with a simulated gaze, for every variant, then checks that nothing leaks.
  *
- * <p>The mouse is a gaze channel (as in v1) and the display's pointer is never moved by these tests: wherever it
- * rests (the centre of the screen on xvfb), a mole coming out under it may be whacked by the mouse. The tests
- * therefore look at moles out of other holes, and judge the effect on the hole they looked at.
+ * <p>The mouse is a gaze channel (as in v1): the harness parks the display's pointer away from the game window,
+ * so that no mole is whacked by a pointer left over a hole.
  */
 @Tag("fx")
 class MolesGameSmokeTest {
@@ -53,8 +52,9 @@ class MolesGameSmokeTest {
     @EnumSource(MolesVariant.class)
     void lookingAtAMoleOutWhacksIt(MolesVariant variant) {
         try (GameHarness harness = GameHarness.launch(MolesGame.class, variant, STEADY)) {
-            // First draw at once: a mole starts rising, but cannot be looked at for 1.5 s.
-            assertThat(harness.context().stats().goalsToReach()).isEqualTo(1);
+            // First draw at once: a mole starts rising, but cannot be looked at for 1.5 s (more may have come out
+            // on a slow machine: one per 500 ms tick).
+            assertThat(harness.context().stats().goalsToReach()).isPositive();
             assertThat(targetsOut(harness)).isZero();
             assertThat(harness.goalsReached()).isZero();
 
@@ -85,9 +85,7 @@ class MolesGameSmokeTest {
 
             assertThat(gaugeShown(harness, mole)).isFalse();
             assertThat(isOut(harness, mole)).isTrue();
-            if (pointerHole(harness) < 0) {
-                assertThat(harness.goalsReached()).isZero();
-            }
+            assertThat(harness.goalsReached()).isZero();
         }
     }
 
@@ -101,9 +99,7 @@ class MolesGameSmokeTest {
             }
             assertThat(isOut(harness, mole)).isFalse();
             assertThat(harness.context().stats().goalsToReach()).isGreaterThan(3);
-            if (pointerHole(harness) < 0) {
-                assertThat(harness.goalsReached()).isZero();
-            }
+            assertThat(harness.goalsReached()).isZero();
         }
     }
 

@@ -3,9 +3,7 @@ package net.gazeplay.games.cups;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.image.ImageView;
-import javafx.scene.robot.Robot;
 import javafx.scene.shape.Circle;
-import javafx.stage.Window;
 import net.gazeplay.games.cups.logic.CupLayout;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Settings;
@@ -38,7 +36,6 @@ class CupsGameSmokeTest {
     @EnumSource(CupsVariant.class)
     void nothingCanBeChosenDuringTheShuffleThenOnlyTheRightCupCounts(CupsVariant variant) {
         try (GameHarness harness = GameHarness.launch(CupsGame.class, variant, FAST)) {
-            parkPointer(harness);
             assertThat(cupCount(harness)).isEqualTo(variant.cups());
             assertThat(pictureLoaded(harness)).isTrue();
             assertThat(ballVisible(harness)).isTrue();
@@ -84,7 +81,6 @@ class CupsGameSmokeTest {
     @Test
     void aShortGlanceDoesNothing() {
         try (GameHarness harness = GameHarness.launch(CupsGame.class, CupsVariant.CUPS_3, FAST)) {
-            parkPointer(harness);
             waitUntil(harness, () -> enabledCups(harness) == 3, "the cups to become selectable");
             int right = ballCup(harness);
             harness.fixate(node -> isCup(node, right), Duration.ofMillis(200));
@@ -101,7 +97,6 @@ class CupsGameSmokeTest {
     @Test
     void aNewRoundStartsAfterTheWinTransition() {
         try (GameHarness harness = GameHarness.launch(CupsGame.class, CupsVariant.CUPS_3, FAST)) {
-            parkPointer(harness);
             waitUntil(harness, () -> enabledCups(harness) == 3, "the cups to become selectable");
             int right = ballCup(harness);
             harness.fixate(node -> isCup(node, right), FIXATION);
@@ -138,12 +133,6 @@ class CupsGameSmokeTest {
         assertThat(condition.getAsBoolean()).as("waiting for " + what).isTrue();
     }
 
-    private static void parkPointer(GameHarness harness) {
-        FxToolkit.run(() -> {
-            Window window = harness.context().root().getScene().getWindow();
-            new Robot().mouseMove(window.getX() + window.getWidth() + 50, window.getY() + window.getHeight() + 50);
-        });
-    }
 
     // Separate methods: no reference to the game's nodes stays on the test's stack while close() checks leaks.
 

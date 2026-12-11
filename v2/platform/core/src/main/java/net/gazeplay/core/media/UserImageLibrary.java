@@ -49,6 +49,7 @@ public final class UserImageLibrary implements UserImages {
     private static final Logger log = LoggerFactory.getLogger(UserImageLibrary.class);
     private static final int CACHE_SIZE = 16;
     private static final int DECODING_THREADS = 2;
+    private static final int MAX_SIZES = 4;
 
     private final UserImageFiles files;
     private final RandomGenerator random;
@@ -60,7 +61,20 @@ public final class UserImageLibrary implements UserImages {
             return size() > CACHE_SIZE;
         }
     };
-    private final Deque<Pending> ahead = new ArrayDeque<>();
+    /**
+     * Pictures drawn ahead, per requested size: a game asking for several sizes (divisor: one per level) keeps
+     * decoding ahead for each of them instead of starting over, and waiting, at every change of size.
+     */
+    private final Map<Size, Deque<Pending>> ahead = new LinkedHashMap<>(4, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Size, Deque<Pending>> eldest) {
+            if (size() > MAX_SIZES) {
+                eldest.getValue().forEach(pending -> pending.image().cancel(true));
+                return true;
+            }
+            return false;
+        }
+    };
     private ExecutorService decoder;
     private boolean closed;
 
@@ -96,25 +110,23 @@ public final class UserImageLibrary implements UserImages {
         // Decoded for the screen's pixel density, so that portraits stay sharp on HiDPI screens.
         double scale = Math.max(1, Screen.getPrimary().getOutputScaleX());
         Size size = new Size(w * scale, h * scale, keepRatio);
-        if (!ahead.isEmpty() && !ahead.peekFirst().size().equals(size)) {
-            ahead.forEach(pending -> pending.image().cancel(false));
-            ahead.clear();
-        }
+        Deque<Pending> queue = ahead.computeIfAbsent(size, s -> new ArrayDeque<>());
         while (true) {
-            fill(size);
-            Pending next = ahead.pollFirst();
+            fill(size, queue);
+            Pending next = queue.pollFirst();
             if (next == null) {
                 break; // no usable user image left
             }
             Image image = await(next);
-            fill(size); // keeps decoding ahead while the game uses this picture
+            fill(size, queue); // keeps decoding ahead while the game uses this picture
             if (image != null) {
                 cache.put(next.key(), image);
                 return image;
             }
             unusable.add(next.url().toExternalForm());
             // Drawn pictures of the same file are now useless.
-            ahead.removeIf(pending -> pending.url().toExternalForm().equals(next.url().toExternalForm()));
+            ahead.values().forEach(pendings -> pendings.removeIf(
+                pending -> pending.url().toExternalForm().equals(next.url().toExternalForm())));
         }
         // Every user image failed: default images (always decodable, shipped with GazePlay), decoded here.
         List<URL> defaults = UserImageFiles.defaultUrls();
@@ -127,8 +139,8 @@ public final class UserImageLibrary implements UserImages {
     }
 
     /** Draws pictures until {@link #LOOKAHEAD} are decoded or being decoded. JavaFX thread. */
-    private void fill(Size size) {
-        while (ahead.size() < LOOKAHEAD && !closed) {
+    private void fill(Size size, Deque<Pending> queue) {
+        while (queue.size() < LOOKAHEAD && !closed) {
             List<URL> candidates = new ArrayList<>();
             for (URL url : files.urls()) {
                 if (!unusable.contains(url.toExternalForm())) {
@@ -143,7 +155,7 @@ public final class UserImageLibrary implements UserImages {
             Image cached = cache.get(key);
             Future<Image> image = cached != null ? CompletableFuture.completedFuture(cached)
                 : decoder().submit(() -> decode(url, size));
-            ahead.addLast(new Pending(url, key, size, image));
+            queue.addLast(new Pending(url, key, size, image));
         }
     }
 
@@ -237,7 +249,7 @@ public final class UserImageLibrary implements UserImages {
     /** Stops the background decoding and releases the decoded images. The library is unusable afterwards. */
     public void close() {
         closed = true;
-        ahead.forEach(pending -> pending.image().cancel(true));
+        ahead.values().forEach(pendings -> pendings.forEach(pending -> pending.image().cancel(true)));
         ahead.clear();
         if (decoder != null) {
             decoder.shutdownNow();

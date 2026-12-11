@@ -52,8 +52,8 @@ class ShooterLogicTest {
 
     @Test
     void scoreTexts() {
-        assertThat(Theme.BIBOULES.scoreText("11 December 2026 ", 3)).isEqualTo("11 December 2026 \n\tScore:3");
-        assertThat(Theme.ROBOTS.scoreText("11 December 2026 ", 3)).isEqualTo("3");
+        assertThat(Theme.BIBOULES.scoreText("11 December 2026 ", "Score", 3)).isEqualTo("11 December 2026 \n\tScore:3");
+        assertThat(Theme.ROBOTS.scoreText("11 December 2026 ", "Score", 3)).isEqualTo("3");
     }
 
     @Test

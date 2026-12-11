@@ -15,8 +15,8 @@ public final class Appearance {
         return backgroundEnabled ? coefficient * 0.25 : coefficient - 1;
     }
 
-    /** Text of the score label (v1, not translated). */
-    public static String scoreText(int whacked) {
-        return "Score:" + whacked;
+    /** Text of the score label: v1 {@code "Score:<n>"}, with the word translated ({@code label}). */
+    public static String scoreText(String label, int whacked) {
+        return label + ":" + whacked;
     }
 }

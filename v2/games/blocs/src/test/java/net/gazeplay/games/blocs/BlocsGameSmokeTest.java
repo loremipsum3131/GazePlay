@@ -59,8 +59,8 @@ class BlocsGameSmokeTest {
     void eachBlockDisappearsAtAGlanceAndClearingThemAllWins(BlocsVariant variant) {
         int size = variant.size();
         try (GameHarness harness = GameHarness.launch(BlocsGame.class, variant, SETTINGS)) {
-            // The pointer of the display may already have removed the block where it stands (mouse channel).
-            assertThat(visibleBlocks(harness)).isBetween(size * size - 1, size * size);
+            // The harness parks the display's pointer away from the window: nothing removed before the gaze.
+            assertThat(visibleBlocks(harness)).isEqualTo(size * size);
             // Random opaque colours (v1 colors = true), not the background colour.
             Set<Paint> fills = blockFills(harness);
             assertThat(fills).hasSizeGreaterThan(1)
@@ -108,8 +108,7 @@ class BlocsGameSmokeTest {
 
             // The win transition lasts about 7 s, then new blocks of new colours cover a new picture.
             harness.lookAway();
-            harness.waitFor(Duration.ofSeconds(9));
-            assertThat(visibleBlocks(harness)).isBetween(3, 4);
+            harness.waitUntil(() -> visibleBlocks(harness) == 4, Duration.ofSeconds(15), "a new picture");
             assertThat(blockFills(harness)).isNotEqualTo(firstColours);
             assertThat(harness.goalsReached()).isEqualTo(1);
         }

@@ -4,10 +4,8 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
 import javafx.scene.paint.ImagePattern;
-import javafx.scene.robot.Robot;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
-import javafx.stage.Window;
 import net.gazeplay.games.divisor.logic.Division;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Game;
@@ -46,7 +44,6 @@ class DivisorGameSmokeTest {
     @ValueSource(booleans = {false, true})
     void aGlanceSplitsTheTargetAndTheChildrenWaitBeforeReacting(boolean rabbits) {
         try (GameHarness harness = GameHarness.launch(game(rabbits), NoVariant.DEFAULT, FAST)) {
-            parkPointer(harness);
             assertThat(count(harness, DivisorGameSmokeTest::isTarget)).isEqualTo(1);
             assertThat(picturesLoaded(harness)).isTrue();
             assertThat(harness.context().stats().goalsToReach()).isEqualTo(Division.TOTAL_TARGETS);
@@ -71,7 +68,6 @@ class DivisorGameSmokeTest {
     @ValueSource(booleans = {false, true})
     void hittingTheFifteenTargetsShowsTheTimeAndEndsTheRound(boolean rabbits) {
         try (GameHarness harness = GameHarness.launch(game(rabbits), NoVariant.DEFAULT, FAST)) {
-            parkPointer(harness);
             for (int i = 0; i < 300 && harness.goalsReached() < Division.TOTAL_TARGETS; i++) {
                 harness.fixate(DivisorGameSmokeTest::isTarget, GLANCE);
             }
@@ -109,16 +105,6 @@ class DivisorGameSmokeTest {
             && !pattern.getImage().isError();
     }
 
-    /**
-     * The mouse is a gaze channel (v1 and v2): a target bouncing under the real pointer of the test display would
-     * be hit. Parks it outside the game window.
-     */
-    private static void parkPointer(GameHarness harness) {
-        FxToolkit.run(() -> {
-            Window window = harness.context().root().getScene().getWindow();
-            new Robot().mouseMove(window.getX() + window.getWidth() + 50, window.getY() + window.getHeight() + 50);
-        });
-    }
 
     // Separate methods: no reference to the game's nodes stays on the test's stack while close() checks leaks.
     private static int count(GameHarness harness, Predicate<Node> filter) {

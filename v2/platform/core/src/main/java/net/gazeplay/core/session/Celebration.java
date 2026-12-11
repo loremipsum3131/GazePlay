@@ -56,6 +56,7 @@ final class Celebration {
     private final SequentialTransition full = new SequentialTransition();
     private final List<javafx.scene.Node> added = new ArrayList<>();
     private boolean playing;
+    private Image bravoImage;
 
     Celebration(Pane root, GameScope scope, double effectsVolume, boolean sound) {
         this.root = root;
@@ -82,7 +83,10 @@ final class Celebration {
         double width = root.getWidth();
         double height = root.getHeight();
         confetti(width, height);
-        Image image = new Image(PICTURE.toExternalForm());
+        if (bravoImage == null) {
+            bravoImage = new Image(PICTURE.toExternalForm()); // small (87 kB), decoded once per game
+        }
+        Image image = bravoImage;
         double initialHeight = height * INITIAL_HEIGHT_RATIO;
         double initialWidth = initialHeight * image.getWidth() / image.getHeight();
         Rectangle picture = new Rectangle((width - initialWidth) / 2, (height - initialHeight) / 2, initialWidth,

@@ -201,10 +201,10 @@ final class DivisorBoard {
         }
     }
 
-    /** v1: "Score : <seconds>s" in the top-left corner (text not translated in v1). */
+    /** v1: "Score : <seconds>s" in the top-left corner, with the word translated. */
     private void showTime() {
         long seconds = (System.currentTimeMillis() - startMillis) / 1000;
-        Label label = new Label("Score : " + seconds + "s");
+        Label label = new Label(context.translations().text("score") + " : " + seconds + "s");
         label.setTextFill(context.settings().backgroundStyle() == BackgroundStyle.LIGHT ? Color.BLACK : Color.WHITE);
         label.setFont(Font.font(50));
         label.setLineSpacing(10);

@@ -84,12 +84,16 @@ class NinjaGameSmokeTest {
 
     // Separate methods: no reference to the game's nodes stays on the test's stack while close() checks leaks.
     private static boolean fragmentsShown(GameHarness harness) {
-        return harness.find(NinjaGameSmokeTest::isFragment).isVisible();
+        Node fragment = harness.find(NinjaGameSmokeTest::isFragment);
+        return net.gazeplay.sdk.testkit.FxToolkit.call(fragment::isVisible);
     }
 
     private static double[] targetPosition(GameHarness harness) {
         Node target = harness.find(NinjaGameSmokeTest::isTarget);
-        Bounds bounds = target.getBoundsInParent();
-        return new double[] {bounds.getMinX(), bounds.getMinY()};
+        // Read on the JavaFX thread: the bounds are computed lazily while a timeline moves the target.
+        return net.gazeplay.sdk.testkit.FxToolkit.call(() -> {
+            Bounds bounds = target.getBoundsInParent();
+            return new double[] {bounds.getMinX(), bounds.getMinY()};
+        });
     }
 }

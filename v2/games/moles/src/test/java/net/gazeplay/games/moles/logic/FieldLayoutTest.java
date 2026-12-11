@@ -40,6 +40,6 @@ class FieldLayoutTest {
         assertThat(Appearance.groundBrightness(true, false)).isEqualTo(0);
         assertThat(Appearance.groundBrightness(false, true)).isEqualTo(1);
         assertThat(Appearance.groundBrightness(false, false)).isEqualTo(-1);
-        assertThat(Appearance.scoreText(3)).isEqualTo("Score:3");
+        assertThat(Appearance.scoreText("Score", 3)).isEqualTo("Score:3");
     }
 }
