@@ -167,7 +167,8 @@ if (platform != null) {
         appVersion = gazeplayPackaging.appVersion
         vendor = gazeplayPackaging.vendor
         appDescription = gazeplayPackaging.appDescription
-        if (iconFile.asFile.isFile) {
+        // Windows and macOS take the icon from the image (launcher, bundle); Linux needs it for the .desktop.
+        if (target.isLinux && iconFile.asFile.isFile) {
             icon = iconFile
         }
         if (target.isLinux) {
