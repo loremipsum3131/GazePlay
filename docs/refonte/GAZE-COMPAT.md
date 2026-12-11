@@ -44,6 +44,13 @@ Pour chaque couple (OS, tracker) disponible :
 5. Débrancher le tracker en cours de partie : alerte affichée, pas de plantage ; rebrancher : reprise.
 6. Consigner le résultat dans `docs/refonte/validation/<version>.md` (OS, modèle, firmware, pilote, résultat, captures).
 
+## 4 bis. Comportement observé de la bibliothèque JNI héritée (2026-12-11, Linux x64, sans tracker)
+
+- Au premier appel, elle copie ses natifs dans `user.home/.tobiiStreamEngineForJava` puis les charge.
+- Sans tracker, l'initialisation échoue (code `-2`, visible seulement dans sa sortie console) **sans exception ni indicateur** ; chaque appel renvoie ensuite `{0.5, 0.5}`. Le champ interne `errorReported` reste `false` : seule la détection de position figée permet de savoir que le tracker est absent.
+- `libtobii_stream_engine.so` est livrée avec une **pile exécutable** (la JVM affiche « might have disabled stack guard ») : point à traiter dans le backend FFM (bibliothèque officielle Tobii à jour).
+- v2 (`TobiiJniGazeSource`) : position figée ≥ 2 s ⇒ statut `UNAVAILABLE` et échantillons invalides, vérifié par un test d'intégration qui exécute la vraie bibliothèque (`LegacyJniBridgeIntegrationTest`).
+
 ## 5. Natifs et licences
 
 - Les binaires `tobii_stream_engine` sont distribués par Tobii sous licence propre : vérifier les conditions de redistribution avant de changer de mode de distribution (ADR-0003).

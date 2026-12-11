@@ -18,12 +18,22 @@ dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {
         mavenCentral()
+        // jitpack serves only the legacy Tobii JNI bridge, and that artifact can come from nowhere else.
+        exclusiveContent {
+            forRepository {
+                maven("https://jitpack.io") { name = "jitpack" }
+            }
+            filter {
+                includeModule("com.github.GazePlay", "TobiiStreamEngineForJava")
+            }
+        }
     }
 }
 
 rootProject.name = "gazeplay"
 
 include(":platform:gaze-api")
+include(":platform:gaze-tobii")
 
 // Every directory of games/ that contains a build file is a game module: adding a game never
 // requires editing this file (ADR-0004).

@@ -72,9 +72,9 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 - ☑ `gaze-api` : `GazeSample`, `ScreenGeometry` (multi-écran), SPI `GazeSource`, `LatestSampleBuffer` (coalescence), `GazeDispatcher` (entrée/déplacement/sortie, cibles inactives, désinscription, perte prolongée du regard), `DwellDetector`, `FrozenTrackerDetector` — 22 tests, 92 % lignes / 86 % branches
 - ☐ Boucle par frame (`GazePipeline` JavaFX) : en phase 3 avec le SDK
 - ☐ `gaze-mouse` (tous OS)
-- ☐ `gaze-tobii` backend **JNI** (lib existante, sortie de jitpack) — parité stricte avec v1
+- ☑ `gaze-tobii` backend **JNI** (`TobiiJniGazeSource`) — même échantillonnage que v1 (10 ms), conversion multi-écran, panne native et tracker absent → `UNAVAILABLE` sans plantage ; jitpack limité à cet unique artefact (`exclusiveContent`) et hash verrouillé — 9 tests dont un d'intégration avec la vraie bibliothèque
 - ☐ `gaze-eyetribe` (si conservé)
-- ☐ `sdk-testkit` : `GazeSimulator`, `GazeSourceContractTest`
+- ◐ Suite de contrat `GazeSourceContract` (test fixtures de `gaze-api`), appliquée à la source Tobii ; `GazeSimulator` à venir
 - ◐ Tests unitaires des invariants GAZE-COMPAT §2 : invariants 1, 2, 3, 4, 6 couverts ; 5 (absence de tracker) et 7 (configuration) avec les sources et `core`
 - ☐ `gaze-tobii` backend **FFM** derrière `--tracker tobii --tobii-backend ffm`
 - ☐ Validation matérielle Windows + Linux (protocole GAZE-COMPAT §4)
