@@ -27,7 +27,7 @@ import net.gazeplay.sdk.UserImages;
  * at the bottom throw a pie at it; the portrait spins away and another one appears elsewhere.
  * Gameplay identical to v1 ({@code creampie.CreamPie}, {@code Target}, {@code Hand}).
  */
-@GazePlayGame(id = "creampie", legacyName = "Creampie", category = GameCategory.ACTION_REACTION)
+@GazePlayGame(id = "creampie", legacyName = "Creampie", category = GameCategory.ACTION_REACTION, absolutePriority = 2)
 public final class CreamPieGame implements Game<NoVariant> {
 
     private static final Duration THROW = Duration.millis(2000);
