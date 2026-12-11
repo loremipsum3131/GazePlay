@@ -1,10 +1,12 @@
 package net.gazeplay.games.ninja;
 
+import net.gazeplay.sdk.GroupedVariant;
+
 /**
  * Trajectory of the target (v1 {@code NinjaGameVariant}, same names and order). Labels: {@code variant.<NAME>}.
  * The {@code DYNAMIC_} variants adapt the speed to the player (v1 labels containing "Dynamic").
  */
-public enum NinjaVariant {
+public enum NinjaVariant implements GroupedVariant {
     RANDOM,
     VERTICAL,
     HORIZONTAL,
@@ -25,5 +27,11 @@ public enum NinjaVariant {
     /** Whether the target jumps between random positions (otherwise it goes back and forth on a line). */
     public boolean isRandom() {
         return this == RANDOM || this == DYNAMIC_RANDOM;
+    }
+
+    /** v1 tabs of the variant dialog: Static, Dynamic. */
+    @Override
+    public String group() {
+        return isDynamic() ? "DYNAMIC" : "STATIC";
     }
 }
