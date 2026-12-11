@@ -24,6 +24,7 @@ import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.session.GameSession;
 import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.legacy.LegacyCatalog;
 import net.gazeplay.legacy.LegacyGame;
 import net.gazeplay.legacy.LegacyLaunch;
@@ -78,6 +79,7 @@ final class Navigator {
     private final GameCatalog catalog;
     private final Optional<LegacyGames> legacy;
     private final FxGazeService gaze;
+    private final StatsService statistics;
     /** Decoded once per run, at tile size: the menu is shown again after every game. */
     private final Map<String, Image> thumbnails = new HashMap<>();
     private LegacyProcessTree legacyGame;
@@ -89,8 +91,9 @@ final class Navigator {
     private GameSession session;
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
-              Optional<LegacyGames> legacy, FxGazeService gaze) {
+              Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
         this.root = root;
+        this.statistics = statistics;
         this.settings = settings;
         this.texts = texts;
         this.catalog = catalog;
@@ -139,21 +142,32 @@ final class Navigator {
         title.getStyleClass().add("screen-title");
         Label hint = new Label(texts.text("menu.quitHint", settings.quitKey()));
         hint.getStyleClass().add("hint");
-        Node heading = title;
+        // Caregiver screens, click only like the in-game home button: a gaze must never open them by accident.
+        Node statisticsTile = tile(texts.text("menu.statistics"), null, this::showStatistics, false);
+        statisticsTile.setId("menu-statistics");
+        javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
+        javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+        javafx.scene.layout.HBox heading = new javafx.scene.layout.HBox(16, new VBox(4, title, hint), spacer,
+            statisticsTile);
         if (settingsService != null) {
-            // Click only, like the in-game home button: a gaze must never open the settings by accident.
             Node open = tile(texts.text("settings.open"), null, this::showSettings, false);
             open.getStyleClass().add("settings-button");
-            javafx.scene.layout.Region space = new javafx.scene.layout.Region();
-            javafx.scene.layout.HBox.setHgrow(space, javafx.scene.layout.Priority.ALWAYS);
-            javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(16, title, space, open);
-            row.setAlignment(Pos.CENTER_LEFT);
-            heading = row;
+            heading.getChildren().add(open);
         }
-        VBox top = new VBox(4, heading, hint, scrollBar(scroll, -1));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        VBox top = new VBox(4, heading, scrollBar(scroll, -1));
         top.setPadding(new Insets(24, 24, 0, 24));
         BorderPane menu = new BorderPane(scroll, top, null, scrollBar(scroll, +1), null);
         content.getChildren().setAll(menu);
+    }
+
+    /** The profile's statistics (ADR-0011); closed with the screen. */
+    void showStatistics() {
+        resetScreen();
+        StatisticsScreen screen = new StatisticsScreen(statistics, texts, catalog, settings.game().locale(),
+            this::showMenu, StatisticsScreen.fileChooser(texts));
+        screenScope.add(screen::close);
+        content.getChildren().setAll(screen.view());
     }
 
     /** Shows a tile opening the settings of the profile in use. */
@@ -269,6 +283,7 @@ final class Navigator {
             System.nanoTime());
         session.setOnRoundEnd(() -> roundEnded(game, variant));
         session.setQuitKey(GazePlayApplication.parseKey(settings.quitKey()));
+        session.recordStatistics(statistics);
         try {
             session.start();
             // The home button above the game (absent when the quit key is the only way out).

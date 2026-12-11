@@ -15,6 +15,8 @@ import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.settings.Profile;
 import net.gazeplay.core.settings.ProfileSettings;
 import net.gazeplay.core.settings.Profiles;
+import net.gazeplay.core.stats.StatsDirectory;
+import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.gaze.GazeSourceStatus;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
@@ -44,6 +46,7 @@ public final class GazePlayApplication extends Application {
     static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
 
     private FxGazeService gaze;
+    private StatsService statistics;
     private Navigator navigator;
     private SettingsService settingsService;
     private StartupProfile startup;
@@ -145,7 +148,12 @@ public final class GazePlayApplication extends Application {
             gaze.start();
             gaze.watchPointer(root.getScene());
         }
-        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
+        // Statistics of the chosen profile, where v1 kept them: <profile folder>/statistics (ADR-0011).
+        if (statistics != null) {
+            statistics.close();
+        }
+        statistics = new StatsService(new StatsDirectory(profile.profile().directory().resolve("statistics")));
+        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
         settingsService = new SettingsService(profile,
             launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
         navigator.enableSettings(settingsService);
@@ -273,6 +281,10 @@ public final class GazePlayApplication extends Application {
         }
         if (gaze != null) {
             gaze.close();
+        }
+        if (statistics != null) {
+            // After leaveGame(): the last game's statistics are written before the application exits.
+            statistics.close();
         }
     }
 }

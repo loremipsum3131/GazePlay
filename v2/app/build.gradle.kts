@@ -10,6 +10,8 @@ dependencies {
     implementation(libs.picocli)
     implementation(libs.slf4j.api)
     runtimeOnly(libs.logback.classic)
+
+    testImplementation(project(":platform:sdk-testkit"))
 }
 
 // Every game module is on the runtime class path: adding a game never requires editing this file.

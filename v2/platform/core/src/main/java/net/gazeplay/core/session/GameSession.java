@@ -1,11 +1,17 @@
 package net.gazeplay.core.session;
 
 import javafx.application.Platform;
+import javafx.geometry.Point2D;
 import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.i18n.BundleTranslations;
+import net.gazeplay.core.stats.GazeChannel;
+import net.gazeplay.core.stats.SessionFormat;
+import net.gazeplay.core.stats.SessionRecord;
+import net.gazeplay.core.stats.StatsService;
+import net.gazeplay.core.stats.TraceRecorder;
 import net.gazeplay.sdk.Assets;
 import net.gazeplay.sdk.Audio;
 import net.gazeplay.sdk.DwellRegistration;
@@ -18,6 +24,7 @@ import net.gazeplay.sdk.GameStats;
 import net.gazeplay.sdk.GazeInteractions;
 import net.gazeplay.sdk.GazeRegistration;
 import net.gazeplay.sdk.NodeGazeHandler;
+import net.gazeplay.sdk.NoVariant;
 import net.gazeplay.sdk.Settings;
 import net.gazeplay.sdk.Translations;
 import org.slf4j.Logger;
@@ -25,6 +32,7 @@ import org.slf4j.LoggerFactory;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
+import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
@@ -60,6 +68,13 @@ public final class GameSession implements GameContext, AutoCloseable {
     private Celebration celebration;
     private Runnable onRoundEnd;
     private boolean closed;
+    private StatsService statistics;
+    private TraceRecorder trace;
+    private long startNanos;
+    private OffsetDateTime startedAt;
+    private double areaWidth;
+    private double areaHeight;
+    private boolean started;
 
     /**
      * Prepares a session; {@link #start()} instantiates and starts the game.
@@ -115,7 +130,58 @@ public final class GameSession implements GameContext, AutoCloseable {
         }
         game = new WeakReference<>(instance);
         log.info("Starting game {} variant {} seed {}", descriptor.id(), variant, seed);
+        startRecording();
         instance.start(this, (Enum) variant);
+        started = true;
+    }
+
+    /**
+     * Records this game's statistics (goals, mistakes, gaze and pointer positions) and saves them with
+     * {@code statistics} when the session is closed (ADR-0011). Call before {@link #start()}; without it,
+     * nothing is recorded (tests, game harness).
+     */
+    public void recordStatistics(StatsService statistics) {
+        this.statistics = Objects.requireNonNull(statistics, "statistics");
+    }
+
+    private void startRecording() {
+        startNanos = System.nanoTime();
+        startedAt = OffsetDateTime.now(java.time.ZoneId.systemDefault());
+        areaWidth = root.getWidth();
+        areaHeight = root.getHeight();
+        if (statistics == null) {
+            return;
+        }
+        TraceRecorder recorder = new TraceRecorder(startNanos);
+        trace = recorder;
+        // Released with the scope, before the game's nodes are removed.
+        scope.add(gazeService.record(root, (channel, sample) -> {
+            if (!sample.valid() || root.getWidth() <= 0 || root.getHeight() <= 0) {
+                return;
+            }
+            Point2D local = root.screenToLocal(sample.screenX(), sample.screenY());
+            if (local != null) {
+                recorder.accept(channel == FxGazeService.Channel.EYE_TRACKER
+                        ? GazeChannel.GAZE : GazeChannel.MOUSE,
+                    sample.timestampNanos(), local.getX() / root.getWidth(), local.getY() / root.getHeight());
+            }
+        })::close);
+    }
+
+    /** Hands the finished game to the statistics thread; the trace is not touched here afterwards. */
+    @SuppressWarnings("FutureReturnValueIgnored") // StatsService.save logs its failures.
+    private void saveStatistics() {
+        if (statistics == null || trace == null || !started) {
+            return;
+        }
+        SessionRecord record = new SessionRecord(
+            SessionFormat.VERSION, descriptor.id(), descriptor.legacyName(),
+            variant instanceof NoVariant ? "" : variant.name(), seed,
+            startedAt, OffsetDateTime.now(java.time.ZoneId.systemDefault()), areaWidth, areaHeight,
+            stats.goalsReachedProperty().get(), stats.goalsToReach(), stats.mistakes(),
+            stats.durationsBetweenGoals(startNanos), trace.trace());
+        trace = null;
+        statistics.save(record);
     }
 
     /** Weak reference to the game instance, to check in tests that nothing keeps it after {@link #close()}. */
@@ -255,6 +321,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         }
         closed = true;
         scope.close();
+        saveStatistics();
         audio.stopAll();
         assets.clear();
         userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::close);
