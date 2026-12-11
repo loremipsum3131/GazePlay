@@ -1,11 +1,7 @@
 package net.gazeplay.games.sprintfinish;
 
-import javafx.animation.AnimationTimer;
-import javafx.event.EventHandler;
-import javafx.scene.Scene;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
@@ -32,7 +28,7 @@ import java.util.List;
  * Display of the race (v1 {@code SprintFinish}, {@code Cat}, {@code Interrupteur}, {@code MovingWall}): the rules
  * are in {@link Race}; this class draws it and feeds it the frames, the gaze and the keyboard.
  * <p>
- * One {@link AnimationTimer} for the whole game drives every level (v1 started three timers and a timeline per
+ * One frame loop ({@code scope().everyFrame}) for the whole game drives every level (v1 started three timers and a timeline per
  * level and never stopped them). The gaze targets of a level are released when the next one is built.
  */
 final class SprintFinishBoard {
@@ -56,11 +52,8 @@ final class SprintFinishBoard {
     private final KeyLatch latch = new KeyLatch();
     private final List<GazeRegistration> levelTargets = new ArrayList<>();
     private final List<Runnable> drawers = new ArrayList<>();
-    private final EventHandler<KeyEvent> keyPressed = event -> onKey(event.getCode(), true);
-    private final EventHandler<KeyEvent> keyReleased = event -> onKey(event.getCode(), false);
     private int level;
     private Race race;
-    private Scene keyboardScene;
     private ImagePattern background;
     private ImagePattern catPicture;
     private ImagePattern dogPicture;
@@ -82,13 +75,6 @@ final class SprintFinishBoard {
         switchOff = new ImagePattern(context.assets().image("images/pushButtonOff.png"));
         switchOn = new ImagePattern(context.assets().image("images/pushButtonOn.png"));
 
-        AnimationTimer loop = new AnimationTimer() {
-            @Override
-            public void handle(long now) {
-                race.frame(now);
-                draw();
-            }
-        };
         listenToKeyboard();
         if (pointerCat) {
             // v1: the cat runs to the last position of the mouse anywhere in the scene (MOUSE_MOVED) or of the gaze
@@ -100,30 +86,21 @@ final class SprintFinishBoard {
             });
         }
         launchLevel();
-        loop.start();
-        context.scope().onClose(loop::stop);
+        // One frame loop for the whole game, stopped with the game.
+        context.scope().everyFrame(now -> {
+            race.frame(now);
+            draw();
+        });
     }
 
     /**
      * The second player uses the keyboard (v1 key filters on the scene): the arrow keys move the cat, or A / Z / E
-     * help the cat that follows the pointer. The SDK has no keyboard API; the filters follow the scene of the game
-     * area and are removed when the game ends.
+     * help the cat that follows the pointer. Through the SDK keyboard: released with the game, never the quit key.
      */
     private void listenToKeyboard() {
-        attachKeyboard(context.root().getScene());
-        context.scope().listen(context.root().sceneProperty(), (observable, before, scene) -> attachKeyboard(scene));
-        context.scope().onClose(() -> attachKeyboard(null));
-    }
-
-    private void attachKeyboard(Scene scene) {
-        if (keyboardScene != null) {
-            keyboardScene.removeEventFilter(KeyEvent.KEY_PRESSED, keyPressed);
-            keyboardScene.removeEventFilter(KeyEvent.KEY_RELEASED, keyReleased);
-        }
-        keyboardScene = scene;
-        if (scene != null) {
-            scene.addEventFilter(KeyEvent.KEY_PRESSED, keyPressed);
-            scene.addEventFilter(KeyEvent.KEY_RELEASED, keyReleased);
+        for (KeyCode code : List.of(KeyCode.UP, KeyCode.DOWN, KeyCode.LEFT, KeyCode.RIGHT, KeyCode.A, KeyCode.Z,
+            KeyCode.E)) {
+            context.keyboard().onKey(code, pressed -> onKey(code, pressed));
         }
     }
 
