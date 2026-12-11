@@ -31,15 +31,13 @@ import java.util.random.RandomGenerator;
 
 /**
  * v1 {@code literacy.Letters} and {@code Bloc}. Each round: the question ("Choose the Letter: X") is shown and said,
- * stays {@link #QUESTION_LENGTH}, then drops in half that time; the blocks then cover a picture of the user's
+ * stays the user's {@code QUESTION_LENGTH} ({@code settings().questionLength()}), then drops in half that time; the blocks then cover a picture of the user's
  * {@code blocs} folder. A fixation on a block showing the asked letter removes it and says the letter; on another
  * letter, the block slowly dims. The last asked letter removes every block, then the win transition plays and a
  * new round starts.
  */
 final class LettersBoard {
 
-    /** v1 {@code QUESTION_LENGTH} default (not among the v2 settings): the question stays this long, then drops. */
-    static final Duration QUESTION_LENGTH = Duration.ofSeconds(5);
     /** v1 font of the question and of the letters (the system default font when it is not installed). */
     private static final String FONT = "Tsukushi A Round Gothic Bold";
     /** v1 picture folder ({@code Utils.getImagesSubdirectory("blocs")}), default images when empty. */
@@ -114,7 +112,7 @@ final class LettersBoard {
         question.setFont(new Font(FONT, 60));
         context.root().getChildren().add(question);
 
-        javafx.util.Duration length = javafx.util.Duration.millis((double) QUESTION_LENGTH.toMillis());
+        javafx.util.Duration length = javafx.util.Duration.millis((double) context.settings().questionLength().toMillis());
         questionDrop.setDuration(length.divide(2));
         questionDrop.setDelay(length);
         questionDrop.setToY(layout.dropY());
