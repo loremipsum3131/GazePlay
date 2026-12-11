@@ -49,7 +49,7 @@ final class HandButton {
         circle.setVisible(false);
         DoubleProperty smallerSide = image.getWidth() <= image.getHeight() ? view.fitWidthProperty() : view.fitHeightProperty();
         // v1 ProgressButton.init: the gauge is as large as the circle until the first entry.
-        circle.radiusProperty().addListener((observable, before, radius) ->
+        context.scope().listen(circle.radiusProperty(), (observable, before, radius) ->
             gauge.setMinSize(2 * radius.doubleValue(), 2 * radius.doubleValue()));
         circle.radiusProperty().bind(smallerSide.divide(3));
 

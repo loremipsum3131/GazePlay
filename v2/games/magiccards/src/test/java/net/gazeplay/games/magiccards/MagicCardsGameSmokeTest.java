@@ -28,6 +28,16 @@ import static org.assertj.core.api.Assertions.within;
 @Tag("fx")
 class MagicCardsGameSmokeTest {
 
+    /** The wrong-answer path depends on the drawn layout: at least one variant must have gone through it. */
+    private static final java.util.concurrent.atomic.AtomicBoolean WRONG_ANSWER_CHECKED =
+        new java.util.concurrent.atomic.AtomicBoolean();
+
+    @org.junit.jupiter.api.AfterAll
+    static void theWrongAnswerPathWasChecked() {
+        assertThat(WRONG_ANSWER_CHECKED).as("no variant drew a wrong answer: the check never ran").isTrue();
+    }
+
+
     private static final Settings FAST = new Settings(Duration.ofMillis(400), 1, 0, 0, true, BackgroundStyle.DARK, 100,
         Locale.ENGLISH);
     private static final Duration FIXATION = Duration.ofMillis(700);
@@ -57,6 +67,7 @@ class MagicCardsGameSmokeTest {
                     assertThat(picture(harness, index)).endsWith("error.png");
                     if (!checkedAWrongCard) {
                         checkedAWrongCard = true;
+                        WRONG_ANSWER_CHECKED.set(true);
                         checkTurnedWrongCard(harness, index, variant);
                     }
                 }

@@ -135,16 +135,24 @@ public final class RoundPlanner {
         return folder + "/" + files.get(random.nextInt(files.size()));
     }
 
-    /** v1 {@code getPathSound}: the voice (man or woman) is drawn even for the sounds of "Where is the sound?". */
+    /**
+     * v1 {@code getPathSound}: the voice (man or woman) is drawn even for the sounds of "Where is the sound?".
+     * Those sounds (an animal, an instrument) do not depend on the language: played in every language (v1 played
+     * nothing outside French, English and Chinese, which made the game unplayable). The draw is kept so that the
+     * random sequence stays the same.
+     */
     private static Optional<String> sound(GameType type, String root, String name, Optional<String> language,
                                           RandomGenerator random) {
+        if (type.kind() == GameType.Kind.SOUNDS) {
+            if (language.isPresent()) {
+                random.nextDouble();
+            }
+            return Optional.of("sounds/" + name + ".mp3");
+        }
         if (language.isEmpty()) {
             return Optional.empty();
         }
         String voice = random.nextDouble() > 0.5 ? "m" : "w";
-        if (type.kind() == GameType.Kind.SOUNDS) {
-            return Optional.of("sounds/" + name + ".mp3");
-        }
         String code = language.get();
         return Optional.of(root + "/" + code + "/" + name + "." + voice + "." + code + ".mp3");
     }

@@ -65,6 +65,31 @@ class MemoryRoundTest {
         round.exited(card);
     }
 
+    /** Mouse (carer) and eye tracker (child) both active: a third gauge ending while a pair is shown. */
+    @Test
+    void aThirdCardCannotTurnWhileAPairIsShown() {
+        MemoryRound round = new MemoryRound(PAIRS, false, view);
+        choose(round, 0);
+        round.entered(2);
+        round.entered(1);
+        round.fixationCompleted(2);
+        round.fixationCompleted(1);
+
+        assertThat(round.faceUp(1)).isFalse();
+        assertThat(view.calls).endsWith("show 2", "stop 1");
+        round.pairShown(2);
+        assertThat(round.removed(1)).isFalse();
+        assertThat(view.calls).endsWith("found 0 2");
+
+        // The round can still be won.
+        round.exited(1);
+        round.exited(2);
+        choose(round, 1);
+        choose(round, 3);
+        round.pairShown(3);
+        assertThat(view.calls).endsWith("won");
+    }
+
     @Test
     void enteringACardStartsItsGaugeAndLeavingStopsIt() {
         MemoryRound round = new MemoryRound(PAIRS, false, view);

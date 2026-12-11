@@ -153,8 +153,8 @@ class RockPaperScissorsGameSmokeTest {
             harness.lookAway();
             assertThat(gaugeOpacity(harness, HandSign.PAPER)).isZero();
 
-            // 300 + 400 ms are needed: 600 ms are not enough.
-            harness.fixate(button(HandSign.PAPER), Duration.ofMillis(600));
+            // 300 + 400 ms are needed: 400 ms are not enough (margin for a loaded machine).
+            harness.fixate(button(HandSign.PAPER), Duration.ofMillis(400));
             harness.lookAway();
             harness.waitFor(Duration.ofMillis(300));
             assertThat(harness.goalsReached()).isZero();

@@ -114,6 +114,13 @@ public final class MemoryRound {
         if (removed[card]) {
             return;
         }
+        if (faceUpCount == 2) {
+            // A gauge of the other channel (a carer's mouse while the child uses the eye tracker) ending while
+            // a pair is shown: v1 never had a third card up; it is ignored.
+            gazeOn[card] = false;
+            view.stopGauge(card);
+            return;
+        }
         faceUpCount++;
         faceUp[card] = true;
         if (firstPair == NONE || restarted[card]) {
@@ -146,8 +153,9 @@ public final class MemoryRound {
     private void match(int secondCard) {
         matches++;
         int first = NONE;
+        // v1 onCorrectCardSelected: only the two cards of the pair leave the table.
         for (int i = 0; i < pairs.length; i++) {
-            if (faceUp[i] && !removed[i]) {
+            if (faceUp[i] && !removed[i] && pairs[i] == pairs[secondCard]) {
                 removed[i] = true;
                 if (i != secondCard) {
                     first = i;

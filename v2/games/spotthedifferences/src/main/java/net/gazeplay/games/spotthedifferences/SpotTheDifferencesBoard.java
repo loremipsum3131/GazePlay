@@ -178,9 +178,11 @@ final class SpotTheDifferencesBoard {
         Puzzle puzzle = Puzzles.ALL.get(currentPuzzle);
         currentPuzzle = Puzzles.next(currentPuzzle);
 
-        leftImage.setImage(context.assets().image(puzzle.leftImage()));
-        rightImage.setImage(context.assets().image(puzzle.rightImage()));
         BoardLayout layout = BoardLayout.of(width, height, puzzle.imageWidth(), puzzle.imageHeight());
+        // Decoded at the size shown (half the screen), not at their 1725 px: 12 MB each otherwise.
+        double shown = Math.ceil(layout.fitSize());
+        leftImage.setImage(context.assets().image(puzzle.leftImage(), shown, shown));
+        rightImage.setImage(context.assets().image(puzzle.rightImage(), shown, shown));
         for (ImageView picture : List.of(leftImage, rightImage)) {
             if (layout.fitWidth()) {
                 picture.setFitWidth(layout.fitSize());

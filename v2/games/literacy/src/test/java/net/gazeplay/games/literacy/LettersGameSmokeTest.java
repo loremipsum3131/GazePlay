@@ -25,6 +25,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("fx")
 class LettersGameSmokeTest {
 
+    /** The wrong-answer path depends on the drawn layout: at least one variant must have gone through it. */
+    private static final java.util.concurrent.atomic.AtomicBoolean WRONG_ANSWER_CHECKED =
+        new java.util.concurrent.atomic.AtomicBoolean();
+
+    @org.junit.jupiter.api.AfterAll
+    static void theWrongAnswerPathWasChecked() {
+        assertThat(WRONG_ANSWER_CHECKED).as("no variant drew a wrong answer: the check never ran").isTrue();
+    }
+
+
     private static final Settings FAST =
         new Settings(Duration.ofMillis(400), 1, 0, 0, true, BackgroundStyle.DARK, 100, Locale.ENGLISH);
     private static final Duration FIXATION = Duration.ofMillis(700);
@@ -46,6 +56,7 @@ class LettersGameSmokeTest {
 
             // A block showing another letter only dims (opacity towards 0.9), nothing is counted.
             cells.stream().filter(cell -> !cell.letter().equals(asked)).findFirst().ifPresent(wrong -> {
+                WRONG_ANSWER_CHECKED.set(true);
                 harness.fixate(block(wrong), FIXATION);
                 harness.lookAway();
                 harness.waitFor(Duration.ofMillis(300));

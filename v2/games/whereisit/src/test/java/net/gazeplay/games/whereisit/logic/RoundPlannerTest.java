@@ -106,6 +106,14 @@ class RoundPlannerTest {
         }
     }
 
+    /** v1 played no sound outside French, English and Chinese, which made "Where is the sound?" unplayable. */
+    @Test
+    void theSoundsOfWhereIsTheSoundArePlayedInEveryLanguage() {
+        Round round = RoundPlanner.plan(GameType.SOUNDS_ANIMALS, 2, 1, Optional.empty(),
+            new java.util.SplittableRandom(1));
+        assertThat(round.sound()).hasValueSatisfying(path -> assertThat(path).startsWith("sounds/").endsWith(".mp3"));
+    }
+
     @Test
     void theDrawsFollowTheV1Order() {
         RecordingRandom random = new RecordingRandom();
@@ -135,11 +143,14 @@ class RoundPlannerTest {
         assertThat(RoundPlanner.voiceLanguage(Locale.CHINESE)).contains("chn");
         assertThat(RoundPlanner.voiceLanguage(Locale.GERMAN)).isEmpty();
 
-        // No voice drawn, no sound, even for "Where is the sound?" (v1).
+        // No voice drawn (same random sequence as v1), but "Where is the sound?" still plays its sound (an animal,
+        // an instrument: not a language); v1 played nothing, which made the game unplayable.
         RecordingRandom random = new RecordingRandom();
         Round round = RoundPlanner.plan(GameType.SOUNDS_ALL, 2, 1, Optional.empty(), random);
-        assertThat(round.sound()).isEmpty();
+        assertThat(round.sound()).isPresent();
         assertThat(random.calls).doesNotContain("double");
+        assertThat(RoundPlanner.plan(GameType.NUMBERS, 2, 1, Optional.empty(), new RecordingRandom()).sound())
+            .as("spoken questions: French, English and Chinese only").isEmpty();
     }
 
     private static String folder(String picture) {

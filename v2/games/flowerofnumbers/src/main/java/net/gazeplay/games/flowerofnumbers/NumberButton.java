@@ -41,7 +41,8 @@ final class NumberButton {
         gauge.setOpacity(0);
         gauge.setStyle(context.settings().progressBarStyle());
         gauge.getStyleClass().add(FlowerBoard.GAUGE_STYLE_CLASS);
-        // v1 ProgressButton.init: the gauge follows the circle's radius until the first entry.
+        // v1 ProgressButton.init: the gauge follows the circle's radius until the first entry. A listener on the
+        // button's own nodes (collected with them), not in the scope: buttons are created for every token.
         circle.radiusProperty().addListener((observable, before, radius) ->
             gauge.setMinSize(2 * radius.doubleValue(), 2 * radius.doubleValue()));
 

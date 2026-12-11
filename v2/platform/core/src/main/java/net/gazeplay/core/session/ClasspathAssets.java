@@ -9,27 +9,24 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Game resources from the class path, cached (the {@value #CACHE_SIZE} most recently used images) for the
- * duration of one game session only, so that a game
+ * Game resources from the class path, cached (the most recently used images, {@value #CACHE_BYTES} bytes at most)
+ * for the duration of one game session only, so that a game
  * never keeps its images in memory after it ends (v1 loaded the same images again and again: AUDIT §4).
  */
 public final class ClasspathAssets implements Assets {
 
-    /** Images kept decoded at most. */
-    static final int CACHE_SIZE = 64;
+    /** Decoded images kept at most, in bytes (4 bytes per pixel): bounds the memory, whatever the image sizes. */
+    static final long CACHE_BYTES = 128L * 1024 * 1024;
 
     private final ClassLoader loader;
     private final List<String> roots;
     /**
-     * Most recently used images (bounded: a game drawing from large picture sets, such as the 150 photos of
-     * whereisit's animals, must not keep them all in memory for the whole session).
+     * Most recently used images, at most {@link #CACHE_BYTES}: a game drawing from large picture sets (the 150
+     * photos of whereisit's animals, full-screen winning cards) must not keep them all in memory for the whole
+     * session. The image just requested is always kept.
      */
-    private final Map<String, Image> images = new java.util.LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
-            return size() > CACHE_SIZE;
-        }
-    };
+    private final java.util.LinkedHashMap<String, Image> images = new java.util.LinkedHashMap<>(16, 0.75f, true);
+    private long cachedBytes;
 
     /**
      * Creates the assets of one session.
@@ -52,12 +49,46 @@ public final class ClasspathAssets implements Assets {
 
     @Override
     public Image image(String path) {
-        return images.computeIfAbsent(path, p -> load(p, 0, 0));
+        return cached(path, () -> load(path, 0, 0));
     }
 
     @Override
     public Image image(String path, double width, double height) {
-        return images.computeIfAbsent(path + "@" + width + "x" + height, key -> load(path, width, height));
+        return cached(path + "@" + width + "x" + height, () -> load(path, width, height));
+    }
+
+    private Image cached(String key, java.util.function.Supplier<Image> loader) {
+        Image image = images.get(key);
+        if (image != null) {
+            return image;
+        }
+        image = loader.get();
+        images.put(key, image);
+        cachedBytes += bytes(image);
+        var eldest = images.entrySet().iterator();
+        while (cachedBytes > CACHE_BYTES && images.size() > 1) {
+            Map.Entry<String, Image> entry = eldest.next();
+            if (entry.getKey().equals(key)) {
+                break;
+            }
+            cachedBytes -= bytes(entry.getValue());
+            eldest.remove();
+        }
+        return image;
+    }
+
+    static long bytes(Image image) {
+        return Math.round(image.getWidth()) * Math.round(image.getHeight()) * 4;
+    }
+
+    /** Bytes of the images kept decoded (for tests). */
+    long cachedBytes() {
+        return cachedBytes;
+    }
+
+    /** Whether the image {@code key} is kept decoded (for tests). */
+    boolean isCached(String key) {
+        return images.containsKey(key);
     }
 
     @Override
@@ -90,5 +121,6 @@ public final class ClasspathAssets implements Assets {
     /** Releases the cached images. */
     public void clear() {
         images.clear();
+        cachedBytes = 0;
     }
 }
