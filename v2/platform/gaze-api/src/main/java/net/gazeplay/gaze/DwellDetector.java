@@ -4,8 +4,11 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Fires an action once the gaze has stayed continuously on a target for the fixation length
- * (the user's {@code FIXATIONLENGTH} setting, GAZE-COMPAT invariant 3).
+ * Fires an action once the gaze has stayed continuously on a target for an optional start delay plus
+ * the fixation length (the user's {@code FIXATION_LENGTH} setting, GAZE-COMPAT invariant 3).
+ * <p>
+ * v1 timings to reproduce when porting: {@code ProgressButton} and {@code ProgressPortrait} wait
+ * {@link #V1_BUTTON_START_DELAY} before counting the fixation; {@code GazeIndicator} has no start delay.
  * <p>
  * Feed it the target's gaze events ({@link #onGaze}) and call {@link #tick(long)} every frame so that
  * the fixation completes even when the eye is perfectly still and the source sends no new sample.
@@ -13,6 +16,10 @@ import java.util.Objects;
  */
 public final class DwellDetector implements GazeListener {
 
+    /** Start delay of the v1 {@code ProgressButton} / {@code ProgressPortrait} ({@code setDelay(300)}). */
+    public static final Duration V1_BUTTON_START_DELAY = Duration.ofMillis(300);
+
+    private final long startDelayNanos;
     private final long fixationNanos;
     private final boolean repeat;
     private final Runnable action;
@@ -28,9 +35,26 @@ public final class DwellDetector implements GazeListener {
      * @param action   what to do when the fixation completes
      */
     public DwellDetector(Duration fixation, boolean repeat, Runnable action) {
+        this(Duration.ZERO, fixation, repeat, action);
+    }
+
+    /**
+     * Creates a detector whose fixation only starts being counted after a delay on the target.
+     *
+     * @param startDelay time on the target before the fixation starts being counted (no progress meanwhile)
+     * @param fixation   duration the gaze must stay on the target once the delay has elapsed
+     * @param repeat     {@code false}: fire once per visit; {@code true}: fire again after each further fixation
+     *                   length while the gaze stays on the target
+     * @param action     what to do when the fixation completes
+     */
+    public DwellDetector(Duration startDelay, Duration fixation, boolean repeat, Runnable action) {
+        if (startDelay.isNegative()) {
+            throw new IllegalArgumentException("startDelay must not be negative: " + startDelay);
+        }
         if (fixation.isNegative() || fixation.isZero()) {
             throw new IllegalArgumentException("fixation must be positive: " + fixation);
         }
+        this.startDelayNanos = startDelay.toNanos();
         this.fixationNanos = fixation.toNanos();
         this.repeat = repeat;
         this.action = Objects.requireNonNull(action, "action");
@@ -57,10 +81,11 @@ public final class DwellDetector implements GazeListener {
         if (!inside || (fired && !repeat)) {
             return;
         }
-        if (nowNanos - enteredAtNanos >= fixationNanos) {
+        if (nowNanos - enteredAtNanos >= startDelayNanos + fixationNanos) {
             fired = true;
             if (repeat) {
-                enteredAtNanos = nowNanos;
+                // The start delay applies to the first fixation of a visit only.
+                enteredAtNanos = nowNanos - startDelayNanos;
             }
             action.run();
         }
@@ -74,7 +99,7 @@ public final class DwellDetector implements GazeListener {
         if (fired && !repeat) {
             return 1;
         }
-        return Math.min(1.0, Math.max(0.0, (double) (nowNanos - enteredAtNanos) / fixationNanos));
+        return Math.min(1.0, Math.max(0.0, (double) (nowNanos - enteredAtNanos - startDelayNanos) / fixationNanos));
     }
 
     public boolean isGazed() {

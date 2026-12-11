@@ -1,13 +1,18 @@
 package net.gazeplay.gaze.tobii;
 
+import net.gazeplay.gaze.DwellDetector;
+import net.gazeplay.gaze.GazeDispatcher;
 import net.gazeplay.gaze.GazeSample;
 import net.gazeplay.gaze.GazeSource;
 import net.gazeplay.gaze.GazeSourceContract;
 import net.gazeplay.gaze.GazeSourceStatus;
+import net.gazeplay.gaze.GazeTarget;
+import net.gazeplay.gaze.SampleQueue;
 import net.gazeplay.gaze.ScreenGeometry;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -91,24 +96,66 @@ class TobiiJniGazeSourceTest {
         assertThat(samples).allSatisfy(sample -> assertThat(sample.valid()).isFalse());
     }
 
-    /** The legacy bridge returns the screen centre forever when no tracker is connected. */
+    /** The legacy bridge returns its initial value (0.5, 0.5) forever when no tracker is connected. */
     @Test
-    void frozenCentreIsReportedAndNeverDeliveredAsAValidGaze() throws InterruptedException {
+    void bridgeInitialValueIsNeverAValidGaze() throws InterruptedException {
         TobiiBridge noTracker = () -> new float[] {0.5f, 0.5f};
-        AtomicLong clock = fastClock();
-        try (TobiiJniGazeSource source = new TobiiJniGazeSource(noTracker, () -> SECONDARY_SCREEN,
-            () -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(50)), true)) {
+        try (TobiiJniGazeSource source = new TobiiJniGazeSource(noTracker, () -> SECONDARY_SCREEN, System::nanoTime, true)) {
             source.start(samples::add);
-            await(() -> source.status() == GazeSourceStatus.UNAVAILABLE);
+            await(() -> samples.size() >= 5);
 
             assertThat(source.status()).isEqualTo(GazeSourceStatus.UNAVAILABLE);
-            int countWhenDetected = samples.size();
-            await(() -> samples.size() >= countWhenDetected + 3);
-            assertThat(samples.subList(countWhenDetected, samples.size()))
-                .allSatisfy(sample -> assertThat(sample.valid()).isFalse());
         }
-        // 2 s of frozen position at 50 ms per poll: about 40 valid samples before detection, never more.
-        assertThat(samples.stream().filter(GazeSample::valid).count()).isLessThanOrEqualTo(41);
+        assertThat(samples).allSatisfy(sample -> assertThat(sample.valid()).isFalse());
+    }
+
+    /** End to end: without a tracker, a fixation on a target at the screen centre never completes. */
+    @Test
+    void noFixationCompletesWithoutATracker() throws InterruptedException {
+        SampleQueue queue = new SampleQueue();
+        GazeDispatcher dispatcher = new GazeDispatcher();
+        AtomicInteger fired = new AtomicInteger();
+        DwellDetector dwell = new DwellDetector(Duration.ofMillis(100), false, fired::incrementAndGet);
+        dispatcher.register(new GazeTarget() {
+            @Override
+            public boolean isActive() {
+                return true;
+            }
+
+            @Override
+            public boolean contains(double x, double y) {
+                return true; // the whole screen, centre included
+            }
+        }, dwell);
+        try (TobiiJniGazeSource source = new TobiiJniGazeSource(() -> new float[] {0.5f, 0.5f},
+            () -> SECONDARY_SCREEN, System::nanoTime, true)) {
+            source.start(queue);
+            long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(400);
+            while (System.nanoTime() < end) {
+                dispatcher.dispatchAll(queue.drain());
+                dwell.tick(System.nanoTime());
+                TimeUnit.MILLISECONDS.sleep(16);
+            }
+        }
+
+        assertThat(fired).hasValue(0);
+        assertThat(dwell.isGazed()).isFalse();
+    }
+
+    /** A position frozen elsewhere means the gaze is lost, not that the tracker is missing. */
+    @Test
+    void frozenPositionElsewhereIsALostGazeWithoutChangingTheStatus() throws InterruptedException {
+        TobiiBridge stillPosition = () -> new float[] {0.25f, 0.75f};
+        AtomicLong clock = fastClock();
+        try (TobiiJniGazeSource source = new TobiiJniGazeSource(stillPosition, () -> SECONDARY_SCREEN,
+            () -> clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(50)), true)) {
+            source.start(samples::add);
+            await(() -> samples.stream().anyMatch(sample -> !sample.valid()));
+
+            assertThat(source.status()).isEqualTo(GazeSourceStatus.RUNNING);
+        }
+        // 2 s of frozen position at 50 ms per poll: at most 41 valid samples before the gaze is declared lost.
+        assertThat(samples.stream().filter(GazeSample::valid).count()).isBetween(1L, 41L);
     }
 
     @Test

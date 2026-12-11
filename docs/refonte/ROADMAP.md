@@ -69,7 +69,7 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 2 — Plateforme regard
 
-- ☑ `gaze-api` : `GazeSample`, `ScreenGeometry` (multi-écran), SPI `GazeSource`, `LatestSampleBuffer` (coalescence), `GazeDispatcher` (entrée/déplacement/sortie, cibles inactives, désinscription, perte prolongée du regard), `DwellDetector`, `FrozenTrackerDetector` — 22 tests, 92 % lignes / 86 % branches
+- ☑ `gaze-api` : `GazeSample`, `ScreenGeometry` (multi-écran), SPI `GazeSource`, `SampleQueue` (tous les échantillons d'une frame en une passe), `GazeDispatcher` (entrée/déplacement/sortie, cibles inactives, désinscription, perte prolongée du regard), `DwellDetector`, `FrozenTrackerDetector` — sémantique alignée sur v1 après revue (délai 300 ms des boutons, réactivation sous le regard, ordre sortie/entrée), voir GAZE-COMPAT §2 bis — 29 tests, 92 % lignes
 - ☐ Boucle par frame (`GazePipeline` JavaFX) : en phase 3 avec le SDK
 - ☐ `gaze-mouse` (tous OS)
 - ☑ `gaze-tobii` backend **JNI** (`TobiiJniGazeSource`) — même échantillonnage que v1 (10 ms), conversion multi-écran, panne native et tracker absent → `UNAVAILABLE` sans plantage ; jitpack limité à cet unique artefact (`exclusiveContent`) et hash verrouillé — 9 tests dont un d'intégration avec la vraie bibliothèque

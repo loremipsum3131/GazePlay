@@ -99,6 +99,34 @@ class DwellDetectorTest {
         assertThat(fired).hasValue(1);
     }
 
+    /** v1 ProgressButton: 300 ms start delay, then FIXATION_LENGTH. */
+    @Test
+    void startDelayPostponesTheFixationAndItsProgress() {
+        DwellDetector dwell = new DwellDetector(DwellDetector.V1_BUTTON_START_DELAY, Duration.ofMillis(500), false,
+            fired::incrementAndGet);
+
+        dwell.onGaze(GazeEventType.ENTERED, at(0));
+        assertThat(dwell.progress(300 * MS)).isZero();
+        assertThat(dwell.progress(550 * MS)).isEqualTo(0.5);
+        dwell.tick(799 * MS);
+        assertThat(fired).hasValue(0);
+        dwell.tick(800 * MS);
+        assertThat(fired).hasValue(1);
+    }
+
+    @Test
+    void startDelayAppliesOnlyToTheFirstFixationOfARepeatingDwell() {
+        DwellDetector dwell = new DwellDetector(Duration.ofMillis(300), Duration.ofMillis(100), true,
+            fired::incrementAndGet);
+
+        dwell.onGaze(GazeEventType.ENTERED, at(0));
+        for (long ms = 0; ms <= 600; ms += 10) {
+            dwell.tick(ms * MS);
+        }
+
+        assertThat(fired).hasValue(3); // 400, 500, 600 ms
+    }
+
     @Test
     void rejectsNonPositiveFixation() {
         assertThatThrownBy(() -> new DwellDetector(Duration.ZERO, false, () -> { }))

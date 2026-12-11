@@ -120,6 +120,47 @@ class GazeDispatcherTest {
         assertThat(events).containsExactly(ENTERED, EXITED, ENTERED);
     }
 
+    /** v1 never re-armed a button re-enabled under the gaze: the gaze must leave and come back. */
+    @Test
+    void targetReenabledUnderTheGazeIsNotReenteredUntilTheGazeLeaves() {
+        dispatcher.register(box, (type, sample) -> events.add(type));
+        dispatcher.dispatch(at(120, 120, 0));
+        box.active = false;
+        dispatcher.dispatch(at(121, 121, 10));
+        box.active = true;
+        dispatcher.dispatch(at(122, 122, 20));
+        dispatcher.dispatch(at(123, 123, 30));
+        assertThat(events).containsExactly(ENTERED, EXITED);
+
+        dispatcher.dispatch(at(300, 300, 40));
+        dispatcher.dispatch(at(120, 120, 50));
+        assertThat(events).containsExactly(ENTERED, EXITED, ENTERED);
+    }
+
+    @Test
+    void targetEnabledUnderTheGazeWithoutPriorVisitIsEntered() {
+        box.active = false;
+        dispatcher.register(box, (type, sample) -> events.add(type));
+        dispatcher.dispatch(at(120, 120, 0));
+        box.active = true;
+        dispatcher.dispatch(at(121, 121, 10));
+
+        assertThat(events).containsExactly(ENTERED);
+    }
+
+    @Test
+    void exitsAreSentBeforeEntersWithinOneSample() {
+        Box right = new Box(150, 100, 50, 50);
+        List<String> received = new ArrayList<>();
+        dispatcher.register(right, (type, sample) -> received.add("right " + type));
+        dispatcher.register(box, (type, sample) -> received.add("left " + type));
+        dispatcher.dispatch(at(120, 120, 0));
+
+        dispatcher.dispatch(at(160, 120, 10));
+
+        assertThat(received).containsExactly("left ENTERED", "left EXITED", "right ENTERED");
+    }
+
     @Test
     void overlappingTargetsAreAllNotified() {
         Box big = new Box(0, 0, 1000, 1000);

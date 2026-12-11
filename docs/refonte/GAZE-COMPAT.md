@@ -24,6 +24,30 @@
    - Constat v1 : depuis 2022 (commit `bddc3f1e8`) le code lit `EYE_TRACKER` / `FIXATION_LENGTH` (défauts `tobii` / 2000 ms) ; les fichiers plus anciens utilisent `EYETRACKER` / `FIXATIONLENGTH`, **ignorés silencieusement** aujourd'hui. La migration v2 lit les deux formes (la forme récente prime) et réécrit la forme récente.
 8. **Replay** : les sessions enregistrées en v1 restent rejouables (import).
 
+### 2 bis. Sémantique v1 précise et écarts assumés en v2 (revue du 2026-12-11)
+
+| Point | v1 | v2 | Statut |
+|---|---|---|---|
+| Délai de déclenchement | `ProgressButton` / `ProgressPortrait` : 300 ms + `FIXATION_LENGTH` ; `GazeIndicator` : `FIXATION_LENGTH` | `DwellDetector(startDelay, fixation…)`, constante `V1_BUTTON_START_DELAY` | Parité (à appliquer au portage) |
+| Après déclenchement | une fois par visite ; sortir puis revenir pour réarmer | `repeat = false` | Parité |
+| Cible désactivée sous le regard puis réactivée | aucun événement, puis `MOVED` (pas de réarmement) | `EXITED`, puis rien tant que le regard n'est pas sorti puis revenu | Parité de comportement (pas de double validation) |
+| Action d'un bouton désactivé en cours de jauge | peut se déclencher (timeline non arrêtée) | annulée | Écart assumé (correction) |
+| Cible invisible | reçoit le regard (une dizaine de jeux s'en servent : ninja, whereisit, TowerDefense, bottle, pet, trainSwitches, rockPaperScissors, flowerOfNumbers, gazeplayEval) | idem : la visibilité n'entre **pas** dans `isActive()` | Parité |
+| Ordre des événements A → B | arbitraire (HashMap) | toujours `EXITED(A)` puis `ENTERED(B)` | Écart assumé (déterminisme) |
+| Échantillons entre deux frames | tous traités (un `runLater` par échantillon et par nœud) | tous traités en une passe par frame (`SampleQueue`) | Parité sans inondation du thread FX |
+| Tracker absent (lib JNI) | centre de l'écran (0,5 ; 0,5) traité comme un regard | invalide immédiatement, statut `UNAVAILABLE` | Écart assumé (correction) |
+| Position figée ailleurs ≥ 2 s (regard perdu) | un dwell en cours peut se terminer | échantillons invalides (statut inchangé) ⇒ `EXITED` après 300 ms de grâce | Écart assumé ; règle exacte à confirmer sur matériel (test §4.7) |
+| Souris | `MOUSE_EXITED` immédiat | la source souris n'émet jamais d'échantillon invalide ⇒ sortie immédiate | Parité (exigence pour `gaze-mouse`) |
+
+### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)
+
+- Géométrie d'écran : `Screen.getBounds()` (pas `getVisualBounds()`), écran trouvé depuis le coin de la fenêtre + 1 px comme `CurrentScreenSupplier`, publiée dans un champ `volatile` par le thread FX (le poller la lit à 100 Hz).
+- `isActive()` = `!node.isDisable()` (drapeau propre au nœud, comme v1) et nœud attaché à la scène ; jamais la visibilité.
+- Coordonnées : les jeux v1 lisent les coordonnées **locales** du nœud (`GazeEvent.getX/getY`) : convertir avec `screenToLocal` ; `ENTERED`/`MOVED` portent l'heure d'entrée en ms, `EXITED` porte −1 (pont v1).
+- Désinscription d'un `Pane` : désinscrire aussi ses enfants (comportement de `removeEventFilter` v1).
+- `stop()` d'une source peut bloquer jusqu'à 1 s : jamais sur le thread FX.
+- Replay : horodatages dans la base `System.nanoTime()`.
+
 ## 3. Tests
 
 | Niveau | Contenu | Quand |
@@ -42,14 +66,19 @@ Pour chaque couple (OS, tracker) disponible :
 3. Vérifier : le pointeur de regard suit l'œil sur les 4 coins et le centre ; en multi-écran, déplacer la fenêtre sur l'écran secondaire et revérifier.
 4. Jouer 2 minutes à : un jeu de visée (bubbles), un jeu de sélection (whereisit), un jeu à fixation longue (memory).
 5. Débrancher le tracker en cours de partie : alerte affichée, pas de plantage ; rebrancher : reprise.
-6. Consigner le résultat dans `docs/refonte/validation/<version>.md` (OS, modèle, firmware, pilote, résultat, captures).
+6. Regard détourné / yeux fermés > 2 s avec un tracker branché : journaliser les ratios bruts de `Tobii.gazePosition()` (dernière position figée au bit près, ou valeurs invalides transmises telles quelles ?) — fixe la règle « regard perdu ».
+7. Fixation volontaire de 5 s sur une cible : aucune égalité au bit près sur 2 s, aucun faux « regard perdu ».
+8. Balayages rapides sur petites cibles (bubbles, ninja) et bouton désactivé puis réactivé sous le regard.
+9. Consigner le résultat dans `docs/refonte/validation/<version>.md` (OS, modèle, firmware, pilote, résultat, captures).
 
 ## 4 bis. Comportement observé de la bibliothèque JNI héritée (2026-12-11, Linux x64, sans tracker)
 
 - Au premier appel, elle copie ses natifs dans `user.home/.tobiiStreamEngineForJava` puis les charge.
 - Sans tracker, l'initialisation échoue (code `-2`, visible seulement dans sa sortie console) **sans exception ni indicateur** ; chaque appel renvoie ensuite `{0.5, 0.5}`. Le champ interne `errorReported` reste `false` : seule la détection de position figée permet de savoir que le tracker est absent.
 - `libtobii_stream_engine.so` est livrée avec une **pile exécutable** (la JVM affiche « might have disabled stack guard ») : point à traiter dans le backend FFM (bibliothèque officielle Tobii à jour).
-- v2 (`TobiiJniGazeSource`) : position figée ≥ 2 s ⇒ statut `UNAVAILABLE` et échantillons invalides, vérifié par un test d'intégration qui exécute la vraie bibliothèque (`LegacyJniBridgeIntegrationTest`).
+- Code natif (désassemblage de `libtobii_jni_stream_engine.so`) : la position est un statique initialisé à `{0.5f, 0.5f}`, mis à jour par un callback Tobii **sans tester la validité**, et relu par `gazePosition()`.
+- v2 (`TobiiJniGazeSource`) : la valeur initiale exacte `(0.5, 0.5)` est invalide **immédiatement** (statut `UNAVAILABLE`) ; une autre position figée au bit près pendant 2 s devient invalide (regard perdu, statut inchangé). Vérifié par des tests unitaires, un test de bout en bout source → répartiteur → fixation, et un test d'intégration qui exécute la vraie bibliothèque.
+- **Correctif** : une première version de ce document affirmait qu'aucune fixation ne pouvait aboutir au centre sans tracker ; c'était faux pendant les 2 premières secondes (le gel n'était détecté qu'au bout de 2 s). Corrigé le jour même suite à la revue du gardien.
 
 ## 5. Natifs et licences
 

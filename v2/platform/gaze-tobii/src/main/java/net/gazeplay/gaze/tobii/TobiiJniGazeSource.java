@@ -27,9 +27,13 @@ import java.util.function.Supplier;
  *   <li>the position is converted with the geometry of the screen showing GazePlay, read at every
  *       sample (multi-screen, GAZE-COMPAT invariant 1);</li>
  *   <li>a bridge failure never escapes: the source reports {@link GazeSourceStatus#UNAVAILABLE};</li>
- *   <li>a position frozen for {@link #FROZEN_THRESHOLD} (the bridge's silent failure mode) is reported as
- *       {@link GazeSourceStatus#UNAVAILABLE} and its samples are marked invalid, so that no fixation can
- *       complete on the screen centre without a gaze (GAZE-COMPAT invariants 5 and 6);</li>
+ *   <li>the exact ratios {@code (0.5, 0.5)} are the bridge's initial value, returned forever when no tracker
+ *       is connected (verified in the native code): such samples are invalid immediately and the source is
+ *       {@link GazeSourceStatus#UNAVAILABLE}, so that no fixation can start on the screen centre without a
+ *       tracker (GAZE-COMPAT invariants 5 and 6);</li>
+ *   <li>any other position frozen bit-for-bit for {@link #FROZEN_THRESHOLD} means the gaze is lost (eyes
+ *       closed, user away): samples become invalid but the status stays {@link GazeSourceStatus#RUNNING},
+ *       because the tracker itself works;</li>
  *   <li>samples go to a sink instead of one {@code Platform.runLater} per sample.</li>
  * </ul>
  */
@@ -47,6 +51,7 @@ public final class TobiiJniGazeSource implements GazeSource {
     private final LongSupplier clock;
     private final boolean platformSupported;
 
+    private volatile boolean stopped = true;
     private ScheduledExecutorService poller;
     private ScheduledFuture<?> pollTask;
     private volatile GazeSourceStatus status = GazeSourceStatus.STOPPED;
@@ -101,6 +106,7 @@ public final class TobiiJniGazeSource implements GazeSource {
         });
         executor.setRemoveOnCancelPolicy(true);
         poller = executor;
+        stopped = false;
         status = GazeSourceStatus.RUNNING;
         pollTask = poller.scheduleAtFixedRate(() -> pollSafely(sink), 0, POLL_PERIOD.toNanos(), TimeUnit.NANOSECONDS);
     }
@@ -118,33 +124,55 @@ public final class TobiiJniGazeSource implements GazeSource {
     // A native bridge may throw LinkageError (UnsatisfiedLinkError): caught on purpose.
     private void poll(GazeSink sink) {
         long now = clock.getAsLong();
+        float[] ratios;
         GazeSample sample;
         try {
-            float[] ratios = bridge.gazePosition();
+            ratios = bridge.gazePosition();
             sample = screen.get().sampleFromRatios(ratios[0], ratios[1], now, ID);
         } catch (RuntimeException | LinkageError e) {
             if (!failureLogged) {
                 log.warn("Tobii eye tracker unavailable", e);
                 failureLogged = true;
             }
-            status = GazeSourceStatus.UNAVAILABLE;
-            sink.accept(GazeSample.invalid(now, ID));
+            report(GazeSourceStatus.UNAVAILABLE, GazeSample.invalid(now, ID), sink);
             return;
         }
-        if (frozenDetector.update(sample)) {
+        if (isBridgeInitialValue(ratios)) {
             if (status != GazeSourceStatus.UNAVAILABLE) {
-                log.warn("Tobii eye tracker reports a frozen position: tracker missing or not initialised");
+                log.warn("Tobii eye tracker sends no data: tracker missing or not initialised");
             }
-            status = GazeSourceStatus.UNAVAILABLE;
-            sink.accept(GazeSample.invalid(now, ID));
+            report(GazeSourceStatus.UNAVAILABLE, GazeSample.invalid(now, ID), sink);
             return;
         }
-        status = GazeSourceStatus.RUNNING;
+        // Frozen check on the raw ratios: a moving window or screen must not hide a frozen tracker.
+        if (frozenDetector.update(GazeSample.at(ratios[0], ratios[1], now, ID))) {
+            log.debug("Tobii position frozen: gaze lost");
+            report(GazeSourceStatus.RUNNING, GazeSample.invalid(now, ID), sink);
+            return;
+        }
+        report(GazeSourceStatus.RUNNING, sample, sink);
+    }
+
+    /** Value of the bridge's position before any data came from a tracker (native static initialiser). */
+    static boolean isBridgeInitialValue(float[] ratios) {
+        return Float.compare(ratios[0], 0.5f) == 0 && Float.compare(ratios[1], 0.5f) == 0;
+    }
+
+    private void report(GazeSourceStatus newStatus, GazeSample sample, GazeSink sink) {
+        if (stopped) {
+            return; // stop() has been called: never deliver anything after it
+        }
+        status = newStatus;
         sink.accept(sample);
     }
 
+    /**
+     * Stops polling. May block up to one second while the first native call completes: never call it on
+     * the JavaFX application thread.
+     */
     @Override
     public synchronized void stop() {
+        stopped = true;
         ScheduledExecutorService executor = poller;
         poller = null;
         if (pollTask != null) {

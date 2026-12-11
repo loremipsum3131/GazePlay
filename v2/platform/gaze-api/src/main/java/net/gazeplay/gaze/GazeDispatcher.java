@@ -14,14 +14,19 @@ import java.util.Objects;
  * Rules (GAZE-COMPAT §2):
  * <ul>
  *   <li>only active targets receive events; a target that becomes inactive while looked at receives
- *       {@code EXITED} on the next sample;</li>
+ *       {@code EXITED} on the next sample, and is <em>not</em> re-entered when it becomes active again under
+ *       the gaze: the gaze must leave it and come back first (v1 never re-armed a button that way, so a
+ *       button re-enabled under the gaze must not validate twice);</li>
  *   <li>unregistering a target that is looked at sends it {@code EXITED};</li>
+ *   <li>within one sample, every {@code EXITED} is sent before any {@code ENTERED}/{@code MOVED}, so that
+ *       moving from A to B always reads "leave A, then enter B";</li>
  *   <li>short runs of invalid samples (blinks) are ignored; when only invalid samples arrive for longer
- *       than the grace period (user absent, tracker lost), every looked-at target receives {@code EXITED}
- *       so that no fixation can complete without a gaze.</li>
+ *       than the grace period (user absent, tracker lost), every looked-at target receives {@code EXITED}.
+ *       Sources that never lose the position, like the mouse, must not emit invalid samples: they report
+ *       the real position instead, so their exits are immediate.</li>
  * </ul>
- * Not thread-safe: drive it from a single thread (the UI thread, once per frame). Listeners may register
- * or unregister targets while being notified.
+ * Not thread-safe: drive it from a single thread (the UI thread, once per frame, with every sample
+ * received since the previous frame). Listeners may register or unregister targets while being notified.
  */
 public final class GazeDispatcher {
 
@@ -59,6 +64,13 @@ public final class GazeDispatcher {
         return targets.size();
     }
 
+    /** Processes samples in order, for example all the samples received since the previous frame. */
+    public void dispatchAll(Iterable<GazeSample> samples) {
+        for (GazeSample sample : samples) {
+            dispatch(sample);
+        }
+    }
+
     /** Processes one sample. */
     public void dispatch(GazeSample sample) {
         if (!sample.valid()) {
@@ -68,22 +80,47 @@ public final class GazeDispatcher {
             return;
         }
         lastValidNanos = sample.timestampNanos();
+
+        List<Registration> entering = new ArrayList<>();
+        List<Registration> moving = new ArrayList<>();
+        // First pass: compute every transition and send the exits.
         for (Registration registration : snapshot()) {
             TargetState state = targets.get(registration);
             if (state == null) {
                 continue; // unregistered by a listener during this dispatch
             }
-            boolean inside = registration.target.isActive()
-                && registration.target.contains(sample.screenX(), sample.screenY());
-            if (inside) {
-                GazeEventType type = state.inside ? GazeEventType.MOVED : GazeEventType.ENTERED;
-                state.inside = true;
-                state.lastSample = sample;
-                registration.listener.onGaze(type, sample);
+            boolean active = registration.target.isActive();
+            boolean under = registration.target.contains(sample.screenX(), sample.screenY());
+            if (state.waitingForExit) {
+                // Deactivated under the gaze: ignore it until the gaze has left it.
+                if (!under) {
+                    state.waitingForExit = false;
+                }
+                continue;
+            }
+            if (active && under) {
+                (state.inside ? moving : entering).add(registration);
             } else if (state.inside) {
                 state.inside = false;
                 state.lastSample = sample;
+                state.waitingForExit = !active && under;
                 registration.listener.onGaze(GazeEventType.EXITED, sample);
+            }
+        }
+        // Second pass: enters and moves, for targets still registered.
+        for (Registration registration : entering) {
+            TargetState state = targets.get(registration);
+            if (state != null && !state.inside) {
+                state.inside = true;
+                state.lastSample = sample;
+                registration.listener.onGaze(GazeEventType.ENTERED, sample);
+            }
+        }
+        for (Registration registration : moving) {
+            TargetState state = targets.get(registration);
+            if (state != null && state.inside) {
+                state.lastSample = sample;
+                registration.listener.onGaze(GazeEventType.MOVED, sample);
             }
         }
     }
@@ -105,6 +142,7 @@ public final class GazeDispatcher {
 
     private static final class TargetState {
         private boolean inside;
+        private boolean waitingForExit;
         private GazeSample lastSample;
     }
 

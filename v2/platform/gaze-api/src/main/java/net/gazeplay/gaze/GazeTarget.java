@@ -7,8 +7,10 @@ package net.gazeplay.gaze;
 public interface GazeTarget {
 
     /**
-     * Whether the target can currently receive gaze events. Disabled, invisible or detached targets
-     * must return {@code false} (GAZE-COMPAT invariant 4).
+     * Whether the target can currently receive gaze events (GAZE-COMPAT invariant 4). Disabled or detached
+     * targets must return {@code false}. Visibility is <em>not</em> part of the rule: in v1, invisible nodes
+     * kept receiving gaze events and about ten games rely on hidden gaze areas (see GAZE-COMPAT §2), so
+     * the UI adapter must not treat {@code visible == false} as inactive.
      */
     boolean isActive();
 
