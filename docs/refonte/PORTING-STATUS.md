@@ -1,0 +1,63 @@
+# État du portage des jeux
+
+> Généré initialement le 2026-12-11 depuis `gazeplay-games`. Mettre à jour la colonne **Statut** à chaque portage (`legacy` → `bridge` → `porté` → `optimisé`).
+> Colonne « Assets » : estimation à partir des chemins `"data/<dossier>/"` cités dans le code (0,0 = chemins construits dynamiquement, à vérifier).
+> Jeu de référence pour le portage : **bubbles** (à porter en premier), puis **creampie**.
+
+| Package | Jeux exposés (nameCode) | Fichiers | Lignes | Assets (Mo) | dispose vide | Statut |
+|---|---|---:|---:|---:|---|---|
+| `TowerDefense` | TowerDefense | 21 | 1794 | 0.5 |  | legacy |
+| `biboulejump` | BibJump | 8 | 708 | 0.0 |  | legacy |
+| `blocs` | Blocks | 4 | 350 | 0.0 | vide | legacy |
+| `bottle` | Bottle | 5 | 473 | 1.9 | vide | legacy |
+| `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | legacy |
+| `cakes` | Cakes | 7 | 883 | 0.8 |  | legacy |
+| `cassebrique` | CasseBrique | 6 | 502 | 0.0 |  | legacy |
+| `colorblend` | colorblend | 4 | 395 | 0.9 | vide | legacy |
+| `colors` | Coloring | 8 | 1743 | 12.4 | vide | legacy |
+| `connect4` | Connect4 | 6 | 463 | 0.1 |  | legacy |
+| `creampie` | Creampie | 6 | 423 | 0.5 |  | legacy |
+| `cups` | CupsBalls | 10 | 795 | 0.0 |  | legacy |
+| `dice` | Dice | 4 | 292 | 0.1 | vide | legacy |
+| `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | legacy |
+| `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |
+| `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
+| `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | legacy |
+| `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | legacy |
+| `follow` | Follow | 7 | 685 | 0.1 |  | legacy |
+| `gazeRace` | GazeRace | 8 | 1015 | 0.1 |  | legacy |
+| `gazeplayEval` | GazePlayEval | 9 | 1407 | 4.2 |  | legacy |
+| `gazeplayEvalTest` | GazePlayEvalTest | 9 | 1269 | 4.4 |  | legacy |
+| `goosegame` | GooseGame | 13 | 934 | 1.3 |  | legacy |
+| `horses` | Horses, Horses Simplified | 13 | 867 | 0.8 |  | legacy |
+| `labyrinth` | Labyrinth | 16 | 1770 | 4.4 | vide | legacy |
+| `ladder` | Ladder | 5 | 435 | 0.0 |  | legacy |
+| `literacy` | Letters | 6 | 635 | 1.2 |  | legacy |
+| `magiccards` | MagicCards | 6 | 543 | 4.7 |  | legacy |
+| `magicpotions` | Potions | 8 | 702 | 6.9 |  | legacy |
+| `math101` | Math101: Addition, Math101: All operations, Math101: Division, Math101: Multiplication, Math101: Substraction | 18 | 1035 | 5.8 |  | legacy |
+| `memory` | Memory, MemoryLetters, MemoryNumbers, OpenMemory, OpenMemoryLetters, OpenMemoryNumbers | 15 | 1095 | 0.5 |  | legacy |
+| `moles` | WhacAMole | 7 | 685 | 0.3 |  | legacy |
+| `ninja` | Ninja | 7 | 604 | 0.1 |  | legacy |
+| `opinions` | Opinions | 6 | 330 | 5.2 | vide | legacy |
+| `order` | Order | 6 | 378 | 0.0 |  | legacy |
+| `pet` | Pet | 5 | 1146 | 2.3 |  | legacy |
+| `pianosight` | Piano | 9 | 913 | 0.5 | vide | legacy |
+| `race` | FrogsRace | 6 | 812 | 1.3 |  | legacy |
+| `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | legacy |
+| `room` | Room | 6 | 330 | 1.1 | vide | legacy |
+| `rushhour` | RushHour | 6 | 2874 | 0.0 |  | legacy |
+| `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | legacy |
+| `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | legacy |
+| `simon` | Simon | 8 | 702 | 1.3 |  | legacy |
+| `slidingpuzzle` | Puzzle | 6 | 685 | 0.0 |  | legacy |
+| `soundsoflife` | SoundsOfLife | 7 | 344 | 48.0 |  | legacy |
+| `space` | SpaceGame | 8 | 1125 | 1.1 | vide | legacy |
+| `spotthedifferences` | SpotDifference | 5 | 345 | 3.3 |  | legacy |
+| `sprintFinish` | SprintFinish, SprintFinishMouse | 10 | 2022 | 1.0 |  | legacy |
+| `surviveAgainstRobots` | SurviveAgainstRobots, SurviveAgainstRobotsMouse | 16 | 1817 | 0.5 |  | legacy |
+| `ticTacToe` | TicTacToe | 6 | 675 | 0.0 |  | legacy |
+| `trainSwitches` | TrainSwitches | 10 | 1243 | 3.1 |  | legacy |
+| `whereisit` | FindTheOddOneOut, WhereIsIt, WhereIsTheAnimal, WhereIsTheColor, WhereIsTheFlag, WhereIsTheLetter, WhereIsTheNumber, WhereIsTheShape, WhereIsTheSound | 33 | 2155 | 4.2 |  | legacy |
+
+Total : 53 packages, 452 fichiers, 45048 lignes.

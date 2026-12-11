@@ -17,3 +17,6 @@ gazeplay.log.*
 .gradle/
 build
 out
+
+# Claude Code (réglages personnels)
+.claude/settings.local.json
