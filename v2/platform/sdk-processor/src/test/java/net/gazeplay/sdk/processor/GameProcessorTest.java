@@ -157,6 +157,41 @@ class GameProcessorTest {
         assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("must be the module name"));
     }
 
+    @Test
+    void acceptsSeveralCategories() throws IOException {
+        Result result = compile(categories("{GameCategory.SELECTION, GameCategory.MEMORIZATION}"));
+
+        assertThat(result.errors()).isEmpty();
+        assertThat(result.success()).isTrue();
+    }
+
+    @Test
+    void rejectsNoCategory() throws IOException {
+        Result result = compile(categories("{}"));
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("at least one category"));
+    }
+
+    @Test
+    void rejectsARepeatedCategory() throws IOException {
+        Result result = compile(categories("{GameCategory.SELECTION, GameCategory.SELECTION}"));
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("repeats a category"));
+    }
+
+    private static String categories(String categories) {
+        return """
+            package demo;
+            import net.gazeplay.sdk.*;
+            @GazePlayGame(id = "demo", category = %s, priority = 2, absolutePriority = 1)
+            public final class Demo implements Game<NoVariant> {
+                @Override public void start(GameContext context, NoVariant variant) { }
+            }
+            """.formatted(categories);
+    }
+
     private static String sharing(String id, String shared) {
         return """
             package demo;

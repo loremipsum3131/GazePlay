@@ -27,8 +27,25 @@ public @interface GazePlayGame {
     /** Name of the game in v1 ({@code nameCode}, e.g. {@code ColoredBubbles}), for statistics and replays. */
     String legacyName() default "";
 
-    /** Menu category. */
-    GameCategory category();
+    /**
+     * Menu categories, one or several (v1 {@code GameSummary.categories}): {@code category = GameCategory.SELECTION}
+     * or {@code category = {GameCategory.SELECTION, GameCategory.MEMORIZATION}}. The menu shows the game in each of
+     * them. The first one is the game's main category. Must not be empty nor repeat a category (checked by the
+     * annotation processor).
+     */
+    GameCategory[] category();
+
+    /**
+     * v1 {@code GameSummary.priority}: within a category, games with a higher priority come first, then by name.
+     * Default 0.
+     */
+    int priority() default 0;
+
+    /**
+     * v1 {@code GameSummary.absolutePriority}: games with a higher absolute priority come first, whatever their
+     * priority and name. Default 0.
+     */
+    int absolutePriority() default 0;
 
     /** Enum of the game's variants, or {@link NoVariant} for a game without variants. */
     Class<? extends Enum<?>> variants() default NoVariant.class;

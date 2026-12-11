@@ -32,8 +32,8 @@ import java.util.regex.Pattern;
  * {@code META-INF/services/net.gazeplay.sdk.Game}, so that adding a game never requires editing another
  * file, and checks the declaration: {@code public final} class implementing {@code Game}, public
  * no-argument constructor, valid id, id equal to the module name (or starting with it and a dash) when
- * the build passes {@code -Agazeplay.gameId=<module>}, and {@code sharesResourcesWith} naming the module's
- * main game (the module name).
+ * the build passes {@code -Agazeplay.gameId=<module>}, {@code sharesResourcesWith} naming the module's
+ * main game (the module name), and at least one menu category, none repeated.
  */
 public final class GameProcessor extends AbstractProcessor {
 
@@ -146,7 +146,42 @@ public final class GameProcessor extends AbstractProcessor {
             }
             ids.remove(id); // added again by process() once every check has passed
         }
+        ok &= checkCategories(type);
         return ok;
+    }
+
+    /** {@code category} names at least one category, each once. */
+    private boolean checkCategories(TypeElement type) {
+        java.util.List<String> categories = annotationList(type, "category");
+        if (categories == null) {
+            return true; // missing: already reported by the compiler
+        }
+        if (categories.isEmpty()) {
+            return error(type, "@GazePlayGame(category = ...) must name at least one category");
+        }
+        if (new java.util.HashSet<>(categories).size() != categories.size()) {
+            return error(type, "@GazePlayGame(category = " + categories + ") repeats a category");
+        }
+        return true;
+    }
+
+    /** The constants of an array-valued element of the annotation (a single value counts as one), or null. */
+    private static java.util.List<String> annotationList(TypeElement type, String name) {
+        for (AnnotationMirror mirror : type.getAnnotationMirrors()) {
+            if (((TypeElement) mirror.getAnnotationType().asElement()).getQualifiedName().contentEquals(ANNOTATION)) {
+                for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry
+                    : mirror.getElementValues().entrySet()) {
+                    if (entry.getKey().getSimpleName().contentEquals(name)) {
+                        Object value = entry.getValue().getValue();
+                        if (value instanceof java.util.List<?> values) {
+                            return values.stream().map(v -> String.valueOf(((AnnotationValue) v).getValue())).toList();
+                        }
+                        return java.util.List.of(String.valueOf(value));
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** The {@code variants} of the annotation must be the {@code V} of {@code Game<V>}. */

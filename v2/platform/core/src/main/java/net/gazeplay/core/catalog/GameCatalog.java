@@ -6,7 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -45,11 +44,11 @@ public final class GameCatalog {
                 log.error("Invalid game {}: ignored", provider.type().getName(), e);
             }
         });
-        found.sort(Comparator.comparing(GameDescriptor::category).thenComparing(GameDescriptor::id));
+        found.sort(MenuOrder.v1(GameDescriptor::absolutePriority, GameDescriptor::priority, GameDescriptor::id));
         return new GameCatalog(found);
     }
 
-    /** All games, by category then id. */
+    /** All games, in the v1 menu order with their id as name ({@link MenuOrder}). */
     public List<GameDescriptor> games() {
         return games;
     }

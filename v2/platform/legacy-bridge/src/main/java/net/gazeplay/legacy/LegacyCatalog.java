@@ -49,7 +49,10 @@ public final class LegacyCatalog {
         }
     }
 
-    /** Parses {@code nameCode TAB category TAB thumbnail TAB absolutePriority TAB priority} lines. */
+    /**
+     * Parses {@code nameCode TAB categories TAB thumbnail TAB absolutePriority TAB priority} lines; the categories are
+     * separated by commas.
+     */
     static LegacyCatalog parse(String tsv) {
         List<LegacyGame> games = new ArrayList<>();
         tsv.lines().filter(line -> !line.isBlank() && !line.startsWith("#")).forEach(line -> {
@@ -57,7 +60,9 @@ public final class LegacyCatalog {
             if (fields.length != 5) {
                 throw new IllegalArgumentException("Invalid catalog line: " + line);
             }
-            games.add(new LegacyGame(fields[0], GameCategory.valueOf(fields[1]), fields[2],
+            List<GameCategory> categories = java.util.Arrays.stream(fields[1].split(",", -1))
+                .map(String::strip).map(GameCategory::valueOf).toList();
+            games.add(new LegacyGame(fields[0], categories, fields[2],
                 Integer.parseInt(fields[3]), Integer.parseInt(fields[4])));
         });
         return new LegacyCatalog(games);
