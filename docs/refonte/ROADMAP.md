@@ -71,7 +71,7 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 - ☑ `gaze-api` : `GazeSample`, `ScreenGeometry` (multi-écran), SPI `GazeSource`, `SampleQueue` (tous les échantillons d'une frame en une passe), `GazeDispatcher` (entrée/déplacement/sortie, cibles inactives, désinscription, perte prolongée du regard), `DwellDetector`, `FrozenTrackerDetector` — sémantique alignée sur v1 après revue (délai 300 ms des boutons, réactivation sous le regard, ordre sortie/entrée), voir GAZE-COMPAT §2 bis — 29 tests, 92 % lignes
 - ☐ Boucle par frame (`GazePipeline` JavaFX) : en phase 3 avec le SDK
-- ☐ `gaze-mouse` (tous OS)
+- ☑ `gaze-mouse` (tous OS) : jamais d'échantillon invalide ⇒ sorties immédiates comme v1
 - ☑ `gaze-tobii` backend **JNI** (`TobiiJniGazeSource`) — même échantillonnage que v1 (10 ms), conversion multi-écran, panne native et tracker absent → `UNAVAILABLE` sans plantage ; jitpack limité à cet unique artefact (`exclusiveContent`) et hash verrouillé — 9 tests dont un d'intégration avec la vraie bibliothèque
 - ☐ `gaze-eyetribe` (si conservé)
 - ◐ Suite de contrat `GazeSourceContract` (test fixtures de `gaze-api`), appliquée à la source Tobii ; `GazeSimulator` à venir
@@ -83,21 +83,24 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 3 — SDK, services, nouveau shell (v2-alpha)
 
-- ☐ `platform/sdk` (API GAME-SDK §3) + `sdk-processor` (enregistrement + validations)
-- ☐ `platform/core` : `AssetManager` (cache LRU borné, chargement asynchrone, redimensionnement), `AudioService` (pool `AudioClip`, `MediaPlayer` libérés), `I18n` (properties par module, repli anglais), `Configuration` (lecture v1 + migration), profils, `StatsRecorder`
-- ☐ `ui-kit` : boutons à fixation, jauge, dialogues, thèmes
-- ☐ `app` : composition sans Spring, CLI picocli, menu, écran de variantes générique, réglages, profils, écrans de stats
-- ☐ Lancement **in-process** avec `GameScope` + test de fuite
+- ☑ `platform/sdk` (API GAME-SDK §3) + `sdk-processor` (enregistrement `META-INF/services`, validations, plusieurs jeux par module, `legacyName` v1)
+- ◐ `platform/core` : ressources par session (décodage à la taille utile), `AudioClip`, traductions (bundle du jeu puis commun, repli anglais), lecture **seule** de la configuration v1 (clés actuelles et pré-2022), catalogue, `GameSession` + `GameScope`, `FxGazeService` (deux canaux souris/tracker comme v1) — reste : profils, écriture/migration de la configuration, persistance des stats
+- ◐ `ui-kit` : tuiles à fixation avec jauge et thème de base dans `app` ; à extraire en module quand un 2ᵉ consommateur apparaît
+- ◐ `app` : composition sans Spring, CLI picocli compatible v1 (`--game` accepte l'id v2 ou le nom v1, `--variant`), menu par catégories (clic, comme v1), écran de variantes générique, touche de sortie `QUIT_KEY`, alerte unique « tracker indisponible », avis si le tracker configuré n'est pas pris en charge — reste : réglages, profils, écrans de stats, défilement du menu ; **décision produit** : sélection du menu au regard (nouveauté, risque de sorties involontaires)
+- ☑ Lancement **in-process** avec `GameScope` + test de fuite automatique (`GameHarness` : scope vide, cibles désinscrites, jeu récupérable par le GC)
 - ☐ `legacy-bridge` : tous les jeux v1 jouables dans le nouveau shell
-- ☐ Migration i18n : script CSV → properties (plateforme + par jeu)
+- ☐ SDK : limiteur de partie (score / temps) de la v1, heure d'entrée dans `NodeGazeHandler` (jeux v1 qui lisent `GazeEvent.getTime()`), médias de l'utilisateur (bulles portraits)
+- ◐ Migration i18n : `scripts/i18n/extract-from-csv.py` (par jeu, 21 langues) ; reste les textes communs de la plateforme
 
 **Sortie** : v2-alpha installable sur 3 OS avec les 76 jeux (via pont), profils et réglages v1 repris sans perte.
+
+**Mesures v2 (2026-12-11, Linux, mode souris, `scripts/measure/startup.py`)** : fenêtre en **1,8 s** (v1 : 4,5 s), **302 Mo** au menu (v1 : 472 Mo), **308 Mo** en jeu (v1 : ≈ 950 Mo sur 2 JVM), bibliothèques de l'application **16 Mo**.
 
 ## Phase 4 — Portage des jeux (par vagues)
 
 Chaque jeu : agent `game-porter` → `asset-optimizer` → revue (`java-reviewer`, `gaze-compat-guardian` si besoin). Orchestration : workflow `.claude/workflows/port-games.js`.
 
-- ☐ Vague 0 — référence : `bubbles`, `creampie` (valident le SDK ; on ajuste l'API ici, pas après)
+- ◐ Vague 0 — référence : `bubbles` (bulles colorées) ☑ ; bulles portraits (attend le service « médias de l'utilisateur ») ; `creampie` ☐
 - ☐ Vague 1 — jeux simples à cibles (≤ 500 lignes) : ninja, egg, moles, shooter, scratchcard, divisor, cups, …
 - ☐ Vague 2 — sélection / mémoire : whereisit (9 jeux), memory (6 lanceurs → 1 jeu + variantes), magiccards, literacy, opinions, …
 - ☐ Vague 3 — complexes : rushhour, sprintFinish, trainSwitches, space, TowerDefense, gazeRace, surviveAgainstRobots, …

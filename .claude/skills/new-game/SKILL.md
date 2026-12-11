@@ -5,7 +5,7 @@ description: Créer un nouveau jeu GazePlay sur le SDK v2 (module games/<id>/ au
 
 # Créer un jeu GazePlay
 
-Contrat de référence : `docs/refonte/GAME-SDK.md`. Si `platform/sdk` n'existe pas encore (phase < 3 de la ROADMAP), **arrête-toi** et explique que le SDK v2 n'est pas prêt ; propose de travailler sur la phase en cours.
+Contrat de référence : `docs/refonte/GAME-SDK.md` (API implémentée). Jeu de référence à imiter : `v2/games/bubbles`. Tout se passe sous `v2/` (build autonome, ADR-0009).
 
 ## 1. Recueillir
 
@@ -17,7 +17,7 @@ Contrat de référence : `docs/refonte/GAME-SDK.md`. Si `platform/sdk` n'existe 
 ## 2. Générer le squelette
 
 ```
-games/<id>/
+v2/games/<id>/
 ├── build.gradle.kts
 └── src/
     ├── main/java/net/gazeplay/games/<package>/<Nom>Game.java
@@ -55,10 +55,11 @@ game.description=…
 ## 4. Vérifier
 
 ```bash
-./gradlew :games:<id>:check
-./gradlew :app:run --args="--game <id>"
+cd v2
+./gradlew :games:<id>:check        # test + fxTest (affichage requis) + verifyGameResources
+./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed --game <id>"   # jamais le vrai ~/GazePlay
 ```
-Le test de fumée (`GameHarness`) doit fixer une cible, constater un effet, et se fermer sans fuite.
+Le test de fumée (`GameHarness`, `@Tag("fx")`) doit fixer une cible, constater un effet, et se fermer sans fuite.
 
 ## 5. Terminer
 

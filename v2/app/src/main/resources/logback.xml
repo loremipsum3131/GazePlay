@@ -1,0 +1,12 @@
+<configuration>
+    <!-- Console only for now: the v2 log file location is decided with the data layout (ROADMAP phase 5),
+         so that development runs never write into the user's real ~/GazePlay folder. -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

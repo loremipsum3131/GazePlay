@@ -94,7 +94,13 @@ jobs:
         uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
 
       # v2 tests are blocking. Dependencies are checked against gradle/verification-metadata.xml.
+      # JavaFX 25 has no headless platform: the fxTest task needs a display (virtual on Linux).
+      - name: Check (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --stacktrace check
+
       - name: Check
+        if: runner.os != 'Linux'
         run: ./gradlew --stacktrace check
 
       - name: Upload reports

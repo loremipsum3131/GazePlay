@@ -1,0 +1,219 @@
+package net.gazeplay.core.session;
+
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyDoubleProperty;
+import javafx.scene.Node;
+import javafx.scene.layout.Pane;
+import net.gazeplay.core.gaze.FxGazeService;
+import net.gazeplay.core.i18n.BundleTranslations;
+import net.gazeplay.sdk.Assets;
+import net.gazeplay.sdk.Audio;
+import net.gazeplay.sdk.DwellRegistration;
+import net.gazeplay.sdk.DwellSpec;
+import net.gazeplay.sdk.Game;
+import net.gazeplay.sdk.GameContext;
+import net.gazeplay.sdk.GameDescriptor;
+import net.gazeplay.sdk.GameScope;
+import net.gazeplay.sdk.GameStats;
+import net.gazeplay.sdk.GazeInteractions;
+import net.gazeplay.sdk.GazeRegistration;
+import net.gazeplay.sdk.NodeGazeHandler;
+import net.gazeplay.sdk.Settings;
+import net.gazeplay.sdk.Translations;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.lang.ref.WeakReference;
+import java.lang.reflect.InvocationTargetException;
+import java.util.Objects;
+import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
+
+/**
+ * One play of one game, in the application's JVM (ADR-0002). Implements the {@link GameContext} seen by the
+ * game and releases everything when closed: scope content (animations, listeners, timers, gaze
+ * registrations), sounds, cached images and the game's nodes.
+ */
+public final class GameSession implements GameContext, AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(GameSession.class);
+
+    private final GameDescriptor descriptor;
+    private final Enum<?> variant;
+    private final Settings settings;
+    private final FxGazeService gazeService;
+    private final Pane root;
+    private final Runnable onEnd;
+    private final long seed;
+    private final DefaultGameScope scope = new DefaultGameScope();
+    private final ClasspathAssets assets;
+    private final ClipAudio audio;
+    private final Translations translations;
+    private final SessionStats stats = new SessionStats();
+    private final RandomGenerator random;
+    private final GazeInteractions gaze = new SessionGaze();
+    private WeakReference<Game<?>> game = new WeakReference<>(null);
+    private boolean closed;
+
+    /**
+     * Prepares a session; {@link #start()} instantiates and starts the game.
+     *
+     * @param root  empty pane, already in the scene, that becomes the game area
+     * @param onEnd called (later, on the JavaFX thread) when the game asks to end
+     * @param seed  seed of {@link #random()}, recorded for replays
+     */
+    public GameSession(GameDescriptor descriptor, Enum<?> variant, Settings settings, FxGazeService gazeService,
+                       Pane root, Runnable onEnd, long seed) {
+        this.descriptor = Objects.requireNonNull(descriptor, "descriptor");
+        this.variant = Objects.requireNonNull(variant, "variant");
+        this.settings = Objects.requireNonNull(settings, "settings");
+        this.gazeService = Objects.requireNonNull(gazeService, "gazeService");
+        this.root = Objects.requireNonNull(root, "root");
+        this.onEnd = Objects.requireNonNull(onEnd, "onEnd");
+        this.seed = seed;
+        ClassLoader loader = descriptor.type().getClassLoader();
+        this.assets = new ClasspathAssets(loader, descriptor.resourceRoot());
+        this.audio = new ClipAudio(assets, settings.effectsVolume());
+        this.translations = BundleTranslations.load(loader, settings.locale(),
+            BundleTranslations.gameBundle(descriptor.resourceRoot()), BundleTranslations.COMMON_BUNDLE);
+        this.random = new SplittableRandom(seed);
+    }
+
+    /** Instantiates the game and calls {@link Game#start}. JavaFX thread. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void start() {
+        Game instance;
+        try {
+            instance = descriptor.type().getConstructor().newInstance();
+        } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
+            throw new IllegalStateException("Cannot create game " + descriptor.id(), e);
+        }
+        game = new WeakReference<>(instance);
+        log.info("Starting game {} variant {} seed {}", descriptor.id(), variant, seed);
+        instance.start(this, (Enum) variant);
+    }
+
+    /** Weak reference to the game instance, to check in tests that nothing keeps it after {@link #close()}. */
+    public WeakReference<Game<?>> gameReference() {
+        return game;
+    }
+
+    public GameDescriptor descriptor() {
+        return descriptor;
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    @Override
+    public Pane root() {
+        return root;
+    }
+
+    @Override
+    public ReadOnlyDoubleProperty widthProperty() {
+        return root.widthProperty();
+    }
+
+    @Override
+    public ReadOnlyDoubleProperty heightProperty() {
+        return root.heightProperty();
+    }
+
+    @Override
+    public GazeInteractions gaze() {
+        return gaze;
+    }
+
+    @Override
+    public Assets assets() {
+        return assets;
+    }
+
+    @Override
+    public Audio audio() {
+        return audio;
+    }
+
+    @Override
+    public Translations translations() {
+        return translations;
+    }
+
+    @Override
+    public Settings settings() {
+        return settings;
+    }
+
+    @Override
+    public GameStats stats() {
+        return stats;
+    }
+
+    @Override
+    public GameScope scope() {
+        return scope;
+    }
+
+    @Override
+    public RandomGenerator random() {
+        return random;
+    }
+
+    @Override
+    public void endGame() {
+        // Deferred: the game may call this from one of its own callbacks. Ignored once the session is closed,
+        // so that a late callback can never end the next game.
+        if (!closed) {
+            Platform.runLater(() -> {
+                if (!closed) {
+                    onEnd.run();
+                }
+            });
+        }
+    }
+
+    /** Number of resources still held by the scope (0 once closed). */
+    public int scopeSize() {
+        return scope.size();
+    }
+
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        scope.close();
+        audio.stopAll();
+        assets.clear();
+        root.getChildren().clear();
+        log.info("Game {} closed ({} goals reached / {})", descriptor.id(), stats.goalsReachedProperty().get(),
+            stats.goalsToReach());
+    }
+
+    private final class SessionGaze implements GazeInteractions {
+
+        @Override
+        public DwellRegistration onDwell(Node node, Runnable action) {
+            return onDwell(node, DwellSpec.of(settings.fixationLength()), action);
+        }
+
+        @Override
+        public DwellRegistration onDwell(Node node, DwellSpec spec, Runnable action) {
+            scope.ensureOpen();
+            DwellRegistration registration = gazeService.registerDwell(node, spec, action);
+            scope.add(registration::close);
+            return registration;
+        }
+
+        @Override
+        public GazeRegistration onGaze(Node node, NodeGazeHandler handler) {
+            scope.ensureOpen();
+            GazeRegistration registration = gazeService.register(node, handler);
+            scope.add(registration::close);
+            return registration;
+        }
+    }
+}

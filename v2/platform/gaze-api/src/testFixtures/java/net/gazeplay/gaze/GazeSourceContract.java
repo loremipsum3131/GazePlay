@@ -20,8 +20,16 @@ public abstract class GazeSourceContract {
     private final List<GazeSample> received = new CopyOnWriteArrayList<>();
     private GazeSource source;
 
-    /** Creates a new, stopped source producing samples within a few milliseconds of {@code start}. */
+    /**
+     * Creates a new, stopped source. A polling source must produce samples within a few milliseconds of
+     * {@code start}; an event-driven source (mouse) produces them when {@link #produceInput} is called.
+     */
     protected abstract GazeSource createSource();
+
+    /** Simulates device input for event-driven sources; called repeatedly while waiting for samples. */
+    protected void produceInput(GazeSource source) {
+        // polling sources need no stimulation
+    }
 
     private GazeSource source() {
         if (source == null) {
@@ -75,7 +83,10 @@ public abstract class GazeSourceContract {
         source().stop();
         int countAtStop = received.size();
 
-        TimeUnit.MILLISECONDS.sleep(100);
+        for (int i = 0; i < 10; i++) {
+            produceInput(source());
+            TimeUnit.MILLISECONDS.sleep(10);
+        }
 
         assertThat(received).hasSize(countAtStop);
     }
@@ -83,6 +94,7 @@ public abstract class GazeSourceContract {
     private void waitForSamples(int count) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (received.size() < count && System.nanoTime() < deadline) {
+            produceInput(source());
             TimeUnit.MILLISECONDS.sleep(5);
         }
     }

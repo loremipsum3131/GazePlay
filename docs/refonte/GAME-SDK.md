@@ -8,99 +8,93 @@
 |---|---|---|
 | Déclarer le jeu | `XxxGameSpecSource` + `XxxGameLauncher` (4 méthodes, dont une à 8 paramètres) + `XxxStats` + générateur de variantes | une classe annotée `@GazePlayGame` |
 | Enregistrer | nom de fichier contenant `SpecSource` scanné par Gradle | processeur d'annotations → `META-INF/services` |
-| Vignette | entrée dans `ThumbnailImage` (cœur) + image dans `gazeplay-core` | `games/<id>/src/main/resources/games/<id>/thumbnail.jpg` |
+| Vignette | entrée dans `ThumbnailImage` (cœur) + image dans `gazeplay-core` | `v2/games/<module>/src/main/resources/games/<id>/thumbnail.jpg` |
 | Traductions | ligne dans `multilinguism.csv` (cœur) | `games/<id>/src/main/resources/games/<id>/i18n/messages_<lang>.properties` |
 | Écran de variantes | `if (nameCode.equals(...))` dans `GameVariantDialog` | généré depuis les métadonnées de l'enum de variantes |
 | Nettoyage | `dispose()` manuel (12 vides aujourd'hui) | automatique via `GameScope` |
-| Regard + souris | double enregistrement `GazeEvent` / `MouseEvent` | `ctx.gaze().onDwell(node, action)` — la souris est une source de regard |
+| Regard + souris | double enregistrement `GazeEvent` / `MouseEvent` | `ctx.gaze().onDwell(node, action)` — souris et eye-tracker gérés par la plateforme (deux canaux, comme v1) |
 
 ## 2. Structure d'un module de jeu
 
+> État : **implémenté** (phase 3, 2026-12-11) dans `v2/platform/sdk`, `sdk-processor`, `sdk-testkit`, `core`. Jeu de référence : `v2/games/bubbles`.
+
 ```
-games/bubbles/
+v2/games/bubbles/
 ├── build.gradle.kts                       plugins { id("gazeplay.game") }
 └── src/
     ├── main/java/net/gazeplay/games/bubbles/
-    │   ├── BubblesGame.java               point d'entrée annoté
-    │   ├── BubblesVariant.java            enum de variantes (si besoin)
-    │   └── logic/…                        logique pure, sans JavaFX, testable
+    │   ├── BubblesGame.java               point d'entrée annoté @GazePlayGame
+    │   ├── BubblesVariant.java            enum de variantes
+    │   ├── Bubble.java                    nœuds et animations JavaFX
+    │   └── logic/BubbleMotion.java        logique pure, sans JavaFX, testée
     ├── main/resources/games/bubbles/
-    │   ├── thumbnail.jpg                  ≤ 640 px
-    │   ├── i18n/messages.properties       anglais (référence)
-    │   ├── i18n/messages_fr.properties
+    │   ├── thumbnail.jpg                  ≤ 300 Ko (vérifié au build), ≤ 640 px conseillé
+    │   ├── i18n/messages.properties       anglais : game.name, game.description (obligatoires), variant.<NOM>
+    │   ├── i18n/messages_<langue>.properties   UTF-8 (extraits du CSV v1 par scripts/i18n/extract-from-csv.py)
     │   ├── images/…  sounds/…
-    └── test/java/…                        tests de logique + GameSmokeTest
+    └── test/java/…                        logique (test) + GameHarness (fxTest)
 ```
 
-## 3. API (esquisse normative)
+- Un module peut déclarer **plusieurs jeux** : leurs identifiants valent le nom du module ou commencent par `<module>-` (ex. `bubbles`, `bubbles-portrait`). Chaque jeu a ses ressources sous `games/<id>/`.
+- Rien d'autre à modifier : `settings.gradle.kts` inclut tout dossier de `v2/games/` contenant un `build.gradle.kts`, l'application ajoute tous les modules de jeux à son classpath, le processeur d'annotations génère l'enregistrement.
+
+## 3. API (implémentée)
 
 ```java
-@GazePlayGame(
-    id = "bubbles",                       // identifiant stable : CLI, stats, profils, chemins
-    category = GameCategory.ACTION_REACTION,
-    stats = StatsKind.SHOOT,              // remplace les sous-classes de Stats
-    variants = BubblesVariant.class,      // optionnel
-    music = "sounds/music.mp3"            // optionnel, relatif au dossier du jeu
-)
+@GazePlayGame(id = "bubbles", legacyName = "ColoredBubbles",   // legacyName : nom v1 (stats, --game v1)
+    category = GameCategory.ACTION_REACTION, variants = BubblesVariant.class)
 public final class BubblesGame implements Game<BubblesVariant> {
 
     @Override
     public void start(GameContext ctx, BubblesVariant variant) {
-        Image bubble = ctx.assets().image("images/bubble.png");     // cache partagé, redimensionné à l'affichage
-        ImageView view = new ImageView(bubble);
-        ctx.root().getChildren().add(view);
-
-        ctx.gaze().onDwell(view, () -> {                           // fixation = FIXATION_LENGTH utilisateur
-            ctx.audio().play("sounds/pop.mp3");
-            ctx.stats().hit();
-            ctx.rewards().win(ctx::nextRound);
+        Circle bubble = new Circle(40);
+        ctx.root().getChildren().add(bubble);
+        DwellRegistration dwell = ctx.gaze().onDwell(bubble, () -> {    // FIXATION_LENGTH de l'utilisateur
+            ctx.audio().play("sounds/blop.mp3");
+            ctx.stats().goalReached();
         });
-
-        ctx.scope().animate(new TranslateTransition(…));          // arrêtée automatiquement à la sortie
-        ctx.scope().listen(ctx.size().widthProperty(), (o, a, b) -> relayout());
+        progressArc.lengthProperty().bind(dwell.progressProperty().multiply(-360));   // jauge
+        Timeline travel = ctx.scope().animate(new Timeline());          // arrêtée à la sortie du jeu
     }
 }
 ```
 
-### `GameContext`
-
-| Méthode | Rôle |
+| `GameContext` | Rôle |
 |---|---|
-| `root()` | `Pane` du jeu (vidé et détaché à la sortie) |
-| `size()` | dimensions observables de la zone de jeu |
-| `gaze()` | `onDwell`, `onEnter`, `onExit`, `track(node, listener)`, `progressIndicator(node)` |
-| `assets()` | `image(path)`, `image(path, w, h)`, `media(path)`, `text(path)` — chemins relatifs à `games/<id>/`, cache LRU borné |
-| `audio()` | `play(effect)` (pool d'`AudioClip`), `music(path)` |
-| `i18n()` | `text(key, args…)` — clés du jeu puis clés communes |
-| `stats()` | `hit()`, `miss()`, `score(n)`, `roundCompleted()`, `event(name, data)` |
-| `rewards()` | animations de victoire/échec standard |
-| `random()` | `RandomGenerator` initialisé par graine (rejouabilité) |
-| `settings()` | réglages utilisateur en lecture seule (fixation, vitesse, couleurs, son) |
-| `scope()` | `GameScope` : `animate`, `schedule`, `listen`, `media`, `onClose(Runnable)` |
-| `nextRound()`, `endGame()` | contrôle de partie |
+| `root()`, `widthProperty()`, `heightProperty()` | zone de jeu (déjà dimensionnée quand `start` est appelé ; vidée à la sortie) |
+| `gaze()` | `onDwell(node, action)`, `onDwell(node, DwellSpec, action)`, `onGaze(node, handler)` (coordonnées locales) — souris **et** eye-tracker, jamais de `MouseEvent` pour l'interaction |
+| `assets()` | `image(path)`, `image(path, w, h)` (décodage à la taille utile), `url(path)` — cache limité à la session |
+| `audio()` | `play(path)` : `AudioClip` décodé une fois, volume des effets de l'utilisateur |
+| `translations()` | `text(key, args…)` : bundle du jeu, puis bundle commun ; repli anglais (jamais la langue système) ; clé manquante affichée `!clé!` |
+| `settings()` | `Settings` : fixation, vitesse d'animation, volumes, fond (activé, style), taille des éléments, langue — mêmes clés et défauts que v1 |
+| `stats()` | `addGoalsToReach(n)`, `goalReached()`, `goalsReachedProperty()` |
+| `scope()` | `animate`, `listen`, `after(delay, action)`, `onClose` — tout est libéré à la sortie, en ordre inverse |
+| `random()` | générateur initialisé par une graine (rejouabilité) |
+| `endGame()` | retour au menu (différé) |
 
-### Variantes
+**Piège v1** : `assignIndicator(handler, 0)` (fixation 0) déclenche **immédiatement** à l'entrée (la timeline JavaFX de durée nulle ignore son délai) ; se porte avec `ctx.gaze().onGaze(node, …)` sur `ENTERED`.
 
-```java
-public enum BubblesVariant implements GameVariant {
-    @Variant(label = "variant.color")     COLOR,
-    @Variant(label = "variant.portrait")  PORTRAIT;
-}
-```
-Variantes paramétriques (grille, difficulté, nombre) : `record` annoté `@VariantParam(min, max, step)`. L'écran de sélection est généré ; sérialisation stable (`id:VALEUR`) gérée par le SDK.
+**Minutage des fixations** (`DwellSpec`) : `DwellSpec.of(fixation)` = v1 `GazeIndicator` ; `DwellSpec.button(fixation)` = v1 `ProgressButton`/`ProgressPortrait` (300 ms puis la fixation) ; `new DwellSpec(délai, fixation, répéter)` pour les cas particuliers. Reproduire exactement le minutage v1 du jeu porté.
 
-## 4. Validation à la compilation (`sdk-processor`)
+**Animations** : enregistrer une animation durable **une seule fois** et la réutiliser (`getKeyFrames().setAll(...)`, `playFromStart()`) ; en enregistrer une nouvelle à chaque mouvement ferait grossir le scope pendant toute la partie.
 
-Erreur de compilation si : `id` dupliqué ou non conforme (`[a-z0-9-]+`), vignette absente, clé i18n `game.name`/`game.description` absente en anglais, classe non `public final`, constructeur public sans argument absent.
+## 4. Validation à la compilation et au build
+
+- `sdk-processor` (erreur de compilation) : classe non `public final`, non top-level, n'implémentant pas `Game`, sans constructeur public sans argument ; id invalide, dupliqué ou ne correspondant pas au module.
+- `verifyGameResources` (tâche Gradle, dans `check`) : vignette présente et ≤ 300 Ko, `messages.properties` avec `game.name` et `game.description`, pour chaque jeu du module.
 
 ## 5. Tests fournis (`sdk-testkit`)
 
 ```java
-@Test void smoke() {
-    try (var h = GameHarness.launch(BubblesGame.class, BubblesVariant.COLOR)) {
-        h.gaze().fixate(h.find(".bubble"), Duration.ofSeconds(2));
-        assertThat(h.stats().hits()).isPositive();
-    }   // close() vérifie : scope vide, aucune animation active, jeu collectable par le GC
+@Tag("fx")   // JavaFX 25 n'a pas de plateforme headless : tâche fxTest, affichage requis (xvfb-run en CI)
+class BubblesGameSmokeTest {
+    @ParameterizedTest @EnumSource(BubblesVariant.class)
+    void lookingAtABubblePopsIt(BubblesVariant variant) {
+        try (GameHarness h = GameHarness.launch(BubblesGame.class, variant, FAST_SETTINGS)) {
+            h.fixate(h.find(n -> n.getStyleClass().contains("bubble")), Duration.ofMillis(1500));
+            assertThat(h.goalsReached()).isPositive();
+        }   // close() vérifie : scope vide, aucune cible de regard, aucun nœud, jeu récupérable par le GC
+    }
 }
 ```
 

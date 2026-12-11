@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Extrait des traductions du CSV v1 (multilinguism.csv) vers des fichiers .properties v2 (UTF-8).
+
+Usage :
+    python3 -I scripts/i18n/extract-from-csv.py \
+        --csv gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv \
+        --out v2/games/bubbles/src/main/resources/games/bubbles/i18n \
+        --map ColoredBubbles=game.name --map ToTop=variant.TOP
+
+Chaque --map associe une clé v1 (première colonne du CSV) à une clé v2. Le fichier de base
+(messages.properties) reçoit l'anglais ; chaque autre langue ayant au moins une traduction non vide
+reçoit messages_<code ISO 639-1>.properties. Les clés déjà présentes dans les fichiers cibles sont
+conservées (les valeurs extraites les remplacent).
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+from pathlib import Path
+
+# Codes de langue du CSV v1 -> ISO 639-1 (même table que LegacySettingsReader).
+LANGUAGES = {
+    "alb": "sq", "ara": "ar", "bel": "be", "chn": "zh", "deu": "de", "ell": "el", "eng": "en", "fin": "fi",
+    "fra": "fr", "hin": "hi", "hrv": "hr", "ind": "id", "ita": "it", "jpn": "ja", "nld": "nl", "pol": "pl",
+    "por": "pt", "rus": "ru", "spa": "es", "vnm": "vi", "zsm": "ms",
+}
+
+
+def escape(text: str, is_key: bool = False) -> str:
+    out = []
+    for i, ch in enumerate(text):
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == "\n":
+            out.append("\\n")
+        elif ch in "=:" and is_key:
+            out.append("\\" + ch)
+        elif ch in "#!" and i == 0:
+            out.append("\\" + ch)
+        elif ch == " " and (i == 0 or is_key):
+            out.append("\\ ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def read_existing(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith(("#", "!")) and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value
+    return values
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--csv", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--map", action="append", required=True, metavar="V1_KEY=V2_KEY")
+    args = ap.parse_args()
+
+    mapping = dict(item.split("=", 1) for item in args.map)
+    with args.csv.open(encoding="utf-8", newline="") as f:
+        rows = [row for row in csv.reader(f) if row and not row[0].startswith("#")]
+    header = rows[0]
+    languages = header[1:]
+    by_key = {row[0]: row[1:] for row in rows[1:]}
+
+    missing = [k for k in mapping if k not in by_key]
+    if missing:
+        print(f"Clés absentes du CSV : {missing}", file=sys.stderr)
+        return 1
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    written = []
+    for index, code in enumerate(languages):
+        iso = LANGUAGES.get(code)
+        if iso is None:
+            continue
+        values = {}
+        for v1_key, v2_key in mapping.items():
+            row = by_key[v1_key]
+            value = row[index].strip() if index < len(row) else ""
+            if value:
+                values[v2_key] = value
+        if not values:
+            continue
+        target = args.out / ("messages.properties" if iso == "en" else f"messages_{iso}.properties")
+        merged = read_existing(target)
+        # Texts with {0}-style arguments go through java.text.MessageFormat, where a single quote must be
+        # doubled; texts without arguments are returned as they are (BundleTranslations).
+        merged.update({k: escape(v.replace("'", "''") if "{" in v else v) for k, v in values.items()})
+        lines = ["# Extracted from the v1 multilinguism.csv by scripts/i18n/extract-from-csv.py"]
+        lines += [f"{escape(k, True)}={v}" for k, v in sorted(merged.items())]
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        written.append(target.name)
+    print(f"{len(written)} fichiers écrits dans {args.out} : {', '.join(sorted(written))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

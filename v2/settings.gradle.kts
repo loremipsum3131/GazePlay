@@ -34,6 +34,12 @@ rootProject.name = "gazeplay"
 
 include(":platform:gaze-api")
 include(":platform:gaze-tobii")
+include(":platform:gaze-mouse")
+include(":platform:sdk")
+include(":platform:sdk-processor")
+include(":platform:sdk-testkit")
+include(":platform:core")
+include(":app")
 
 // Every directory of games/ that contains a build file is a game module: adding a game never
 // requires editing this file (ADR-0004).

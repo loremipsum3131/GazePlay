@@ -32,14 +32,15 @@ Aucun changement ne doit casser un dispositif qui fonctionne en v1 : **Tobii Str
 Voir le skill `build` pour le détail par OS. Essentiel :
 
 ```bash
-cd v2 && ./gradlew check                # v2 : compilation stricte (-Werror, Error Prone), tests, Spotless, JaCoCo
+cd v2 && ./gradlew check                # v2 : compilation stricte (-Werror, Error Prone), test + fxTest, Spotless, JaCoCo
+cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed --game bubbles"   # jamais le vrai ~/GazePlay
 ./gradlew compileJava -x spotbugsMain   # v1 (racine) ; tests v1 : échecs connus, voir AUDIT §5 bis
 ./gradlew :<module>:test --tests '*Nom*'
 ./gradlew run                           # v1 ; en v2 : ./gradlew :app:run --args="--game <id>"
 python3 -I scripts/assets/audit.py <dossier> --repo .   # audit de poids des ressources
 ```
 
-Tests UI JavaFX en environnement sans écran : `xvfb-run` ou `-Dprism.order=sw -Dtestfx.headless=true`.
+Tests UI JavaFX (v2) : JavaFX 25 n'a **pas** de plateforme headless. Les tests `@Tag("fx")` tournent dans la tâche `fxTest` et exigent un affichage : `xvfb-run` en CI ; en local, préférer un écran imbriqué (`Xephyr :57 -screen 1600x1000 -ac -br -noreset &` puis `DISPLAY=:57 ./gradlew check`) pour ne pas ouvrir de fenêtres sur le bureau de l'utilisateur.
 
 ## Règles de code (s'appliquent à tout nouveau code et à tout code touché)
 

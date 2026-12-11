@@ -1,0 +1,52 @@
+/* GazePlay v2 base theme: high contrast, large targets (players use an eye tracker). */
+.gazeplay-root {
+    -fx-background-color: #10131a;
+    -fx-font-size: 20px;
+}
+.label {
+    -fx-text-fill: #f2f4f8;
+}
+.screen-title {
+    -fx-font-size: 34px;
+    -fx-font-weight: bold;
+}
+.category-title {
+    -fx-font-size: 26px;
+    -fx-text-fill: #9ecbff;
+}
+.hint {
+    -fx-text-fill: #a7b0bf;
+    -fx-font-size: 16px;
+}
+.menu-scroll, .menu-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+.tile {
+    -fx-background-color: #1d2330;
+    -fx-background-radius: 16;
+    -fx-padding: 12;
+    -fx-cursor: hand;
+    -fx-min-height: 120;
+}
+.tile:hover {
+    -fx-background-color: #2a3346;
+}
+.tile-label {
+    -fx-font-size: 22px;
+    -fx-text-alignment: center;
+}
+.home-button {
+    -fx-pref-width: 160;
+    -fx-max-width: 160;
+    -fx-max-height: 120;
+    -fx-opacity: 0.85;
+}
+.game-area {
+    -fx-background-color: black;
+}
+.notice {
+    -fx-background-color: #b3261e;
+    -fx-background-radius: 8;
+    -fx-padding: 12 20;
+    -fx-font-size: 22px;
+}

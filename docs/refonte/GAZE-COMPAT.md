@@ -37,7 +37,12 @@
 | Échantillons entre deux frames | tous traités (un `runLater` par échantillon et par nœud) | tous traités en une passe par frame (`SampleQueue`) | Parité sans inondation du thread FX |
 | Tracker absent (lib JNI) | centre de l'écran (0,5 ; 0,5) traité comme un regard | invalide immédiatement, statut `UNAVAILABLE` | Écart assumé (correction) |
 | Position figée ailleurs ≥ 2 s (regard perdu) | un dwell en cours peut se terminer | échantillons invalides (statut inchangé) ⇒ `EXITED` après 300 ms de grâce | Écart assumé ; règle exacte à confirmer sur matériel (test §4.7) |
-| Souris | `MOUSE_EXITED` immédiat | la source souris n'émet jamais d'échantillon invalide ⇒ sortie immédiate | Parité (exigence pour `gaze-mouse`) |
+| Souris (canal) | événements natifs `MOUSE_ENTERED/MOVED/EXITED` du nœud : picking JavaFX (nœud du dessus seulement, invisibles et `mouseTransparent` exclus), **recalculé à chaque image** même curseur immobile | identique : `FxGazeService` écoute les mêmes événements natifs (pas de hit-test maison) ; vérifié par des tests à pointeur réel (`fxPointerTest`) | Parité |
+| Souris en mode Tobii | les jeux réagissent aussi à la souris (aidant) ; même dwell pour les deux canaux : une entrée de l'un relance, une sortie de l'un annule | identique (deux canaux, un seul `DwellDetector`) | Parité |
+| `ProgressButton`/`ProgressPortrait` avec fixation **0** (`assignIndicator(e, 0)`) | une timeline JavaFX de durée nulle **ignore son délai de 300 ms** : action **immédiate** à l'entrée (vérifié en JavaFX 25) | à porter avec `onGaze` + `ENTERED`, pas avec un `DwellSpec` | Parité — piège de portage |
+| Bubbles `FIX` : grossissement | seulement au survol souris (filtres `MOUSE_*` sur le cercle) | au regard et à la souris, centré | Écart assumé (retour visuel ; éclatement au même instant) |
+| Menu, variantes, bouton Accueil | clic seul (`MOUSE_PRESSED`/`MOUSE_CLICKED`) | clic seul (`MOUSE_PRESSED`, garde de 400 ms contre le double clic) ; sélection au regard = décision produit à prendre | Parité |
+| Touche Échap | sortie du plein écran (JavaFX) | idem ; seule `QUIT_KEY` quitte un jeu | Parité |
 
 ### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)
 
@@ -56,6 +61,7 @@
 | Contrat `GazeSourceContractTest` | suite abstraite que **chaque** source doit passer (start/stop idempotents, pas d'exception à l'absence de matériel, échantillons horodatés monotones) | chaque build |
 | `GazeSimulator` | rejoue des trajectoires (dont des enregistrements réels v1) dans le pipeline | chaque build |
 | Natifs | chargement des `.dll`/`.so` sur runner Windows et Linux (sans matériel : init doit échouer proprement) | CI matrice |
+| Canal souris réel | `fxPointerTest` (tag `pointer`, `java.awt`/JavaFX `Robot`) : pointeur sur la cible, cible qui glisse sous un pointeur immobile, occlusion — **hors `check`** (dépend du serveur d'affichage) ; à lancer dans un écran imbriqué (`Xephyr`), jamais sur le bureau d'un développeur | avant chaque release et à chaque modification de `FxGazeService` |
 | Matériel réel | protocole §4 | avant chaque release |
 
 ## 4. Protocole de validation matérielle (avant release)

@@ -1,0 +1,141 @@
+package net.gazeplay.core.settings;
+
+import net.gazeplay.sdk.BackgroundStyle;
+import net.gazeplay.sdk.Settings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Properties;
+
+/**
+ * Reads the v1 configuration file ({@code ~/GazePlay/GazePlay.properties} or
+ * {@code ~/GazePlay/profiles/<name>/GazePlay.properties}) <strong>without ever writing it</strong>
+ * (GAZE-COMPAT invariant 7).
+ * <p>
+ * Keys and defaults are those of v1 {@code Configuration}. Files written before 2022 use
+ * {@code EYETRACKER} / {@code FIXATIONLENGTH}, which v1 silently ignores since then; they are read as a
+ * fallback, the current keys taking precedence.
+ */
+public final class LegacySettingsReader {
+
+    private static final Logger log = LoggerFactory.getLogger(LegacySettingsReader.class);
+
+    /** v1 {@code LANGUAGE} codes (ISO 639-2 or GazePlay-specific) to locales. */
+    private static final Map<String, String> LANGUAGES = Map.ofEntries(
+        Map.entry("alb", "sq"), Map.entry("ara", "ar"), Map.entry("bel", "be"), Map.entry("chn", "zh"),
+        Map.entry("deu", "de"), Map.entry("ell", "el"), Map.entry("eng", "en"), Map.entry("fin", "fi"),
+        Map.entry("fra", "fr"), Map.entry("hin", "hi"), Map.entry("hrv", "hr"), Map.entry("ind", "id"),
+        Map.entry("ita", "it"), Map.entry("jpn", "ja"), Map.entry("nld", "nl"), Map.entry("pol", "pl"),
+        Map.entry("por", "pt"), Map.entry("rus", "ru"), Map.entry("spa", "es"), Map.entry("vnm", "vi"),
+        Map.entry("zsm", "ms"));
+
+    private LegacySettingsReader() {
+    }
+
+    /** v1 configuration file of the default profile, under {@code home}. */
+    public static Path defaultProfileFile(Path home) {
+        return home.resolve("GazePlay").resolve("GazePlay.properties");
+    }
+
+    /** Reads {@code file}; a missing or unreadable file gives the v1 defaults. */
+    public static AppSettings read(Path file, Locale systemLocale) {
+        Properties properties = new Properties();
+        if (Files.isRegularFile(file)) {
+            // v1 writes the file with Properties.store: ISO-8859-1, other characters as \\u escapes.
+            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) {
+                properties.load(reader);
+            } catch (IOException | IllegalArgumentException e) {
+                log.warn("Cannot read {}, using default settings", file, e);
+                properties.clear();
+            }
+        }
+        return fromProperties(properties, systemLocale);
+    }
+
+    static AppSettings fromProperties(Properties p, Locale systemLocale) {
+        Settings game = new Settings(
+            Duration.ofMillis(positiveInt(first(p, "FIXATION_LENGTH", "FIXATIONLENGTH"), 2000)),
+            positiveDouble(p.getProperty("ANIMATION_SPEED_RATIO"), 1),
+            ratio(p.getProperty("EFFECTS_VOLUME"), 0.25),
+            ratio(p.getProperty("MUSIC_VOLUME"), 0.25),
+            bool(p.getProperty("BACKGROUND_ENABLED"), true),
+            backgroundStyle(p.getProperty("BACKGROUND_STYLE")),
+            positiveInt(p.getProperty("ELEMENT_SIZE"), 100),
+            locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale));
+        String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
+        String quitKey = p.getProperty("QUIT_KEY");
+        return new AppSettings(game,
+            (eyeTracker == null || eyeTracker.isBlank()) ? "tobii" : eyeTracker.trim(),
+            (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim());
+    }
+
+    /** Current key first; a missing or blank current key falls back to the pre-2022 key. */
+    private static String first(Properties p, String key, String legacyKey) {
+        String value = p.getProperty(key);
+        return (value != null && !value.isBlank()) ? value : p.getProperty(legacyKey);
+    }
+
+    static Locale locale(String language, String country, Locale systemLocale) {
+        if (language == null || language.isBlank()) {
+            return systemLocale;
+        }
+        String code = language.trim().toLowerCase(Locale.ROOT);
+        String iso = LANGUAGES.getOrDefault(code, code.length() == 2 ? code : null);
+        if (iso == null) {
+            log.warn("Unknown LANGUAGE {}, using {}", language, systemLocale);
+            return systemLocale;
+        }
+        return (country == null || country.isBlank()) ? Locale.of(iso) : Locale.of(iso, country.trim());
+    }
+
+    private static BackgroundStyle backgroundStyle(String value) {
+        if (value != null) {
+            for (BackgroundStyle style : BackgroundStyle.values()) {
+                if (style.name().equalsIgnoreCase(value.trim())) {
+                    return style;
+                }
+            }
+        }
+        return BackgroundStyle.DARK;
+    }
+
+    private static int positiveInt(String value, int defaultValue) {
+        try {
+            int parsed = Integer.parseInt(value == null ? "" : value.trim());
+            return parsed > 0 ? parsed : defaultValue;
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+
+    private static double positiveDouble(String value, double defaultValue) {
+        try {
+            double parsed = Double.parseDouble(value == null ? "" : value.trim());
+            return parsed > 0 && Double.isFinite(parsed) ? parsed : defaultValue;
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+
+    /** A value between 0 and 1 inclusive (volumes); anything else gives the default. */
+    static double ratio(String value, double defaultValue) {
+        try {
+            double parsed = Double.parseDouble(value == null ? "" : value.trim());
+            return parsed >= 0 && parsed <= 1 ? parsed : defaultValue;
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+
+    private static boolean bool(String value, boolean defaultValue) {
+        return (value == null || value.isBlank()) ? defaultValue : Boolean.parseBoolean(value.trim());
+    }
+}

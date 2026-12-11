@@ -1,0 +1,169 @@
+package net.gazeplay.core.gaze;
+
+import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
+import javafx.stage.Stage;
+import net.gazeplay.sdk.DwellRegistration;
+import net.gazeplay.sdk.DwellSpec;
+import net.gazeplay.sdk.testkit.FxToolkit;
+import net.gazeplay.sdk.testkit.ScriptedGazeSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** End to end on a real JavaFX node: tracker samples to dwell action. */
+@Tag("fx")
+class FxGazeServiceTest {
+
+    private final ScriptedGazeSource tracker = new ScriptedGazeSource();
+    private Stage stage;
+    private FxGazeService service;
+    private Rectangle target;
+
+    @BeforeEach
+    void showTarget() {
+        FxToolkit.run(() -> {
+            target = new Rectangle(100, 100, 200, 200);
+            stage = new Stage();
+            stage.setScene(new Scene(new Pane(target), 600, 400));
+            stage.show();
+            service = new FxGazeService(Optional.of(tracker));
+            service.start();
+        });
+    }
+
+    @AfterEach
+    void close() {
+        // Park the pointer outside the window so the next pointer test starts from a known state.
+        FxToolkit.run(() -> new javafx.scene.robot.Robot().mouseMove(stage.getX() + stage.getWidth() + 50,
+            stage.getY() + stage.getHeight() + 50));
+        FxToolkit.run(() -> {
+            service.close();
+            stage.close();
+        });
+    }
+
+    /** Moves the real pointer (one move per call: robot moves are processed asynchronously). */
+    private static void movePointer(javafx.scene.Node node, double localX, double localY) throws InterruptedException {
+        FxToolkit.run(() -> {
+            var point = node.localToScreen(localX, localY);
+            new javafx.scene.robot.Robot().mouseMove(point.getX(), point.getY());
+        });
+        TimeUnit.MILLISECONDS.sleep(150);
+    }
+
+    private void lookAtTarget(long millis) throws InterruptedException {
+        double[] centre = FxToolkit.call(() -> {
+            var bounds = target.localToScreen(target.getBoundsInLocal());
+            return new double[] {bounds.getCenterX(), bounds.getCenterY()};
+        });
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis);
+        while (System.nanoTime() < end) {
+            tracker.lookAt(centre[0], centre[1]);
+            TimeUnit.MILLISECONDS.sleep(10);
+        }
+        TimeUnit.MILLISECONDS.sleep(50);
+    }
+
+    @Test
+    void dwellFiresOnceAfterTheFixationAndIsReleasedOnClose() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        DwellRegistration registration = FxToolkit.call(() ->
+            service.registerDwell(target, DwellSpec.of(Duration.ofSeconds(1)), fired::incrementAndGet));
+
+        // Generous margins: frames can be slow with software rendering on CI.
+        lookAtTarget(300);
+        assertThat(fired).hasValue(0);
+        assertThat(FxToolkit.call(() -> registration.progressProperty().get())).isBetween(0.1, 0.9);
+        lookAtTarget(1000);
+        assertThat(fired).hasValue(1);
+
+        FxToolkit.run(registration::close);
+        assertThat(FxToolkit.call(service::registeredCount)).isZero();
+    }
+
+    /**
+     * Blocking case of the phase 3 review: with a still cursor (software driving the cursor from the eyes),
+     * a target moving under it must be entered, popped, left and entered again, as with v1 JavaFX picking.
+     */
+    @Test
+    @Tag("pointer")
+    void mouseChannelFollowsTargetsMovingUnderAStillPointer() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        FxToolkit.run(() -> service.registerDwell(target, DwellSpec.of(Duration.ofMillis(300)), fired::incrementAndGet));
+        // The target covers x 100..300, y 100..300; once moved to x = 400 it covers the pointer at (480, 200).
+        movePointer(target.getParent(), 470, 190);
+        movePointer(target.getParent(), 480, 200);
+        TimeUnit.MILLISECONDS.sleep(300);
+        assertThat(fired).as("pointer outside the target").hasValue(0);
+
+        FxToolkit.run(() -> target.setX(400)); // the target slides under the still pointer
+        TimeUnit.MILLISECONDS.sleep(800);
+        assertThat(fired).as("target moved under the still pointer").hasValue(1);
+
+        FxToolkit.run(() -> target.setX(0)); // leaves...
+        TimeUnit.MILLISECONDS.sleep(300);
+        FxToolkit.run(() -> target.setX(400)); // ...and comes back: re-armed
+        TimeUnit.MILLISECONDS.sleep(800);
+        assertThat(fired).as("left and entered again").hasValue(2);
+    }
+
+    /** Sanity check of the test setup: the robot pointer moving onto the target triggers the dwell. */
+    @Test
+    @Tag("pointer")
+    void mouseChannelPointerMovedOntoTheTarget() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        FxToolkit.run(() -> service.registerDwell(target, DwellSpec.of(Duration.ofMillis(200)), fired::incrementAndGet));
+        movePointer(target.getParent(), 480, 320);
+        movePointer(target, 190, 190);
+        movePointer(target, 200, 200);
+        TimeUnit.MILLISECONDS.sleep(500);
+
+        assertThat(fired).hasValue(1);
+    }
+
+    /** v1 mouse rule (JavaFX picking): a node covered by another one is not entered by the mouse. */
+    @Test
+    @Tag("pointer")
+    void mouseChannelRespectsOcclusion() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        FxToolkit.run(() -> {
+            Rectangle cover = new Rectangle(100, 100, 200, 200);
+            ((Pane) target.getParent()).getChildren().add(cover);
+            service.registerDwell(target, DwellSpec.of(Duration.ofMillis(200)), fired::incrementAndGet);
+        });
+        movePointer(target.getParent(), 480, 320);
+        movePointer(target, 190, 190);
+        movePointer(target, 200, 200);
+        TimeUnit.MILLISECONDS.sleep(500);
+
+        assertThat(fired).hasValue(0);
+    }
+
+    /** v1 rule: the node's own disable flag deactivates it; visibility does not. */
+    @Test
+    void invisibleNodesStillReceiveTheGazeButDisabledOnesDoNot() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        FxToolkit.run(() -> {
+            target.setVisible(false);
+            service.registerDwell(target, DwellSpec.of(Duration.ofMillis(100)), fired::incrementAndGet);
+        });
+        lookAtTarget(250);
+        assertThat(fired).hasValue(1);
+
+        FxToolkit.run(() -> target.setDisable(true));
+        tracker.lookAt(-5000, -5000);
+        TimeUnit.MILLISECONDS.sleep(50);
+        lookAtTarget(250);
+        assertThat(fired).hasValue(1);
+    }
+}

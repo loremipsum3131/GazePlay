@@ -63,14 +63,14 @@ def window_visible(title_fragment: str) -> bool:
 
 
 def one_run(java: str, lib: Path, extra_args: list[str], settle: float, timeout: float, title: str,
-            mute: bool) -> dict:
+            mute: bool, main_class: str = MAIN_CLASS, jvm_opts: list[str] | None = None) -> dict:
     home = Path(tempfile.mkdtemp(prefix="gazeplay-measure-home-"))
     if mute:
         config_dir = home / "GazePlay"
         config_dir.mkdir()
         (config_dir / "GazePlay.properties").write_text("MUSIC_VOLUME=0.0\nEFFECTS_VOLUME=0.0\n")
-    cmd = [java, f"-Duser.home={home}", *JVM_OPTS,
-           "-cp", f"{lib}/*", MAIN_CLASS, *extra_args]
+    cmd = [java, f"-Duser.home={home}", *(JVM_OPTS if jvm_opts is None else jvm_opts),
+           "-cp", f"{lib}/*", main_class, *extra_args]
     start = time.monotonic()
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     window_at = None
@@ -121,12 +121,15 @@ def main() -> int:
     ap.add_argument("--title", default='"GazePlay"', help="fragment du titre de fenêtre attendu (avec guillemets)")
     ap.add_argument("--args", default="", help="arguments passés à GazePlay")
     ap.add_argument("--mute", action="store_true", help="volumes à 0 dans la configuration jetable")
+    ap.add_argument("--main", default=MAIN_CLASS, help="classe principale (v2 : net.gazeplay.app.Launcher)")
+    ap.add_argument("--jvm-opts", default=None, help="options JVM séparées par des espaces (remplacent celles de v1)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     if not os.environ.get("DISPLAY"):
         print("DISPLAY absent : mesure impossible sans affichage (utiliser xvfb-run).", file=sys.stderr)
         return 2
-    runs = [one_run(a.java, a.lib.resolve(), a.args.split(), a.settle, a.timeout, a.title, a.mute) for _ in range(a.runs)]
+    runs = [one_run(a.java, a.lib.resolve(), a.args.split(), a.settle, a.timeout, a.title, a.mute, a.main,
+                   None if a.jvm_opts is None else a.jvm_opts.split()) for _ in range(a.runs)]
     ok = [r for r in runs if r["window_s"] is not None]
     summary = {
         "runs": runs,

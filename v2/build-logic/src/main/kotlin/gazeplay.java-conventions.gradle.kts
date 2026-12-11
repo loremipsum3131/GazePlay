@@ -31,7 +31,9 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = version("java").toInt()
     // New code compiles without warnings.
-    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+    // "processing" is excluded: it reports unclaimed annotations, while processors must not claim them
+    // (Error Prone DoNotClaimAnnotations).
+    options.compilerArgs.addAll(listOf("-Xlint:all,-processing", "-Werror"))
     options.errorprone.disableWarningsInGeneratedCode = true
 }
 

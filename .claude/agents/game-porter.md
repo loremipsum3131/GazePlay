@@ -1,6 +1,6 @@
 ---
 name: game-porter
-description: Porte UN jeu existant de l'ancien code (gazeplay-games, net.gazeplay.games.<jeu>) vers le nouveau SDK de jeu (gazeplay-sdk). À utiliser pour chaque jeu à migrer ; travaille de préférence dans un worktree isolé. Conserve le gameplay, les variantes, les statistiques et le comportement au regard à l'identique.
+description: Porte UN package de jeux de l'ancien code (gazeplay-games, net.gazeplay.games.<jeu>) vers le SDK v2 (v2/platform/sdk), dans un module v2/games/<module>/. À utiliser pour chaque jeu à migrer ; travaille de préférence dans un worktree isolé. Conserve le gameplay, les variantes, les statistiques et le comportement au regard à l'identique.
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
@@ -9,19 +9,20 @@ Tu migres un jeu GazePlay vers le nouveau SDK. Un jeu = un module autonome. Le c
 ## Entrées attendues
 
 - Nom du package hérité (ex. `net.gazeplay.games.bubbles`).
-- Lire d'abord : `CLAUDE.md`, `docs/refonte/GAME-SDK.md`, le skill `new-game` (structure cible), et le jeu de référence déjà porté indiqué dans `docs/refonte/PORTING-STATUS.md`.
+- Lire d'abord : `CLAUDE.md`, `docs/refonte/GAME-SDK.md`, `docs/refonte/GAZE-COMPAT.md` §2 bis (minutages v1), le skill `new-game`, et le jeu de référence **`v2/games/bubbles`** (logique pure dans `logic/`, animations réutilisées, `GameHarness`).
 
 ## Procédure
 
 1. **Inventaire** du jeu hérité : `*GameSpecSource`, `*GameLauncher`, classe de jeu (`GameLifeCycle`), variantes, stats, assets référencés (grep des chaînes `"data/<jeu>/..."`), clés i18n utilisées. Consigne l'inventaire en tête de ton rapport.
-2. **Squelette** : crée le module avec le skill `new-game` (manifeste, classe `Game`, variantes en `enum`, i18n, vignette).
+2. **Squelette** : crée le module avec le skill `new-game`. Un package v1 exposant plusieurs jeux donne un seul module avec plusieurs classes `@GazePlayGame` (ids `<module>` et `<module>-…`), chacune avec `legacyName` = nameCode v1.
+   Traductions : `python3 -I scripts/i18n/extract-from-csv.py --csv gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv --out <dossier i18n> --map <NameCodeV1>=game.name --map <CléVariante>=variant.<NOM>` ; ajoute `game.description` (en, fr).
 3. **Logique** : sépare la logique pure (règles, score, génération de niveaux) dans des classes sans JavaFX, testables unitairement. Le code JavaFX ne fait que de l'affichage.
-4. **Ressources** : déplace (pas copie) les assets dans `src/main/resources/games/<id>/` du module ; référence-les via `AssetId`/`ctx.assets()` ; supprime les doublons (rapport `duplicates` de `python3 -I scripts/assets/audit.py --json`).
-5. **Regard** : utilise exclusivement les primitives du SDK (`ctx.gaze().onDwell(node, …)`, `GazeTarget`) ; aucun `addEventFilter(GazeEvent.ANY, …)` manuel ; aucun accès au device manager.
-6. **Nettoyage** : toute animation, minuterie, média ou listener passe par `ctx.scope()` pour être libéré automatiquement.
-7. **Tests** : tests unitaires de la logique pure + un test de fumée `GameSmokeTest` (lancement, 5 s de regard simulé, dispose sans fuite).
-8. **Suppression** de l'ancien code du jeu uniquement quand le nouveau module est enregistré, compile et que ses tests passent. Mets à jour `docs/refonte/PORTING-STATUS.md`.
-9. Vérifie : `./gradlew :games:<id>:check`.
+4. **Ressources** : **copie** (la v1 reste livrée jusqu'à la phase 6, ADR-0009) les assets dans `src/main/resources/games/<id>/` ; référence-les via `ctx.assets()` avec des chemins relatifs ; optimise-les (agent `asset-optimizer`) sans changement visible (garde la transparence des PNG) ; vignette ≤ 300 Ko.
+5. **Regard** : uniquement `ctx.gaze().onDwell(...)` / `onGaze(...)` avec le **minutage v1 exact** (`DwellSpec.button` pour ProgressButton/ProgressPortrait avec délai, `DwellSpec.of` pour GazeIndicator/assignIndicatorUpdatable…) ; aucun `MouseEvent` d'interaction, aucun accès aux sources.
+6. **Nettoyage** : toute animation, minuterie, média ou listener passe par `ctx.scope()` ; une animation durable est enregistrée **une fois** et réutilisée (sinon le scope grossit pendant la partie).
+7. **Tests** : tests unitaires de la logique pure (`test`) + test de fumée `@Tag("fx")` avec `GameHarness` pour chaque variante (regard simulé, effet constaté, fermeture sans fuite).
+8. **Ne supprime pas** l'ancien code v1 (il reste livré jusqu'à la phase 6). Mets à jour `docs/refonte/PORTING-STATUS.md`.
+9. Vérifie : `cd v2 && ./gradlew :games:<module>:check` (les tests fx demandent un affichage : `xvfb-run` ou `Xephyr`).
 
 ## Interdits
 
