@@ -37,10 +37,12 @@ public final class Launcher implements Callable<Integer> {
     @Option(names = "--windowed", description = "Start in a window instead of full screen.")
     boolean windowed;
 
-    @Option(names = {"-u", "--user"}, description = "v1 profile name (v2 profiles are not supported yet; passed to GazePlay 1.x games).", hidden = true)
+    @Option(names = {"-u", "--user"}, description = "Profile to use (folder of ~/GazePlay/profiles, created if needed"
+        + " as in v1); the profile screen is not shown.")
     String user;
 
-    @Option(names = "--default-user", description = "v1 default profile.", hidden = true)
+    @Option(names = "--default-user", description = "Use the default profile (~/GazePlay/GazePlay.properties); the"
+        + " profile screen is not shown.")
     boolean defaultUser;
 
     @Option(names = "--afsrgazeplay", description = "v1 AFSR distribution profile (not supported yet: ignored).", hidden = true)
@@ -66,11 +68,10 @@ public final class Launcher implements Callable<Integer> {
         if (unmatched != null && !unmatched.isEmpty()) {
             log.warn("Ignored command-line arguments: {}", unmatched);
         }
-        if (user != null || afsr || bera) {
-            log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: default profile (the profile is"
-                + " still passed to GazePlay 1.x games)");
+        if (afsr || bera) {
+            log.warn("AFSR/BERA distributions are not supported yet by v2: ignored");
         }
-        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, gazeCursor);
+        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, defaultUser, gazeCursor);
         Application.launch(GazePlayApplication.class);
         return 0;
     }
@@ -91,7 +92,7 @@ public final class Launcher implements Callable<Integer> {
      *                {@link #v2Variant()} gives the variant name for v2 games
      */
     record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
-                         String gazeCursor) {
+                         boolean defaultUser, String gazeCursor) {
 
         String v2Variant() {
             return v1Variant(variant);

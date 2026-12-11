@@ -68,8 +68,10 @@ final class Navigator {
     private static final long SCREEN_CHANGE_GUARD_NANOS = 400_000_000L;
 
     private final StackPane root;
-    private final AppSettings settings;
-    private final BundleTranslations texts;
+    /** Replaced by the settings screen: the next screen and the next game use the new settings. */
+    private AppSettings settings;
+    private BundleTranslations texts;
+    private SettingsService settingsService;
     private final GameCatalog catalog;
     private final Optional<LegacyGames> legacy;
     private final FxGazeService gaze;
@@ -131,10 +133,48 @@ final class Navigator {
         title.getStyleClass().add("screen-title");
         Label hint = new Label(texts.text("menu.quitHint", settings.quitKey()));
         hint.getStyleClass().add("hint");
-        VBox top = new VBox(4, title, hint, scrollBar(scroll, -1));
+        Node heading = title;
+        if (settingsService != null) {
+            // Click only, like the in-game home button: a gaze must never open the settings by accident.
+            Node open = tile(texts.text("settings.open"), null, this::showSettings, false);
+            open.getStyleClass().add("settings-button");
+            javafx.scene.layout.Region space = new javafx.scene.layout.Region();
+            javafx.scene.layout.HBox.setHgrow(space, javafx.scene.layout.Priority.ALWAYS);
+            javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(16, title, space, open);
+            row.setAlignment(Pos.CENTER_LEFT);
+            heading = row;
+        }
+        VBox top = new VBox(4, heading, hint, scrollBar(scroll, -1));
         top.setPadding(new Insets(24, 24, 0, 24));
         BorderPane menu = new BorderPane(scroll, top, null, scrollBar(scroll, +1), null);
         content.getChildren().setAll(menu);
+    }
+
+    /** Shows a tile opening the settings of the profile in use. */
+    void enableSettings(SettingsService service) {
+        settingsService = service;
+    }
+
+    /** Settings of the profile in use; saving applies them to the next game and writes them in the background. */
+    private void showSettings() {
+        resetScreen();
+        SettingsService service = settingsService;
+        SettingsScreen screen = new SettingsScreen(texts, service, SettingsScreen.isMacOs());
+        content.getChildren().setAll(screen.view((label, action) -> tile(label, null, action, false), changes -> {
+            if (changes.isEmpty()) {
+                showMenu();
+                return;
+            }
+            String tracker = settings.eyeTracker();
+            settings = service.apply(changes, error -> Platform.runLater(
+                () -> showNotice(texts.text("settings.notSaved", error.getMessage()))));
+            texts = BundleTranslations.load(Navigator.class.getClassLoader(), settings.game().locale(),
+                BundleTranslations.COMMON_BUNDLE);
+            showMenu();
+            if (!settings.eyeTracker().equals(tracker)) {
+                showNotice(texts.text("settings.restartTracker"));
+            }
+        }, this::showMenu));
     }
 
     private void chooseGame(GameDescriptor game) {

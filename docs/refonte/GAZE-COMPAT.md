@@ -22,6 +22,7 @@
 6. **Tracker figé** : séquence `0.5, 0.5` constante > 2 s ⇒ alerte (c'est le symptôme d'une erreur avalée par la lib JNI).
 7. **Configuration** : `EYE_TRACKER=mouse_control|tobii|eyetribe` relu tel quel ; aucune perte de réglage à la mise à jour.
    - Constat v1 : depuis 2022 (commit `bddc3f1e8`) le code lit `EYE_TRACKER` / `FIXATION_LENGTH` (défauts `tobii` / 2000 ms) ; les fichiers plus anciens utilisent `EYETRACKER` / `FIXATIONLENGTH`, **ignorés silencieusement** aujourd'hui. La migration v2 lit les deux formes (la forme récente prime) et réécrit la forme récente.
+   - Écriture v2 (`SettingsWriter`) : seules les clés modifiées à l'écran de réglages sont écrites (`EYE_TRACKER` en forme récente, l'ancienne clé reste dans le fichier et n'est plus lue) ; toutes les autres clés sont conservées ; format `Properties.store` ; copie `GazePlay.properties.bak` avant la première écriture.
 8. **Replay** : les sessions enregistrées en v1 restent rejouables (import).
 
 ### 2 bis. Sémantique v1 précise et écarts assumés en v2 (revue du 2026-12-11)
@@ -56,6 +57,9 @@
 | Cible pendant son animation de sortie (`inuse = false`) | entrées ignorées, rien ne se cumule | cible désactivée pendant l'animation : réarmée seulement après sortie puis retour (règle §2) | Parité |
 | `assignIndicator…` (minutage) | **dépend de l'appel** : `ProgressPortrait.assignIndicatorUpdatable` = `FIXATION_LENGTH` sans délai ; `ProgressButton.assignIndicatorUpdatable` et `ProgressPortrait.assignIndicator(e, n)` = 300 ms de délai puis la fixation (`n = 0` : immédiat, la timeline de durée nulle ignore son délai) ; relu à chaque entrée | sans délai → `DwellSpec.of(FIXATION_LENGTH)` ; avec délai → `DwellSpec.button(…)` ; lu au lancement du jeu | Parité (sauf changement du réglage en cours de partie) |
 | Touche Échap | sortie du plein écran (JavaFX) | idem ; seule `QUIT_KEY` quitte un jeu | Parité |
+| Choix du joueur au démarrage | écran au clic, toujours affiché sauf `--user`/`--default-user` ; le tracker du profil choisi est ouvert à chaque jeu | écran seulement s'il existe des profils nommés, tuiles au regard ou au clic (règles des tuiles du menu) ; l'écran utilise le tracker du profil par défaut, puis celui du profil choisi. Si les deux diffèrent, le service de l'écran est fermé et un nouveau créé : souris → Tobii ou Tobii → souris uniquement, **jamais** une connexion Tobii fermée puis rouverte | Évolution (à valider sur matériel : passage souris → Tobii) |
+| Choix du tracker dans les réglages | `EYE_TRACKER` modifiable, pris en compte au jeu suivant (tracker recréé à chaque jeu) | `mouse_control` ou `tobii` (Tobii masqué sous macOS ; valeur `eyetribe` existante conservée tant qu'on ne la change pas) ; **pris en compte au redémarrage**, ce que l'écran et un avis indiquent ; le tracker en cours n'est jamais arrêté ni relancé | Écart assumé (redémarrage) |
+| Réglage `FIXATION_LENGTH` modifié | relu à chaque entrée | appliqué aux écrans et jeux ouverts ensuite (les tuiles du menu sont recréées) | Parité au jeu suivant |
 
 ### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)
 
