@@ -43,6 +43,75 @@ class DefaultGameScopeTest {
         assertThat(seen).containsExactly(1);
     }
 
+    /** Frames driven by hand: what an AnimationTimer would do, without the JavaFX toolkit. */
+    private static final class FakeTicker implements ScopedFrameLoop.Ticker {
+        final java.util.function.LongConsumer handler;
+        boolean started;
+
+        FakeTicker(java.util.function.LongConsumer handler) {
+            this.handler = handler;
+        }
+
+        @Override
+        public void start() {
+            started = true;
+        }
+
+        @Override
+        public void stop() {
+            started = false;
+        }
+
+        void frame(long now) {
+            if (started) {
+                handler.accept(now);
+            }
+        }
+    }
+
+    @Test
+    void aFrameLoopPausesResumesAndNeverRestartsAfterTheScopeCloses() {
+        List<Long> frames = new ArrayList<>();
+        FakeTicker[] ticker = new FakeTicker[1];
+        DefaultGameScope scope = new DefaultGameScope();
+        net.gazeplay.sdk.FrameLoop loop = scope.everyFrame(frames::add,
+            handler -> ticker[0] = new FakeTicker(handler));
+
+        assertThat(loop.isRunning()).isTrue();
+        ticker[0].frame(1);
+        loop.pause();
+        ticker[0].frame(2);
+        loop.resume();
+        ticker[0].frame(3);
+        scope.close();
+        loop.resume();
+        ticker[0].frame(4);
+
+        assertThat(frames).containsExactly(1L, 3L);
+        assertThat(loop.isRunning()).isFalse();
+        assertThat(ticker[0].started).as("timer stopped for good").isFalse();
+    }
+
+    @Test
+    void aFailingFrameIsReportedOnceAndStopsTheLoop() {
+        int[] calls = {0};
+        FakeTicker[] ticker = new FakeTicker[1];
+        DefaultGameScope scope = new DefaultGameScope();
+        net.gazeplay.sdk.FrameLoop loop = scope.everyFrame(now -> {
+            calls[0]++;
+            throw new IllegalStateException("broken game");
+        }, handler -> ticker[0] = new FakeTicker(handler));
+
+        ticker[0].frame(1);
+        ticker[0].frame(2);
+        loop.resume();
+        ticker[0].frame(3);
+
+        assertThat(calls[0]).isEqualTo(1);
+        assertThat(loop.isRunning()).isFalse();
+        scope.close();
+    }
+
     @Test
     void nothingCanBeAttachedToAClosedScope() {
         SimpleIntegerProperty property = new SimpleIntegerProperty();
