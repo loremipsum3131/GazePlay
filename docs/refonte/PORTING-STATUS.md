@@ -22,7 +22,7 @@
 | `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | legacy |
 | `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |
 | `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
-| `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | legacy |
+| `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté, variantes en 8 tuiles au lieu des 2 onglets v1 ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
 | `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | legacy |
 | `follow` | Follow | 7 | 685 | 0.1 |  | legacy |
 | `gazeRace` | GazeRace | 8 | 1015 | 0.1 |  | legacy |

@@ -23,3 +23,6 @@ out
 
 # Python bytecode
 __pycache__/
+
+# Worktrees of the Claude agents (porting in parallel)
+.claude/worktrees/
