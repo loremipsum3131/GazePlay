@@ -155,6 +155,30 @@ class FxGazeServiceTest {
         assertThat(fired).as("left and came back").hasValue(1);
     }
 
+    /**
+     * A tile built outside a layout pulse (end-of-round screen, back from a click) under a still pointer: at its
+     * first frame it is not laid out yet; the still pointer must not arm it (guardian review of da6f1c34b).
+     */
+    @Test
+    @Tag("pointer")
+    void dwellArmedAfterLeaveIgnoresAStillPointerOnATileNotLaidOutYet() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        movePointer(target.getParent(), 250, 170);
+        movePointer(target.getParent(), 300, 200); // the pointer rests at the centre of the window
+        TimeUnit.MILLISECONDS.sleep(500);
+        FxToolkit.run(() -> {
+            // The screen is replaced, as the end-of-round screen: a centred tile, laid out at the next pulse.
+            javafx.scene.layout.Region tile = new javafx.scene.layout.Region();
+            tile.setPrefSize(200, 120);
+            tile.setMaxSize(200, 120);
+            stage.getScene().setRoot(new javafx.scene.layout.StackPane(tile));
+            service.registerDwellArmedAfterLeave(tile, DwellSpec.of(Duration.ofMillis(200)), fired::incrementAndGet);
+        });
+        TimeUnit.MILLISECONDS.sleep(1500);
+
+        assertThat(fired).as("new tile under a still pointer").hasValue(0);
+    }
+
     /** A pointer jumping in one move from outside into a new tile (Eye Control, switch scanning): it fills. */
     @Test
     @Tag("pointer")

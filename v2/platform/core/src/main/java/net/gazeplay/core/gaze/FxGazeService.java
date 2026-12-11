@@ -431,9 +431,29 @@ public final class FxGazeService implements AutoCloseable {
         private long offSince = Long.MIN_VALUE;
         private boolean closed;
 
-        /** Whether the screen point is outside the node (a node not in a scene: unknown, not off). */
+        /**
+         * Whether the position is known to be off the node. Unknown (false) until the node is laid out: a screen
+         * built outside a layout pulse has empty bounds at its first frame (timers run before the layout), which
+         * would arm a tile under a still pointer.
+         */
         private boolean pointerOff(double screenX, double screenY) {
-            return node.getScene() != null && !new NodeGazeTarget(node).contains(screenX, screenY);
+            if (node.getScene() == null || !laidOut(node)) {
+                return false;
+            }
+            return !new NodeGazeTarget(node).contains(screenX, screenY);
+        }
+
+        private static boolean laidOut(Node node) {
+            javafx.geometry.Bounds bounds = node.getLayoutBounds();
+            if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+                return false;
+            }
+            for (Node current = node; current != null; current = current.getParent()) {
+                if (current instanceof javafx.scene.Parent parent && parent.isNeedsLayout()) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private DwellBinding(DwellDetector detector, Node node, boolean armed) {
