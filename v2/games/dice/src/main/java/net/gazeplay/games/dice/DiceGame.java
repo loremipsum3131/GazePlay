@@ -10,7 +10,9 @@ import net.gazeplay.sdk.GazePlayGame;
  * fades in once they are at rest. Gameplay identical to v1 ({@code dice.Dice}, {@code components.DiceRoller}).
  * The v1 categories were selection, logic and maths, multimedia; the menu shows the first one.
  */
-@GazePlayGame(id = "dice", legacyName = "Dice", category = GameCategory.SELECTION, variants = DiceVariant.class)
+@GazePlayGame(id = "dice", legacyName = "Dice",
+    category = {GameCategory.SELECTION, GameCategory.LOGIC_MATHS, GameCategory.MULTIMEDIA},
+    variants = DiceVariant.class)
 public final class DiceGame implements Game<DiceVariant> {
 
     @Override
