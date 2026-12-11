@@ -150,7 +150,7 @@ final class Navigator {
             choices.getChildren().add(tile(label, null, () -> startGame(game, variant), true));
         }
         choices.getChildren().add(tile(texts.text("variant.back"), null, this::showMenu, true));
-        Label title = new Label(gameTexts.text("game.name") + " — " + texts.text("variant.title"));
+        Label title = new Label(gameTexts.text("game.name") + " — " + gameTexts.text("variant.title"));
         title.getStyleClass().add("screen-title");
         BorderPane screen = new BorderPane(choices, title, null, null, null);
         BorderPane.setMargin(title, new Insets(24));

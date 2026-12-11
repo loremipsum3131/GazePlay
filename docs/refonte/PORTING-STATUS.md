@@ -17,7 +17,7 @@
 | `colors` | Coloring | 8 | 1743 | 12.4 | vide | legacy |
 | `connect4` | Connect4 | 6 | 463 | 0.1 |  | legacy |
 | `creampie` | Creampie | 6 | 423 | 0.5 |  | **porté** (`v2/games/creampie`, id `creampie`) ; écarts connus : limiteur v1 non porté, priorité d'affichage v1 (`absolutePriority`) non reprise, zones d'intérêt (AOI) des stats en phase 5 |
-| `cups` | CupsBalls | 10 | 795 | 0.0 |  | legacy |
+| `cups` | CupsBalls | 10 | 795 | 0.0 |  | **porté** (`v2/games/cups`, 3 ou 5 gobelets) ; écarts : gobelets sélectionnables seulement après le mélange et la pause de 2 s (intention v1 ; la v1 effective acceptait le regard dès le dernier mouvement — **à arbitrer**), limiteur et zones d'intérêt (AOI) v1 non portés, catégorie unique (MEMORIZATION) ; ressources 51 → 18 Ko |
 | `dice` | Dice | 4 | 292 | 0.1 | vide | **porté** (`v2/games/dice`, 1 à 6 dés) ; écarts : catégorie unique (SELECTION, la v1 en avait 3), sons des dés simultanés ; **rendu 3D à vérifier à l'écran** (Xephyr n'a pas de 3D) ; ressources 278 → 38 Ko |
 | `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | **porté** (`v2/games/divisor` : Divisor → `divisor`, Rabbits → `divisor-rabbits`) ; écarts : limiteur v1 non porté, vitesse lue au lancement ; ressources 1,33 Mo → 257 Ko |
 | `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |

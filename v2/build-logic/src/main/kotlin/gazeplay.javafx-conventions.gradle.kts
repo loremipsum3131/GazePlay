@@ -27,6 +27,11 @@ tasks.named<Test>("test") {
 
 val testSourceSet = the<SourceSetContainer>()["test"]
 
+// One JavaFX test task at a time on the shared display (see FxDisplay).
+val fxDisplay = gradle.sharedServices.registerIfAbsent("fxDisplay", FxDisplay::class) {
+    maxParallelUsages = 1
+}
+
 val fxTest = tasks.register<Test>("fxTest") {
     description = "Runs the tests tagged fx (JavaFX toolkit required: needs a display)."
     group = "verification"
@@ -38,6 +43,7 @@ val fxTest = tasks.register<Test>("fxTest") {
     }
     // Software rendering: works on CI machines without GPU.
     systemProperty("prism.order", "sw")
+    usesService(fxDisplay)
     shouldRunAfter(tasks.named("test"))
 }
 
@@ -50,6 +56,7 @@ tasks.register<Test>("fxPointerTest") {
         includeTags("pointer")
     }
     systemProperty("prism.order", "sw")
+    usesService(fxDisplay)
 }
 
 tasks.named("check") {

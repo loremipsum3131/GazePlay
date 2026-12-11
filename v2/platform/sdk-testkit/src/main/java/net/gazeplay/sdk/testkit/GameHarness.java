@@ -52,6 +52,7 @@ public final class GameHarness implements AutoCloseable {
             Scene scene = new Scene(root, 1280, 800);
             harness.stage.setScene(scene);
             harness.stage.show();
+            parkPointer(harness.stage);
             harness.gazeService = new FxGazeService(Optional.of(harness.gaze));
             harness.gazeService.start();
             harness.session = new GameSession(descriptor, variant, settings, harness.gazeService, root,
@@ -70,6 +71,17 @@ public final class GameHarness implements AutoCloseable {
             throw e;
         }
         return harness;
+    }
+
+    /**
+     * The real pointer is a gaze channel too (mouse mode): left over the game window, it would select targets
+     * by itself. Moved to the screen corner farthest from the window before every game.
+     */
+    private static void parkPointer(Stage stage) {
+        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getPrimary().getBounds();
+        double x = stage.getX() > screen.getWidth() - stage.getX() - stage.getWidth() ? screen.getMinX() : screen.getMaxX() - 1;
+        double y = stage.getY() > screen.getHeight() - stage.getY() - stage.getHeight() ? screen.getMinY() : screen.getMaxY() - 1;
+        new javafx.scene.robot.Robot().mouseMove(x, y);
     }
 
     /** The context given to the game. */
