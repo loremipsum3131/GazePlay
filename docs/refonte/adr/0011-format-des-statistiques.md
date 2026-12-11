@@ -1,6 +1,6 @@
 # ADR-0011 — Format et stockage des statistiques v2
 
-- Statut : **Proposée** (à valider : c'est un format de données utilisateur, voir CLAUDE.md)
+- Statut : **Acceptée** (validée par l'utilisateur le 2026-12-11)
 - Date : 2026-12-11
 
 ## Contexte
