@@ -33,7 +33,8 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 - ☐ Retirer les dépendances mortes : `jmf`, `screen-recorder`, `video-recorder-core`, `tobby-transactional-outbox`, `servlet-api`, `rxtx` hors side-projects ; aligner gson/logback/slf4j/jave ; retirer `jcenter`/`mavenLocal`
 - ☐ Remplacer `back.gif` (38 Mo) ; supprimer les doublons exacts évidents
 - ☐ CI : `check` sur Windows/Linux/macOS, actions épinglées par SHA, `permissions` minimales
-- ☐ **Décisions à obtenir** : ADR-0005 (plateformes, x86), ADR-0008 (historique git), sort d'EyeTribe, de `melordi`/`picto-pick`/`side-projects`
+- ☑ Décisions : ADR-0005 acceptée (abandon Windows 32 bits), ADR-0008 acceptée (nouveau dépôt v2)
+- ☐ En attente (mis de côté le 2026-12-11) : sort d'EyeTribe, de `melordi`/`picto-pick`/`side-projects` ; certificats de signature
 
 **Sortie** : build v1 vert sur 3 OS, plus de `777`, téléchargements vérifiés, indicateurs v1 connus.
 

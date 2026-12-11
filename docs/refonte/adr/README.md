@@ -6,9 +6,9 @@
 | [0002](0002-une-seule-jvm-sans-spring.md) | Une seule JVM, suppression de Spring Boot | Acceptée |
 | [0003](0003-pont-tobii-jni-puis-ffm.md) | Tobii : backend JNI hérité par défaut, backend FFM en option | Acceptée |
 | [0004](0004-un-module-par-jeu-serviceloader.md) | Un module Gradle par jeu, enregistrement par annotation + ServiceLoader | Acceptée |
-| [0005](0005-plateformes-supportees.md) | Plateformes supportées | Proposée — décision produit requise |
+| [0005](0005-plateformes-supportees.md) | Plateformes supportées | Acceptée |
 | [0006](0006-packaging-jlink-jpackage.md) | Packaging par jlink + jpackage, CI matricielle, signature | Acceptée |
 | [0007](0007-ressources-optimisees.md) | Budget de poids des ressources | Acceptée |
-| [0008](0008-historique-git.md) | Traitement de l'historique git (1,22 Gio) | Proposée — décision requise |
+| [0008](0008-historique-git.md) | Traitement de l'historique git (1,22 Gio) | Acceptée (option C) |
 
 Nouvelle décision : copier le format, numéro suivant, statut « Proposée » tant qu'elle n'est pas validée.

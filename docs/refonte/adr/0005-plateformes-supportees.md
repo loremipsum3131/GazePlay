@@ -1,6 +1,6 @@
 # ADR-0005 — Plateformes supportées
 
-- Statut : **Proposée — décision produit requise**
+- Statut : **Acceptée** (validée par le porteur du projet le 2026-12-11)
 - Date : 2026-12-11
 
 ## Contexte
@@ -9,7 +9,7 @@ v1 livre Windows x64/x86, Linux x64, macOS (x64), ARM ; plus des variantes AFSR/
 
 ## Décision
 
-Proposition :
+Décision :
 - Tier 1 (CI + validation matérielle) : Windows x64, Linux x64.
 - Tier 2 (CI, mode souris) : macOS arm64 + x64.
 - Tier 3 (best effort) : Linux ARM64.
@@ -18,4 +18,4 @@ Proposition :
 
 ## Conséquences
 
-À valider par le porteur du projet (utilisateurs encore sur Windows 32 bits ?).
+Les utilisateurs Windows 32 bits restent sur la dernière version 1.x, qui sera signalée comme telle dans les notes de version.

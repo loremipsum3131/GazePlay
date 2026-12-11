@@ -1,6 +1,6 @@
 # ADR-0008 — Traitement de l'historique git (1,22 Gio)
 
-- Statut : **Proposée — décision requise**
+- Statut : **Acceptée — option C** (validée le 2026-12-11)
 - Date : 2026-12-11
 
 ## Contexte
@@ -16,4 +16,4 @@ C. **Recommandé** : nouveau dépôt pour la v2 avec historique réécrit ; l'an
 
 ## Conséquences
 
-Action destructive : jamais sans accord explicite du propriétaire du dépôt.
+Option C retenue : la v2 sera publiée dans un nouveau dépôt à l'historique nettoyé ; l'ancien dépôt sera archivé en lecture seule. Mise en œuvre en phase 6 ; la création du dépôt distant et l'archivage restent des actions à confirmer au moment de les exécuter.
