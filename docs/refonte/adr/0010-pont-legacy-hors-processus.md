@@ -16,10 +16,15 @@ Or la v1 lance **déjà** chaque jeu dans une JVM séparée : `GameMenuControlle
 
 ## Décision
 
-- **Lancement** : le shell v2 lance les jeux non portés avec la **distribution 1.x installée**, dans son propre processus. La commande est celle de la v1 :
+- **Lancement** : le shell v2 lance les jeux non portés avec la **distribution 1.x installée**, dans son propre processus. La commande est celle de l'enfant v1 (`-Djdk.gtk.version=2`, tas par défaut, `--user`/`--default-user`, `--game`, `--variant`) :
   - arguments passés sous forme de liste, sans shell ;
-  - JRE 1.x (`lib/jre`) s'il est présent, sinon celui de la v2 ;
+  - JRE 1.x obligatoire (`lib/jre`) ; une distribution qui n'en a pas est refusée, sauf en développement (`gazeplay.legacy.java`) ;
   - même `user.home`, donc mêmes réglages et mêmes statistiques que la v1.
+- **Environnement de l'enfant, hérité par le jeu que lance la boîte de variantes 1.x** :
+  - `JAVA_TOOL_OPTIONS` porte `user.home`, car la v1 relance le jeu avec `-Djdk.gtk.version=2` seulement ;
+  - `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` et `JDK_JAVA_OPTIONS` hérités sont retirés ;
+  - sous Windows, `LocalAppData` pointe vers `…\GazePlay\legacy-tobii`. La bibliothèque Tobii JNI y extrait ses DLL et les écrase à chaque JVM. La v2 les a chargées depuis le dossier par défaut, et Windows refuserait la copie : le jeu 1.x verrait un regard figé au centre (constat bloquant du gardien, corrigé).
+- **Tracker** : en v1, seul le processus du jeu ouvrait le tracker, le menu ne le faisait pas. La v2 **suspend** donc sa lecture du tracker pendant un jeu 1.x et la reprend au retour. La bibliothèque JNI ne se déconnecte jamais : la connexion Stream Engine de la v2 reste ouverte, sans être lue. C'est à vérifier sur matériel.
 - **Module `platform/legacy-bridge`** : il ne contient aucun code ni aucune dépendance v1. On y trouve :
   - le catalogue des jeux v1 (`legacy-games.tsv`, généré par `scripts/legacy/DumpLegacyCatalog.java`) ;
   - les noms des jeux dans les 21 langues, extraits du CSV v1 ;
@@ -28,7 +33,8 @@ Or la v1 lance **déjà** chaque jeu dans une JVM séparée : `GameMenuControlle
   - le suivi de l'arborescence de processus (`LegacyProcessTree`).
 - **Menu** : les jeux v1 apparaissent dans les catégories, avec leur vignette lue dans le jar 1.x. Un jeu dont le `legacyName` correspond à un jeu v2 n'y figure plus.
 - **Pendant un jeu 1.x** : la fenêtre v2 affiche un écran **sans aucune cible de regard**, avec seulement un bouton « Arrêter ce jeu » au clic. La v2 reprend la main quand **tous** les processus lancés se sont terminés : la boîte de variantes 1.x lance le jeu dans un nouveau processus, puis se termine.
-- **Emplacement de la distribution 1.x** : `--legacy-home`, à défaut la propriété `gazeplay.legacy.home`, à défaut le dossier `legacy/` placé à côté des jars de l'application. Sans distribution, seuls les jeux portés sont proposés.
+- **Emplacement de la distribution 1.x** : la propriété `gazeplay.legacy.home` (développement : `-PlegacyHome`), à défaut le dossier `legacy/` placé à côté des jars de l'application ; jamais un chemin relatif au répertoire courant. Sous POSIX, une distribution modifiable par un autre compte est refusée. Sans distribution, seuls les jeux portés sont proposés.
+- **Arguments venus de la ligne de commande v2** : `--variant` n'est transmis que s'il a une forme écrite par la v1, avec les énumérations limitées à `net.gazeplay.games.*` (la v1 initialise la classe nommée). `--user` n'est transmis que s'il s'agit d'un simple nom de profil.
 
 ## Conséquences
 
@@ -37,5 +43,9 @@ Or la v1 lance **déjà** chaque jeu dans une JVM séparée : `GameMenuControlle
 + **Coût** : une journée de travail, au lieu de plusieurs semaines pour réimplémenter `IGameContext`.
 − **Poids** : tant que des jeux restent à porter, l'installation comprend la distribution 1.x (≈ 680 Mo, en baisse à chaque vague) en plus de la v2. Le packaging (phase 2/5) doit la placer dans `legacy/`.
 − **Mémoire** : pendant un jeu 1.x, deux JVM tournent, comme en v1 (≈ 950 Mo).
-− **Expérience** : la boîte de variantes d'un jeu 1.x est celle de la v1, sélectionnable au clic seulement. Le tracker reste ouvert dans la v2 pendant le jeu 1.x, comme le processus parent de la v1 le gardait ouvert.
+− **Expérience** : la boîte de variantes d'un jeu 1.x est celle de la v1, sélectionnable au clic seulement.
+− **Deux clients Stream Engine** : la connexion de la v2 reste ouverte pendant le jeu 1.x. La v1 n'avait jamais ce cas, il est à valider sur Tobii 4C/5 sous Windows et sous Linux.
+− **Arrêt** : « Arrêter ce jeu » envoie SIGTERM sous POSIX ; sous Windows, c'est `TerminateProcess`, qui perd les statistiques de la partie en cours. Un arrêt forcé suit après 5 s. Seuls les processus Java de la distribution sont suivis et arrêtés, pas un navigateur ouvert par un jeu.
+− **Échecs non signalés** : le plantage du jeu lancé par la boîte de variantes n'est pas signalé, car seul le code de sortie du premier processus est connu.
+− **Intégrité au packaging** (audit de sécurité, à faire avec l'installeur) : récupérer la distribution 1.x par HTTPS avec un SHA-256 vérifié, générer un manifeste des fichiers de `legacy/` et le vérifier avant chaque lancement, signer et notariser les binaires imbriqués (`lib/jre`). La distribution 1.x embarque un JRE 17 et Spring Boot 2.7 : leurs CVE pèsent tant qu'elle est livrée.
 − **Tests** : l'écran d'attente et l'enchaînement complet ont été vérifiés à la main sous Linux (Xephyr). Les tests automatiques couvrent le catalogue, la commande et l'arborescence de processus. **Windows et macOS restent à vérifier sur une vraie installation.**

@@ -28,7 +28,7 @@ public final class GazePlayApplication extends Application {
     private static final Logger log = LoggerFactory.getLogger(GazePlayApplication.class);
 
     /** Set by {@link Launcher} before {@link Application#launch}. */
-    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null, null);
+    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null);
 
     /** System property naming the GazePlay 1.x distribution (development: {@code -PlegacyHome=<dir>}). */
     static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
@@ -49,7 +49,7 @@ public final class GazePlayApplication extends Application {
             BundleTranslations.COMMON_BUNDLE);
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         log.info("{} games found", catalog.games().size());
-        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(launch), catalog, launch.user());
+        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), catalog, launch.user());
 
         StackPane root = new StackPane();
         root.getStyleClass().add("gazeplay-root");
@@ -112,21 +112,21 @@ public final class GazePlayApplication extends Application {
         navigator.showNotice(launch.game() + " ?");
     }
 
-    /** {@code --legacy-home}, else {@value #LEGACY_HOME_PROPERTY}, else {@code legacy/} next to the application jars. */
-    private static Path legacyHome(Launcher.LaunchOptions launch) {
-        if (launch.legacyHome() != null) {
-            return launch.legacyHome();
-        }
+    /**
+     * {@value #LEGACY_HOME_PROPERTY} (development: {@code -PlegacyHome}), else {@code legacy/} next to the
+     * application jars. Never a path relative to the working directory: programs found there would run.
+     */
+    private static Optional<Path> legacyHome() {
         String property = System.getProperty(LEGACY_HOME_PROPERTY);
         if (property != null && !property.isBlank()) {
-            return Path.of(property);
+            return Optional.of(Path.of(property));
         }
         try {
             Path code = Path.of(GazePlayApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            return (java.nio.file.Files.isRegularFile(code) ? code.getParent() : code).resolve("legacy");
+            return Optional.of((java.nio.file.Files.isRegularFile(code) ? code.getParent() : code).resolve("legacy"));
         } catch (java.net.URISyntaxException | RuntimeException e) {
-            log.debug("Cannot locate the application directory", e);
-            return Path.of("legacy");
+            log.warn("Cannot locate the application directory: GazePlay 1.x games are not available", e);
+            return Optional.empty();
         }
     }
 

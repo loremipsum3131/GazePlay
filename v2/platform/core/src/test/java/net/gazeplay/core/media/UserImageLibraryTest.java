@@ -100,4 +100,27 @@ class UserImageLibraryTest {
             library.close();
         }
     }
+
+    @Test
+    void unreadableHeadersAndEndlessAnimationsAreRefusedBeforeDecoding() throws Exception {
+        Path portraits = Files.createDirectories(files.resolve("images/portraits"));
+        Path garbage = portraits.resolve("garbage.png");
+        Files.writeString(garbage, "not an image at all");
+        assertThat(UserImageLibrary.tooLarge(garbage.toUri().toURL())).isTrue();
+
+        Path animation = portraits.resolve("animation.gif");
+        javax.imageio.ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+        try (javax.imageio.stream.ImageOutputStream out = ImageIO.createImageOutputStream(animation.toFile())) {
+            writer.setOutput(out);
+            writer.prepareWriteSequence(null);
+            BufferedImage frame = new BufferedImage(2, 2, BufferedImage.TYPE_BYTE_INDEXED);
+            for (int i = 0; i <= UserImageLibrary.MAX_FRAMES; i++) {
+                writer.writeToSequence(new javax.imageio.IIOImage(frame, null, null), null);
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+        assertThat(UserImageLibrary.tooLarge(animation.toUri().toURL())).isTrue();
+    }
 }

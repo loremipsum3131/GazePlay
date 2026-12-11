@@ -39,4 +39,6 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("gazeplayHome").orNull?.let { systemProperty("user.home", it) }
     // GazePlay 1.x distribution running the games not ported yet (ADR-0010): -PlegacyHome=<dir>.
     providers.gradleProperty("legacyHome").orNull?.let { systemProperty("gazeplay.legacy.home", it) }
+    // Java 17 runtime for a 1.x distribution built without lib/jre (development only): -PlegacyJava=<java>.
+    providers.gradleProperty("legacyJava").orNull?.let { systemProperty("gazeplay.legacy.java", it) }
 }

@@ -4,7 +4,9 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Command line that starts one v1 game in its own process: the same command v1 used for each game
@@ -14,6 +16,18 @@ import java.util.Objects;
 public final class LegacyLaunch {
 
     static final String MAIN_CLASS = "net.gazeplay.GazePlayLauncher";
+    /**
+     * Variants that v1 writes ({@code IGameVariant.toString}); the enum form is restricted to the game packages,
+     * because v1 initialises the named class before checking that it is an enum.
+     */
+    private static final Pattern VARIANT = Pattern.compile(
+        "EnumGameVariant:net\\.gazeplay\\.games\\.[A-Za-z0-9_.$]+:[A-Za-z0-9_]+"
+            + "|(StringGameVariant|IntGameVariant|IntStringGameVariant|DimensionGameVariant|MathGameVariant"
+            + "|DimensionDifficultyGameVariant)(:[\\p{L}\\p{N} _.-]+)+");
+    /** A profile is a folder of {@code profiles/}: a simple name (v1 does not check it). */
+    private static final Pattern USER = Pattern.compile("[\\p{L}\\p{N}_][\\p{L}\\p{N} _'().-]{0,63}");
+    /** Variables that would change how the 1.x Java runtime starts (agents, options). */
+    static final List<String> REMOVED_VARIABLES = List.of("_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS");
 
     private LegacyLaunch() {
     }
@@ -27,19 +41,25 @@ public final class LegacyLaunch {
      * @param user         v1 profile name, or null for the default profile
      * @param userHome     home directory of the GazePlay data ({@code user.home} of this process), so that both
      *                     versions use the same settings and statistics
+     * @param width        width of the window in v2 windowed mode (v1 {@code --width}), 0 in full screen
+     * @param height       height of the window in v2 windowed mode (v1 {@code --height}), 0 in full screen
+     * @throws IllegalArgumentException if the variant or the profile name is not one v1 could have written
      */
     public static List<String> command(LegacyInstallation installation, LegacyGame game, String variant, String user,
-                                       Path userHome) {
+                                       Path userHome, int width, int height) {
         Objects.requireNonNull(game, "game");
+        if (variant != null && !variant.isBlank() && !isValidVariant(variant)) {
+            throw new IllegalArgumentException("Not a GazePlay 1.x variant: " + variant);
+        }
+        if (user != null && !user.isBlank() && !isValidUser(user)) {
+            throw new IllegalArgumentException("Not a GazePlay 1.x profile name: " + user);
+        }
         List<String> command = new ArrayList<>(List.of(
             installation.java().toString(),
-            // v1 child processes: GTK 2 (GameMenuController), memory and exports of the v1 launch scripts.
+            // Exactly the v1 child process (GameMenuController.createBuilder): GTK 2, default heap.
             "-Djdk.gtk.version=2",
-            "-Xms256m", "-Xmx1g",
-            "--add-exports=javafx.base/com.sun.javafx.collections=ALL-UNNAMED",
-            // The Tobii JNI bridge loads native code: allowed explicitly on recent Java versions.
+            // Accepted by Java 17: silences the native-access warning of the Tobii JNI bridge on newer runtimes.
             "--enable-native-access=ALL-UNNAMED",
-            "-Dlogging.appender.console.level=OFF",
             "-Duser.home=" + userHome.toAbsolutePath(),
             "-cp", installation.lib() + File.separator + "*",
             MAIN_CLASS));
@@ -55,6 +75,59 @@ public final class LegacyLaunch {
             command.add("--variant");
             command.add(variant);
         }
+        if (width > 0 && height > 0) {
+            command.addAll(List.of("--height", String.valueOf(height), "--width", String.valueOf(width)));
+        }
         return List.copyOf(command);
+    }
+
+    /** Whether {@code variant} is a variant written by v1 for a game. */
+    public static boolean isValidVariant(String variant) {
+        return VARIANT.matcher(variant).matches();
+    }
+
+    /** Whether {@code user} is a simple profile name (no path, no option). */
+    public static boolean isValidUser(String user) {
+        return USER.matcher(user).matches() && !user.contains("..");
+    }
+
+    /** Starts the command in the 1.x distribution, with {@link #environment} applied. */
+    public static Process start(LegacyInstallation installation, List<String> command, Path userHome)
+        throws java.io.IOException {
+        ProcessBuilder builder = new ProcessBuilder(command).directory(installation.home().toFile()).inheritIO();
+        environment(builder.environment(), userHome, isWindows());
+        return builder.start();
+    }
+
+    /**
+     * Environment of the 1.x processes, inherited by the process that the 1.x variant dialog starts:
+     * <ul>
+     *   <li>no variable that would change how Java starts, except ours: {@code JAVA_TOOL_OPTIONS} carries
+     *       {@code user.home} to that process, which v1 starts with {@code -Djdk.gtk.version=2} only (skipped
+     *       when the path contains white space, which these options cannot carry: the default home is used);</li>
+     *   <li>Windows: {@code LocalAppData} points to a folder of the bridge. The Tobii JNI library extracts its
+     *       DLLs to {@code %LocalAppData%\.tobiiStreamEngineForJava} and overwrites them in every JVM; GazePlay 2
+     *       has them loaded, so Windows would refuse the copy and the 1.x game would see a gaze frozen at the
+     *       centre. No other v1 code reads {@code LocalAppData}.</li>
+     * </ul>
+     */
+    static void environment(Map<String, String> environment, Path userHome, boolean windows) {
+        REMOVED_VARIABLES.forEach(environment::remove);
+        String home = userHome.toAbsolutePath().toString();
+        if (home.chars().noneMatch(Character::isWhitespace)) {
+            environment.put("JAVA_TOOL_OPTIONS", "-Duser.home=" + home);
+        }
+        if (windows) {
+            String local = environment.entrySet().stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase("LocalAppData"))
+                .map(Map.Entry::getValue).findFirst()
+                .orElse(home + "\\AppData\\Local");
+            environment.keySet().removeIf(key -> key.equalsIgnoreCase("LocalAppData"));
+            environment.put("LOCALAPPDATA", local + "\\GazePlay\\legacy-tobii");
+        }
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
     }
 }

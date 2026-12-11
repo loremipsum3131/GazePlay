@@ -3,6 +3,7 @@ package net.gazeplay.app;
 import net.gazeplay.core.catalog.GameCatalog;
 import net.gazeplay.legacy.LegacyCatalog;
 import net.gazeplay.legacy.LegacyInstallation;
+import net.gazeplay.legacy.LegacyLaunch;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,9 +20,9 @@ record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, Strin
 
     private static final Logger log = LoggerFactory.getLogger(LegacyGames.class);
 
-    /** The 1.x games of the distribution at {@code home}, minus those {@code ported} provides. */
-    static Optional<LegacyGames> locate(Path home, GameCatalog ported, String user) {
-        Optional<LegacyInstallation> installation = LegacyInstallation.at(home);
+    /** The 1.x games of the distribution at {@code home} (if any), minus those {@code ported} provides. */
+    static Optional<LegacyGames> locate(Optional<Path> home, GameCatalog ported, String user) {
+        Optional<LegacyInstallation> installation = home.flatMap(LegacyInstallation::at);
         if (installation.isEmpty()) {
             log.info("No GazePlay 1.x distribution in {}: only the ported games are available", home);
             return Optional.empty();
@@ -29,6 +30,11 @@ record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, Strin
         LegacyCatalog remaining = LegacyCatalog.load().without(ported.games().stream()
             .map(GameDescriptor::legacyName).filter(name -> !name.isEmpty()).toList());
         log.info("{} GazePlay 1.x games run by {}", remaining.games().size(), installation.get().home());
-        return Optional.of(new LegacyGames(installation.get(), remaining, user));
+        String profile = user;
+        if (user != null && !LegacyLaunch.isValidUser(user)) {
+            log.warn("Ignored profile name {}: not a simple name; GazePlay 1.x games use the default profile", user);
+            profile = null;
+        }
+        return Optional.of(new LegacyGames(installation.get(), remaining, profile));
     }
 }

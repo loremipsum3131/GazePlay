@@ -36,6 +36,13 @@ def escape(text: str, is_key: bool = False) -> str:
             out.append("\\\\")
         elif ch == "\n":
             out.append("\\n")
+        elif ch == "\r":
+            out.append("\\r")
+        elif ch == "\t":
+            out.append("\\t")
+        elif ord(ch) < 0x20 or ord(ch) == 0x7f or ch in "\u0085\u2028\u2029":
+            # Control characters and Unicode line separators: never written raw (a raw CR would start a new key).
+            out.append("\\u%04x" % ord(ch))
         elif ch in "=:" and is_key:
             out.append("\\" + ch)
         elif ch in "#!" and i == 0:
@@ -51,7 +58,8 @@ def read_existing(path: Path) -> dict[str, str]:
     """Raw (still escaped) values by unescaped key, for the files this script writes."""
     values: dict[str, str] = {}
     if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        # Lines end with \n only (the files written here): str.splitlines() would also split on U+2028 etc.
+        for line in path.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
             if not line or line.startswith(("#", "!")):
                 continue
             key, i = [], 0
@@ -78,6 +86,8 @@ def main() -> int:
         for line in args.keys_file.read_text(encoding="utf-8").splitlines():
             if line.strip() and not line.startswith("#"):
                 key = line.split("\t", 1)[0]
+                if any(ord(ch) < 0x20 for ch in key):
+                    ap.error(f"control character in key {key!r}")
                 mapping[key] = key
     if not mapping:
         ap.error("--map or --keys-file is required")

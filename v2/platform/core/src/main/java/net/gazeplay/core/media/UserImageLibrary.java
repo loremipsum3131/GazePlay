@@ -42,6 +42,8 @@ public final class UserImageLibrary implements UserImages {
 
     /** Larger images are refused: decoding them could exhaust memory before downscaling (~4 bytes/pixel). */
     static final long MAX_PIXELS = 50_000_000L;
+    /** Animated pictures with more frames are refused: JavaFX decodes every frame. */
+    static final int MAX_FRAMES = 300;
     /** Pictures drawn and decoded in advance. */
     static final int LOOKAHEAD = 4;
     private static final Logger log = LoggerFactory.getLogger(UserImageLibrary.class);
@@ -143,7 +145,7 @@ public final class UserImageLibrary implements UserImages {
             Thread.currentThread().interrupt();
             return null;
         } catch (ExecutionException | CancellationException e) {
-            log.warn("Cannot decode {}: ignored", pending.url(), e);
+            log.warn("Cannot decode {}: ignored", fileName(pending.url()), e);
             return null;
         }
     }
@@ -167,39 +169,59 @@ public final class UserImageLibrary implements UserImages {
     /** Decodes one picture; null when it cannot be used. Any thread (JavaFX images may be created off it). */
     private static Image decode(URL url, Size size) {
         if (tooLarge(url)) {
-            log.warn("Image {} is too large to be decoded safely (more than {} pixels): ignored", url, MAX_PIXELS);
+            log.warn("Image {} cannot be decoded safely (unreadable header, more than {} pixels or {} frames): ignored",
+                fileName(url), MAX_PIXELS, MAX_FRAMES);
             return null;
         }
         try {
             // Not ratio-preserving: the image fills a width x height area, as v1 stretched it.
             Image image = new Image(url.toExternalForm(), size.width(), size.height(), false, true, false);
             if (image.isError()) {
-                log.warn("Cannot decode {}: ignored", url, image.getException());
+                log.warn("Cannot decode {}: ignored", fileName(url), image.getException());
                 return null;
             }
             return image;
         } catch (RuntimeException | OutOfMemoryError e) {
-            log.warn("Cannot decode {}: ignored", url, e);
+            log.warn("Cannot decode {}: ignored", fileName(url), e);
             return null;
         }
     }
 
-    /** Reads the image size from its header only, without decoding the pixels. */
+    /** Only the file name in the logs: full paths name the user (and often the child) and logs get shared. */
+    static String fileName(URL url) {
+        String path = url.getPath();
+        return path.substring(path.lastIndexOf('/') + 1);
+    }
+
+    /**
+     * Whether the image must not be decoded, from its headers only: too many pixels, too many frames (an
+     * animated GIF of thousands of frames), or headers that cannot be read (fail closed: every accepted format,
+     * JPEG, PNG, GIF and BMP, is readable by ImageIO).
+     */
     static boolean tooLarge(URL url) {
         try (InputStream input = url.openStream(); ImageInputStream stream = ImageIO.createImageInputStream(input)) {
             Iterator<ImageReader> readers = stream == null ? null : ImageIO.getImageReaders(stream);
             if (readers == null || !readers.hasNext()) {
-                return false; // unknown format: JavaFX will report it as an error
+                return true;
             }
             ImageReader reader = readers.next();
             try {
-                reader.setInput(stream, true, true);
-                return (long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS;
+                reader.setInput(stream, false, true);
+                int frames = reader.getNumImages(true);
+                if (frames < 1 || frames > MAX_FRAMES) {
+                    return true;
+                }
+                for (int i = 0; i < frames; i++) {
+                    if ((long) reader.getWidth(i) * reader.getHeight(i) > MAX_PIXELS) {
+                        return true;
+                    }
+                }
+                return false;
             } finally {
                 reader.dispose();
             }
         } catch (java.io.IOException | RuntimeException e) {
-            return false; // unreadable header: JavaFX will report it as an error
+            return true;
         }
     }
 

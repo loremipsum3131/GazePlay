@@ -194,11 +194,18 @@ final class Navigator {
         LegacyGames games = legacy.orElseThrow();
         resetScreen();
         String name = LegacyCatalog.name(game, settings.game().locale());
-        List<String> command = LegacyLaunch.command(games.installation(), game, variant, games.user(),
-            Path.of(System.getProperty("user.home")));
+        String checkedVariant = variant;
+        if (variant != null && !LegacyLaunch.isValidVariant(variant)) {
+            log.warn("Ignored variant {} for the GazePlay 1.x game {}: the game asks for it", variant, game.nameCode());
+            checkedVariant = null;
+        }
         Process started;
         try {
-            started = new ProcessBuilder(command).directory(games.installation().home().toFile()).inheritIO().start();
+            Path userHome = Path.of(System.getProperty("user.home"));
+            // Full screen (no --width/--height): the 1.x variant dialog is cut in a reduced window.
+            List<String> command = LegacyLaunch.command(games.installation(), game, checkedVariant, games.user(),
+                userHome, 0, 0);
+            started = LegacyLaunch.start(games.installation(), command, userHome);
         } catch (IOException | RuntimeException e) {
             log.error("Cannot start the GazePlay 1.x game {}", game.nameCode(), e);
             showMenu();
@@ -207,9 +214,11 @@ final class Navigator {
         }
         log.info("GazePlay 1.x game {} started (pid {})", game.nameCode(), started.pid());
         // The 1.x variant dialog starts the game in another process: the whole tree is followed.
-        LegacyProcessTree tree = new LegacyProcessTree(started,
+        LegacyProcessTree tree = new LegacyProcessTree(started, games.installation().java(),
             code -> Platform.runLater(() -> legacyGameEnded(game, name, code)));
         legacyGame = tree;
+        // In v1 only the game's process read the eye tracker: GazePlay 2 lets it go until the game ends.
+        gaze.setTrackerSuspended(true);
         Label running = new Label(texts.text("legacy.running", name));
         running.getStyleClass().add("screen-title");
         running.setWrapText(true);
@@ -233,15 +242,17 @@ final class Navigator {
         if (legacyGame == null) {
             return;
         }
+        boolean stoppedHere = legacyGame.destroyRequested();
         legacyGame.close();
         legacyGame = null;
+        gaze.setTrackerSuspended(false);
         log.info("GazePlay 1.x game {} ended with code {}", game.nameCode(), code);
         showMenu();
         if (root.getScene() != null && root.getScene().getWindow() instanceof javafx.stage.Stage stage) {
             stage.toFront();
         }
-        // 0: normal end; 143 (SIGTERM) or 1 on Windows: stopped from here.
-        if (code != 0 && code != 143 && code != 1) {
+        // Exit code of the first 1.x process (the variant dialog when the game asked for a variant).
+        if (code != 0 && !stoppedHere) {
             showNotice(texts.text("legacy.failed", name));
         }
     }

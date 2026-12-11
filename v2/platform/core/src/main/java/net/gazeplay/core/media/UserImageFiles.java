@@ -71,7 +71,7 @@ public final class UserImageFiles {
             }
             return result;
         } catch (IOException | RuntimeException e) {
-            log.warn("Cannot read the images of {}: default images used", directory, e);
+            log.warn("Cannot read the images of {}: default images used", directory.getFileName(), e);
             return List.of();
         }
     }
@@ -81,7 +81,7 @@ public final class UserImageFiles {
             if (Files.size(file) <= MAX_FILE_BYTES) {
                 return true;
             }
-            log.warn("Image {} is larger than {} MB: ignored", file, MAX_FILE_BYTES / (1024 * 1024));
+            log.warn("Image {} is larger than {} MB: ignored", file.getFileName(), MAX_FILE_BYTES / (1024 * 1024));
             return false;
         } catch (IOException e) {
             return false;

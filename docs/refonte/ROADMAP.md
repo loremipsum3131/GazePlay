@@ -88,7 +88,10 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 - ◐ `ui-kit` : tuiles à fixation avec jauge et thème de base dans `app` ; à extraire en module quand un 2ᵉ consommateur apparaît
 - ◐ `app` : composition sans Spring, CLI picocli compatible v1 (`--game` accepte l'id v2 ou le nom v1, `--variant`), menu par catégories (clic, comme v1), écran de variantes générique, touche de sortie `QUIT_KEY`, alerte unique « tracker indisponible », avis si le tracker configuré n'est pas pris en charge — reste : réglages, profils, écrans de stats, défilement du menu ; choix du jeu au regard avec jauge et défilement au regard (décision du 2026-12-11), bouton Accueil au clic seul
 - ☑ Lancement **in-process** avec `GameScope` + test de fuite automatique (`GameHarness` : scope vide, cibles désinscrites, jeu récupérable par le GC)
-- ◐ `legacy-bridge` (ADR-0010, proposée) : les 72 jeux v1 non portés apparaissent dans le menu v2 et sont lancés avec la distribution 1.x dans leur propre processus. Le shell attend la fin de toute l'arborescence de processus, la boîte de variantes 1.x comprise. Vérifié sous Linux. Reste : embarquer `legacy/` dans les installeurs, vérifier sous Windows et macOS
+- ◐ `legacy-bridge` (ADR-0010, proposée) : les 72 jeux v1 non portés apparaissent dans le menu v2 et sont lancés avec la distribution 1.x dans leur propre processus. Le shell attend la fin de toute l'arborescence de processus, la boîte de variantes 1.x comprise. Vérifié sous Linux, en mode souris. Restent :
+  - embarquer `legacy/` dans les installeurs, avec un manifeste SHA-256 vérifié avant lancement ;
+  - valider sur Tobii, sous Windows et sous Linux (deux clients Stream Engine, DLL dans `LocalAppData`) ;
+  - vérifier sous macOS.
 - ◐ SDK : images de l'utilisateur (`userImages`) ☑ ; reste le limiteur de partie (score / temps) de la v1, la priorité d'affichage des jeux, l'heure d'entrée dans `NodeGazeHandler` (jeux v1 qui lisent `GazeEvent.getTime()`)
 - ◐ Migration i18n : `scripts/i18n/extract-from-csv.py` (par jeu, 21 langues) ; reste les textes communs de la plateforme
 

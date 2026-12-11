@@ -32,10 +32,6 @@ public final class Launcher implements Callable<Integer> {
     @Option(names = "--windowed", description = "Start in a window instead of full screen.")
     boolean windowed;
 
-    @Option(names = "--legacy-home", description = "GazePlay 1.x distribution running the games not ported yet "
-        + "(default: the legacy folder of the installation).")
-    java.nio.file.Path legacyHome;
-
     @Option(names = {"-u", "--user"}, description = "v1 profile name (v2 profiles are not supported yet; passed to GazePlay 1.x games).", hidden = true)
     String user;
 
@@ -69,7 +65,7 @@ public final class Launcher implements Callable<Integer> {
             log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: default profile (the profile is"
                 + " still passed to GazePlay 1.x games)");
         }
-        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, legacyHome);
+        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user);
         Application.launch(GazePlayApplication.class);
         return 0;
     }
@@ -89,8 +85,7 @@ public final class Launcher implements Callable<Integer> {
      * @param variant as given: the v1 form ({@code EnumGameVariant:...:TOP}) is kept for GazePlay 1.x games,
      *                {@link #v2Variant()} gives the variant name for v2 games
      */
-    record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
-                         java.nio.file.Path legacyHome) {
+    record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user) {
 
         String v2Variant() {
             return v1Variant(variant);
