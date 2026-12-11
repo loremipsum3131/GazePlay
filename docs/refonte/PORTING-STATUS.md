@@ -13,7 +13,7 @@
 | `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | **porté** (`v2/games/bubbles` : ColoredBubbles → id `bubbles`, PortraitBubbles → id `bubbles-portrait`, ressources partagées) ; écarts connus : limiteur de partie v1 (score/temps) non porté — la notion manque au SDK ; bulles portraits : les éclats montrent la photo éclatée (v1 : dix autres photos décodées par bulle) |
 | `cakes` | Cakes | 7 | 883 | 0.8 |  | legacy |
 | `cassebrique` | CasseBrique | 6 | 502 | 0.0 |  | legacy |
-| `colorblend` | colorblend | 4 | 395 | 0.9 | vide | legacy |
+| `colorblend` | colorblend | 4 | 395 | 0.9 | vide | **porté** (`v2/games/colorblend`) ; écart notable : le jeu réagit maintenant aussi à l'eye-tracker (en v1 il n'était inscrit qu'au canal souris, le tracker n'y faisait rien) ; clic immédiat v1 non porté (fixation seulement) ; ressources 1,58 Mo → 78 Ko |
 | `colors` | Coloring | 8 | 1743 | 12.4 | vide | legacy |
 | `connect4` | Connect4 | 6 | 463 | 0.1 |  | legacy |
 | `creampie` | Creampie | 6 | 423 | 0.5 |  | **porté** (`v2/games/creampie`, id `creampie`) ; écarts connus : limiteur v1 non porté, priorité d'affichage v1 (`absolutePriority`) non reprise, zones d'intérêt (AOI) des stats en phase 5 |
