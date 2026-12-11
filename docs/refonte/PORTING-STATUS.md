@@ -22,7 +22,7 @@
 | `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | **porté** (`v2/games/divisor` : Divisor → `divisor`, Rabbits → `divisor-rabbits`) ; écarts : limiteur v1 non porté, vitesse lue au lancement ; ressources 1,33 Mo → 257 Ko |
 | `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |
 | `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
-| `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté, variantes en 8 tuiles au lieu des 2 onglets v1 ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
+| `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté ; onglets v1 Classic / ImageShrink (groupes de variantes du SDK) ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
 | `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | **porté** (`v2/games/flowerofnumbers`) ; bug v1 corrigé : un tour pouvait compter deux buts (copies en vol, fixation < 700 ms) ; texte rendu par JavaFX au lieu d'AWT (glyphes possiblement un peu différents) ; ressources 568 → 257 Ko |
 | `follow` | Follow | 7 | 685 | 0.1 |  | legacy |
 | `gazeRace` | GazeRace | 8 | 1015 | 0.1 |  | legacy |
@@ -32,7 +32,7 @@
 | `horses` | Horses, Horses Simplified | 13 | 867 | 0.8 |  | legacy |
 | `labyrinth` | Labyrinth | 16 | 1770 | 4.4 | vide | legacy |
 | `ladder` | Ladder | 5 | 435 | 0.0 |  | legacy |
-| `literacy` | Letters | 6 | 635 | 1.2 |  | **porté** (`v2/games/literacy`, 2x2 à 3x3, voix française ou anglaise) ; écarts : `QUESTION_LENGTH` fixé à 5 s (défaut v1, réglage absent du SDK), catégorie unique ; vignette 376 → 24 Ko, sons inchangés (1,26 Mo, déjà compressés) |
+| `literacy` | Letters | 6 | 635 | 1.2 |  | **porté** (`v2/games/literacy`, 2x2 à 3x3, voix française ou anglaise) ; `QUESTION_LENGTH` de l'utilisateur, catégories v1 (sélection, mémorisation, lecture) ; vignette 376 → 24 Ko, sons inchangés (1,26 Mo, déjà compressés) |
 | `magiccards` | MagicCards | 6 | 543 | 4.7 |  | **porté** (`v2/games/magiccards`, grilles 2x2 à 3x3, images de `images/magiccards` ou par défaut) ; écarts : couleur de jauge non lue, score affiché et limiteur v1 non portés ; ressources 483 → 144 Ko |
 | `magicpotions` | Potions | 8 | 702 | 6.9 |  | **porté** (`v2/games/magicpotions`) ; incohérence v1 conservée : pendant un versement, la souris est bloquée mais pas le tracker ; limiteur v1 non porté ; ressources 3,25 → 0,50 Mo |
 | `math101` | Math101: Addition, Math101: All operations, Math101: Division, Math101: Multiplication, Math101: Substraction | 18 | 1035 | 5.8 |  | legacy |
@@ -44,9 +44,9 @@
 | `pet` | Pet | 5 | 1146 | 2.3 |  | legacy |
 | `pianosight` | Piano | 9 | 913 | 0.5 | vide | legacy |
 | `race` | FrogsRace | 6 | 812 | 1.3 |  | legacy |
-| `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | **porté** (`v2/games/rockpaperscissors`, 7 variantes) ; bug v1 corrigé : pendant le résultat, le signe choisi n'était bloqué que pour la souris (le tracker pouvait le rechoisir et compter la manche deux fois) ; libellés de variantes « onglet – libellé » (pas d'onglets dans le SDK), nom du joueur toujours « Joueur » ; ressources 833 → 104 Ko |
+| `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | **porté** (`v2/games/rockpaperscissors`, 7 variantes) ; bug v1 corrigé : pendant le résultat, le signe choisi n'était bloqué que pour la souris (le tracker pouvait le rechoisir et compter la manche deux fois) ; onglets v1 caché / visible, nom du joueur pris dans le profil (`USER_NAME`, « Joueur » sans nom) ; ressources 833 → 104 Ko |
 | `room` | Room | 6 | 330 | 1.1 | vide | legacy |
-| `rushhour` | RushHour | 6 | 2874 | 0.0 |  | **porté** (`v2/games/rushhour`, 33 niveaux en données générées par `scripts/games/rushhour/gen_levels.py`, chacun vérifié soluble) ; bug v1 corrigé : coordonnées locales lues comme écran (en 4:3 et 5:4 le taxi ne pouvait pas sortir, jeu impossible à gagner) ; regard perdu > 300 ms : la voiture est relâchée (v1 : figée), à valider sur matériel ; 33 niveaux en liste (pas d'onglets) ; ressources 159 → 32 Ko |
+| `rushhour` | RushHour | 6 | 2874 | 0.0 |  | **porté** (`v2/games/rushhour`, 33 niveaux en données générées par `scripts/games/rushhour/gen_levels.py`, chacun vérifié soluble) ; bug v1 corrigé : coordonnées locales lues comme écran (en 4:3 et 5:4 le taxi ne pouvait pas sortir, jeu impossible à gagner) ; regard perdu > 300 ms : la voiture est relâchée (v1 : figée), à valider sur matériel ; 33 niveaux en onglets v1 (1-5, 6-11… 30-33) ; ressources 159 → 32 Ko |
 | `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (dans `v2/games/blocs`, id `blocs-scratchcard`, même code que Blocks comme en v1) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
 | `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | **porté** (`v2/games/shooter` : ShootTheBiboules → `shooter`, ShootTheRobots → `shooter-robots`) ; écarts : limiteur v1 non porté, musique de fond v1 non portée (manque au SDK), main qui suit le regard sur le fond (bug v1 corrigé : elle suivait les coordonnées locales d'une cible) ; ressources 1,66 Mo → 689 Ko |
 | `simon` | Simon | 8 | 702 | 1.3 |  | legacy |
@@ -58,6 +58,6 @@
 | `surviveAgainstRobots` | SurviveAgainstRobots, SurviveAgainstRobotsMouse | 16 | 1817 | 0.5 |  | legacy |
 | `ticTacToe` | TicTacToe | 6 | 675 | 0.0 |  | legacy |
 | `trainSwitches` | TrainSwitches | 10 | 1243 | 3.1 |  | legacy |
-| `whereisit` | FindTheOddOneOut, WhereIsIt, WhereIsTheAnimal, WhereIsTheColor, WhereIsTheFlag, WhereIsTheLetter, WhereIsTheNumber, WhereIsTheShape, WhereIsTheSound | 33 | 2155 | 4.2 |  | **8 jeux portés sur 9** (`v2/games/whereisit` : animal, couleur, drapeau, lettre, nombre, forme, son, intrus) ; **WhereIsIt personnalisé reste sur le pont 1.x** (le SDK ne lit pas `WHERE_IS_IT_DIR` ni ses sous-dossiers, `questions.csv` et sons) ; plantages v1 corrigés (CSV des formes, test du chi² au-delà de 32 bonnes réponses, « greater flamingo », image WebP) ; `QUESTION_LENGTH` et `QUESTION_REASKED_ON_FAIL` aux valeurs v1 ; ressources 189,7 → 94,3 Mo ; (« Où est le son ? » joue maintenant ses sons dans toutes les langues ; la v1 n'en jouait aucun hors fr/en/zh) |
+| `whereisit` | FindTheOddOneOut, WhereIsIt, WhereIsTheAnimal, WhereIsTheColor, WhereIsTheFlag, WhereIsTheLetter, WhereIsTheNumber, WhereIsTheShape, WhereIsTheSound | 33 | 2155 | 4.2 |  | **8 jeux portés sur 9** (`v2/games/whereisit` : animal, couleur, drapeau, lettre, nombre, forme, son, intrus) ; **WhereIsIt personnalisé reste sur le pont 1.x** (le SDK ne lit pas `WHERE_IS_IT_DIR` ni ses sous-dossiers, `questions.csv` et sons) ; plantages v1 corrigés (CSV des formes, test du chi² au-delà de 32 bonnes réponses, « greater flamingo », image WebP) ; `QUESTION_LENGTH` et `QUESTION_REASKED_ON_FAIL` de l'utilisateur, onglets v1 des variantes ; ressources 189,7 → 94,3 Mo ; (« Où est le son ? » joue maintenant ses sons dans toutes les langues ; la v1 n'en jouait aucun hors fr/en/zh) |
 
 Total : 53 packages, 452 fichiers, 45048 lignes.
