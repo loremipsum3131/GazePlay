@@ -1,6 +1,7 @@
 package net.gazeplay.app;
 
 import javafx.application.Application;
+import net.gazeplay.core.gaze.GazeSources;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import picocli.CommandLine;
@@ -28,6 +29,10 @@ public final class Launcher implements Callable<Integer> {
 
     @Option(names = "--tracker", description = "Override EYE_TRACKER: mouse_control, tobii.")
     String tracker;
+
+    @Option(names = "--tobii-backend", description = "Tobii binding: jni (default, the GazePlay 1.x library) or ffm "
+        + "(Stream Engine called directly; experimental until validated on hardware). Same as -Dgazeplay.tobii.backend.")
+    String tobiiBackend;
 
     @Option(names = "--gaze-cursor", arity = "0..1", fallbackValue = "true", description = "The mouse pointer is moved "
         + "by the gaze through another program (TD Control): menu tiles ignore its clicks and the in-game home button "
@@ -69,6 +74,10 @@ public final class Launcher implements Callable<Integer> {
         if (user != null || afsr || bera) {
             log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: default profile (the profile is"
                 + " still passed to GazePlay 1.x games)");
+        }
+        if (tobiiBackend != null) {
+            // Read by GazeSources when the tracker source is created; the default (jni) is unchanged without it.
+            System.setProperty(GazeSources.TOBII_BACKEND_PROPERTY, tobiiBackend);
         }
         GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, gazeCursor);
         Application.launch(GazePlayApplication.class);
