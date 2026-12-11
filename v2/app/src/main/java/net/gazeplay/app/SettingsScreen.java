@@ -1,0 +1,356 @@
+package net.gazeplay.app;
+
+import javafx.geometry.HPos;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Spinner;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.util.StringConverter;
+import net.gazeplay.core.i18n.BundleTranslations;
+import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.core.settings.LegacySettingsReader;
+import net.gazeplay.core.settings.SettingKeys;
+import net.gazeplay.sdk.BackgroundStyle;
+import net.gazeplay.sdk.Settings;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+
+/**
+ * Settings of the profile in use (v1 {@code ConfigurationContext}, the settings players need most): language,
+ * eye tracker, fixation length, animation speed, volumes, background, gauge colour and size,
+ * {@code GAZE_DRIVEN_CURSOR}. Values are read from and written to the profile's v1 file, in the v1 format.
+ * <p>
+ * Meant for the caregiver: controls work with the mouse and keyboard, and the screen is reached by a
+ * click-only tile. Changes apply to the next game launched; a new eye tracker needs a restart, which the
+ * screen says.
+ */
+final class SettingsScreen {
+
+    /** v1 languages ({@code Languages}, {@code CustomLocale}): {@code LANGUAGE} code, {@code COUNTRY}, native name. */
+    record Language(String code, String country, String name) {
+
+        Map<String, String> keys() {
+            return Map.of(SettingKeys.LANGUAGE, code, SettingKeys.COUNTRY, country);
+        }
+    }
+
+    static final List<Language> LANGUAGES = List.of(
+        new Language("alb", "", "Shqip"),
+        new Language("ara", "", "العربية"),
+        new Language("bel", "", "Беларуская мова"),
+        new Language("chn", "", "漢語"),
+        new Language("deu", "DE", "Deutsch (Deutschland)"),
+        new Language("deu", "AT", "Deutsch (Österreich)"),
+        new Language("ell", "", "ελληνικά"),
+        new Language("eng", "GB", "English (United Kingdom)"),
+        new Language("eng", "US", "English (United States)"),
+        new Language("spa", "", "Español"),
+        new Language("fin", "", "Suomi"),
+        new Language("fra", "FR", "Français (France)"),
+        new Language("fra", "", "Français (Francophonie)"),
+        new Language("hin", "", "हिन्दी"),
+        new Language("hrv", "", "Hrvatski"),
+        new Language("ind", "", "Bahasa Indonesia"),
+        new Language("ita", "", "Italiano"),
+        new Language("jpn", "", "日本語"),
+        new Language("nld", "", "Nederlands"),
+        new Language("pol", "", "Polszczyzna"),
+        new Language("por", "PT", "Português (Portugal)"),
+        new Language("por", "BR", "Português (Brasil)"),
+        new Language("rus", "", "Русский язык"),
+        new Language("vnm", "", "Tiếng Việt"),
+        new Language("zsm", "", "Bahasa Melayu"));
+
+    /** Gauge colours offered by v1 ({@code ProgressBarControl}). */
+    static final List<String> GAUGE_COLOURS = List.of("RED", "ORANGE", "YELLOW", "LIMEGREEN", "CYAN", "DODGERBLUE",
+        "VIOLET");
+
+    static final String MOUSE = "mouse_control";
+    static final String TOBII = "tobii";
+
+    private final BundleTranslations texts;
+    private final SettingsService service;
+    private final boolean macOs;
+    private final SettingsForm form = new SettingsForm();
+    private final GridPane grid = new GridPane();
+    private int row;
+
+    SettingsScreen(BundleTranslations texts, SettingsService service, boolean macOs) {
+        this.texts = texts;
+        this.service = service;
+        this.macOs = macOs;
+    }
+
+    static boolean isMacOs() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
+    }
+
+    /**
+     * @param clickTile builds a click-only tile from a label and an action
+     * @param onSave    receives the changed v1 keys (empty when nothing changed)
+     * @param onCancel  leaves without changing anything
+     */
+    Node view(BiFunction<String, Runnable, Node> clickTile, Consumer<Map<String, String>> onSave, Runnable onCancel) {
+        AppSettings current = service.settings();
+        Settings game = current.game();
+        grid.getStyleClass().add("settings-form");
+        grid.setHgap(24);
+        grid.setVgap(16);
+        ColumnConstraints labels = new ColumnConstraints();
+        labels.setHalignment(HPos.RIGHT);
+        ColumnConstraints controls = new ColumnConstraints();
+        controls.setHgrow(Priority.ALWAYS);
+        grid.getColumnConstraints().addAll(labels, controls);
+
+        section("settings.section.general");
+        add("settings.language", language(game.locale()));
+        section("settings.section.gaze");
+        add("settings.eyeTracker", eyeTracker(current.eyeTracker()));
+        add("settings.fixation", fixation(game.fixationLength().toMillis()));
+        add("settings.gazeCursor", gazeCursor(current.gazeCursor()));
+        add("settings.gaugeColour", gaugeColour(game.progressBarColor()));
+        add("settings.gaugeSize", integer(SettingKeys.PROGRESS_BAR_SIZE, 15, 100, game.progressBarSize(), 5, "%"));
+        section("settings.section.games");
+        add("settings.speed", speed(game.animationSpeedRatio()));
+        add("settings.effectsVolume", volume(SettingKeys.EFFECTS_VOLUME, game.effectsVolume()));
+        add("settings.musicVolume", volume(SettingKeys.MUSIC_VOLUME, game.musicVolume()));
+        add("settings.background", background(game.backgroundEnabled()));
+        add("settings.backgroundStyle", backgroundStyle(game.backgroundStyle()));
+        form.snapshot();
+
+        ScrollPane scroll = new ScrollPane(grid);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("menu-scroll");
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        String profile = service.profile().profile().name();
+        Label title = new Label(profile == null ? texts.text("settings.title")
+            : texts.text("settings.titleProfile", profile));
+        title.getStyleClass().add("screen-title");
+        Label hint = new Label(texts.text("settings.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        FlowPane buttons = new FlowPane(16, 16,
+            clickTile.apply(texts.text("settings.save"), () -> onSave.accept(form.changes())),
+            clickTile.apply(texts.text("settings.cancel"), onCancel));
+        buttons.setAlignment(Pos.CENTER);
+        VBox screen = new VBox(16, title, hint, scroll, buttons);
+        screen.setPadding(new Insets(24));
+        screen.getStyleClass().add("settings-screen");
+        return screen;
+    }
+
+    private void section(String key) {
+        Label label = new Label(texts.text(key));
+        label.getStyleClass().add("category-title");
+        GridPane.setHalignment(label, HPos.LEFT);
+        grid.add(label, 0, row++, 2, 1);
+    }
+
+    private void add(String key, Node control) {
+        Label label = new Label(texts.text(key));
+        label.setLabelFor(control);
+        grid.add(label, 0, row);
+        grid.add(control, 1, row++);
+    }
+
+    private Node language(Locale locale) {
+        ChoiceBox<Language> box = new ChoiceBox<>();
+        box.getItems().addAll(LANGUAGES);
+        box.setConverter(converter(Language::name));
+        box.setValue(languageOf(locale));
+        form.track(() -> box.getValue() == null ? Map.of() : box.getValue().keys());
+        return box;
+    }
+
+    /** The v1 language of {@code locale}: same language and country, else same language. */
+    static Language languageOf(Locale locale) {
+        String code = LegacySettingsReader.legacyLanguage(locale);
+        return LANGUAGES.stream().filter(l -> l.code().equals(code) && l.country().equals(locale.getCountry()))
+            .findFirst()
+            .orElseGet(() -> LANGUAGES.stream().filter(l -> l.code().equals(code)).findFirst().orElse(null));
+    }
+
+    private Node eyeTracker(String configured) {
+        ChoiceBox<String> box = new ChoiceBox<>();
+        box.getItems().addAll(trackerChoices(configured, macOs));
+        box.setConverter(converter(this::trackerName));
+        String value = configured.trim().toLowerCase(Locale.ROOT);
+        // No Tobii support on macOS: the (default) tobii value works as the mouse there.
+        box.setValue(box.getItems().contains(value) ? value : MOUSE);
+        form.track(() -> Map.of(SettingKeys.EYE_TRACKER, box.getValue()));
+        Label restart = new Label(texts.text("settings.restartTracker"));
+        restart.getStyleClass().add("settings-warning");
+        restart.setWrapText(true);
+        String running = service.runningTracker().trim().toLowerCase(Locale.ROOT);
+        if (!box.getItems().contains(running)) {
+            running = MOUSE;
+        }
+        restart.visibleProperty().bind(box.valueProperty().isNotEqualTo(running));
+        restart.managedProperty().bind(restart.visibleProperty());
+        return new VBox(8, box, restart);
+    }
+
+    /**
+     * Trackers offered: the mouse (also a pointer driven by another program), Tobii except on macOS, and the
+     * configured value if it is another one (EyeTribe, still used with GazePlay 1.x), so that it is never
+     * changed without the user choosing to.
+     */
+    static List<String> trackerChoices(String configured, boolean macOs) {
+        List<String> choices = new ArrayList<>(List.of(MOUSE));
+        if (!macOs) {
+            choices.add(TOBII);
+        }
+        String value = configured.trim().toLowerCase(Locale.ROOT);
+        if (!value.isEmpty() && !value.equals(MOUSE) && !value.equals(TOBII)) {
+            choices.add(value);
+        }
+        return choices;
+    }
+
+    private String trackerName(String value) {
+        String key = "settings.tracker." + value;
+        return texts.has(key) ? texts.text(key) : value;
+    }
+
+    private Node fixation(long millis) {
+        Spinner<Double> spinner = new Spinner<>(0.1, 10, millis / 1000.0, 0.1);
+        spinner.getValueFactory().setConverter(converter(value -> String.format(Locale.ROOT, "%.1f s", value)));
+        form.track(() -> Map.of(SettingKeys.FIXATION_LENGTH, fixationMillis(spinner.getValue())));
+        return spinner;
+    }
+
+    /** {@code FIXATION_LENGTH}: whole milliseconds, as v1. */
+    static String fixationMillis(double seconds) {
+        return Long.toString(Math.round(seconds * 1000));
+    }
+
+    private Node speed(double ratio) {
+        Spinner<Double> spinner = new Spinner<>(0.1, 10, ratio, 0.1);
+        spinner.getValueFactory().setConverter(converter(value -> String.format(Locale.ROOT, "x%.2f", value)));
+        form.track(() -> Map.of(SettingKeys.ANIMATION_SPEED_RATIO, decimal(spinner.getValue())));
+        return spinner;
+    }
+
+    /** A ratio as v1 writes a double, rounded to 2 decimals ({@code 1.5}, {@code 0.25}). */
+    static String decimal(double value) {
+        return Double.toString(Math.round(value * 100) / 100.0);
+    }
+
+    private Node volume(String key, double ratio) {
+        Spinner<Integer> spinner = new Spinner<>(0, 100, (int) Math.round(ratio * 100), 5);
+        spinner.getValueFactory().setConverter(converter(value -> value + " %"));
+        form.track(() -> Map.of(key, decimal(spinner.getValue() / 100.0)));
+        return spinner;
+    }
+
+    private Node integer(String key, int min, int max, int value, int step, String unit) {
+        Spinner<Integer> spinner = new Spinner<>(min, max, value, step);
+        spinner.getValueFactory().setConverter(converter(v -> v + " " + unit));
+        form.track(() -> Map.of(key, Integer.toString(spinner.getValue())));
+        return spinner;
+    }
+
+    private Node gazeCursor(AppSettings.GazeCursor value) {
+        ChoiceBox<AppSettings.GazeCursor> box = new ChoiceBox<>();
+        box.getItems().addAll(AppSettings.GazeCursor.values());
+        box.setConverter(converter(v -> texts.text("settings.gazeCursor." + v.name())));
+        box.setValue(value);
+        form.track(() -> Map.of(SettingKeys.GAZE_DRIVEN_CURSOR, gazeCursorValue(box.getValue())));
+        return box;
+    }
+
+    /** {@code GAZE_DRIVEN_CURSOR}: {@code false}, {@code true} or {@code keyboard}. */
+    static String gazeCursorValue(AppSettings.GazeCursor value) {
+        return switch (value) {
+            case OFF -> "false";
+            case CONFIRM -> "true";
+            case KEYBOARD -> "keyboard";
+        };
+    }
+
+    private Node gaugeColour(String configured) {
+        ComboBox<String> box = new ComboBox<>();
+        box.getItems().addAll(GAUGE_COLOURS);
+        String current = GAUGE_COLOURS.stream().filter(c -> c.equalsIgnoreCase(configured)).findFirst()
+            .orElse(configured);
+        if (!box.getItems().contains(current)) {
+            box.getItems().add(current);
+        }
+        box.setCellFactory(list -> new ColourCell());
+        box.setButtonCell(new ColourCell());
+        box.setValue(current);
+        form.track(() -> Map.of(SettingKeys.PROGRESS_BAR_COLOR, box.getValue()));
+        return box;
+    }
+
+    /** A gauge colour: a disc of that colour and its name. */
+    private final class ColourCell extends ListCell<String> {
+        @Override
+        protected void updateItem(String item, boolean empty) {
+            super.updateItem(item, empty);
+            if (empty || item == null) {
+                setText(null);
+                setGraphic(null);
+                return;
+            }
+            String key = "settings.colour." + item;
+            setText(texts.has(key) ? texts.text(key) : item);
+            Color colour;
+            try {
+                colour = Color.web(item);
+            } catch (IllegalArgumentException e) {
+                colour = Color.YELLOW;
+            }
+            setGraphic(new Circle(9, colour));
+        }
+    }
+
+    private Node background(boolean enabled) {
+        CheckBox box = new CheckBox();
+        box.setSelected(enabled);
+        form.track(() -> Map.of(SettingKeys.BACKGROUND_ENABLED, Boolean.toString(box.isSelected())));
+        return box;
+    }
+
+    private Node backgroundStyle(BackgroundStyle style) {
+        ChoiceBox<BackgroundStyle> box = new ChoiceBox<>();
+        box.getItems().addAll(BackgroundStyle.values());
+        box.setConverter(converter(v -> texts.text("settings.backgroundStyle." + v.name())));
+        box.setValue(style);
+        form.track(() -> Map.of(SettingKeys.BACKGROUND_STYLE, box.getValue().name()));
+        return box;
+    }
+
+    /** Display only: the controls are never editable as text. */
+    private static <T> StringConverter<T> converter(java.util.function.Function<T, String> toText) {
+        return new StringConverter<>() {
+            @Override
+            public String toString(T value) {
+                return value == null ? "" : toText.apply(value);
+            }
+
+            @Override
+            public T fromString(String text) {
+                throw new UnsupportedOperationException("not editable");
+            }
+        };
+    }
+}

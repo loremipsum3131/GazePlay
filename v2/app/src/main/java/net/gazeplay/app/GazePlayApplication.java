@@ -12,78 +12,176 @@ import net.gazeplay.core.gaze.GazeSources;
 import net.gazeplay.core.gaze.ScreenGeometryTracker;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.settings.AppSettings;
-import net.gazeplay.core.settings.LegacySettingsReader;
+import net.gazeplay.core.settings.Profile;
+import net.gazeplay.core.settings.ProfileSettings;
+import net.gazeplay.core.settings.Profiles;
 import net.gazeplay.gaze.GazeSourceStatus;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/** The JavaFX application: one window, one JVM, the menu and the games (ADR-0002). */
+/**
+ * The JavaFX application: one window, one JVM, the menu and the games (ADR-0002).
+ * <p>
+ * Profiles as in v1: {@code --default-user} or {@code --user <name>} choose the profile; otherwise, when there
+ * are named profiles, the player chooses on the profile screen. The eye tracker is that of the profile chosen;
+ * the profile screen itself uses the default profile's settings.
+ */
 public final class GazePlayApplication extends Application {
 
     private static final Logger log = LoggerFactory.getLogger(GazePlayApplication.class);
 
     /** Set by {@link Launcher} before {@link Application#launch}. */
-    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null, null);
+    static volatile Launcher.LaunchOptions options =
+        new Launcher.LaunchOptions(null, null, null, false, null, false, null);
 
     /** System property naming the GazePlay 1.x distribution (development: {@code -PlegacyHome=<dir>}). */
     static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
 
     private FxGazeService gaze;
     private Navigator navigator;
+    private SettingsService settingsService;
+    private StartupProfile startup;
+    /** The profile chosen at start-up, or the default profile when the player chooses. */
+    private ProfileSettings firstProfile;
+    /** Profiles offered on the profile screen (read only when it is shown). */
+    private ProfileScreen.Choice defaultChoice;
+    private List<ProfileScreen.Choice> choices = List.of();
+    private KeyCode quitKey = KeyCode.Q;
+
+    /** Reads the profiles and their settings: launcher thread, never the JavaFX thread (I/O). */
+    @Override
+    public void init() {
+        Launcher.LaunchOptions launch = options;
+        Path home = Path.of(System.getProperty("user.home"));
+        boolean chosen = launch.defaultUser() || launch.user() != null;
+        List<Profile> profiles = chosen ? List.of() : Profiles.list(home);
+        startup = StartupProfile.resolve(home, launch.user(), launch.defaultUser(), profiles);
+        firstProfile = ProfileSettings.load(startup.profile().orElse(Profiles.defaultProfile(home)),
+            Locale.getDefault());
+        if (startup.ask()) {
+            defaultChoice = new ProfileScreen.Choice(firstProfile, firstProfile.picture());
+            choices = profiles.stream()
+                .map(profile -> ProfileSettings.load(profile, Locale.getDefault()))
+                .map(settings -> new ProfileScreen.Choice(settings, settings.picture()))
+                .toList();
+            log.info("{} profiles: the player chooses", choices.size());
+        }
+    }
 
     @Override
     public void start(Stage stage) {
         Launcher.LaunchOptions launch = options;
-        Path configFile = LegacySettingsReader.defaultProfileFile(Path.of(System.getProperty("user.home")));
-        AppSettings read = LegacySettingsReader.read(configFile, Locale.getDefault());
-        AppSettings settings = launch.gazeCursor() == null ? read
-            : read.withGazeCursor(AppSettings.GazeCursor.parse(launch.gazeCursor()));
-        String trackerSetting = launch.tracker() != null ? launch.tracker() : settings.eyeTracker();
-        log.info("Settings from {}: tracker {}{}, fixation {} ms, locale {}", configFile, trackerSetting,
-            settings.gazeDrivenCursor() ? " (gaze-driven cursor: " + settings.gazeCursor() + ")" : "",
-            settings.game().fixationLength().toMillis(), settings.game().locale());
-
-        BundleTranslations texts = BundleTranslations.load(getClass().getClassLoader(), settings.game().locale(),
-            BundleTranslations.COMMON_BUNDLE);
-        GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
-        log.info("{} games found", catalog.games().size());
-        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), catalog, launch.user());
-
         StackPane root = new StackPane();
         root.getStyleClass().add("gazeplay-root");
         Scene scene = new Scene(root, 1280, 800);
         scene.getStylesheets().add(getClass().getResource("/net/gazeplay/app/gazeplay.css").toExternalForm());
         stage.setTitle("GazePlay");
         stage.setScene(scene);
-
-        ScreenGeometryTracker screen = new ScreenGeometryTracker();
-        gaze = new FxGazeService(GazeSources.forSetting(trackerSetting, screen));
-        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
-
-        KeyCode quitKey = parseKey(settings.quitKey());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             // Only the configured key, as in v1: Escape stays the JavaFX "leave full screen" key.
-            if (event.getCode() == quitKey) {
+            if (event.getCode() == quitKey && navigator != null) {
                 navigator.leaveGame();
             }
         });
 
+        ScreenGeometryTracker screen = new ScreenGeometryTracker();
         stage.setFullScreen(!launch.windowed());
         stage.show();
         screen.track(stage);
-        gaze.start();
+
+        if (!startup.ask()) {
+            begin(root, screen, firstProfile, null);
+            return;
+        }
+        // The profile screen uses the default profile's settings, as in v1.
+        AppSettings settings = withOverride(firstProfile.settings(), launch);
+        FxGazeService screenGaze = new FxGazeService(GazeSources.forSetting(trackerSetting(settings, launch), screen));
+        gaze = screenGaze;
+        screenGaze.start();
+        ProfileScreen profiles = new ProfileScreen(screenGaze, settings, texts(settings));
+        root.getChildren().setAll(profiles.view(defaultChoice, choices, chosen -> {
+            profiles.close();
+            begin(root, screen, chosen, screenGaze);
+        }));
+    }
+
+    /**
+     * Starts the menu (or {@code --game}) with {@code profile}.
+     *
+     * @param running gaze service of the profile screen (null without it), kept when the profile uses the same
+     *                eye tracker
+     */
+    private void begin(StackPane root, ScreenGeometryTracker screen, ProfileSettings profile, FxGazeService running) {
+        Launcher.LaunchOptions launch = options;
+        AppSettings settings = withOverride(profile.settings(), launch);
+        String trackerSetting = trackerSetting(settings, launch);
+        log.info("Profile {} ({}): tracker {}{}, fixation {} ms, locale {}",
+            profile.profile().isDefault() ? "default" : profile.profile().name(), profile.profile().settingsFile(),
+            trackerSetting, settings.gazeDrivenCursor() ? " (gaze-driven cursor: " + settings.gazeCursor() + ")" : "",
+            settings.game().fixationLength().toMillis(), settings.game().locale());
+
+        BundleTranslations texts = texts(settings);
+        GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
+        log.info("{} games found", catalog.games().size());
+        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), catalog, profile.profile().name());
+
+        if (running != null
+            && sameTracker(trackerSetting(withOverride(firstProfile.settings(), launch), launch), trackerSetting)) {
+            gaze = running;
+        } else {
+            if (running != null) {
+                // The profile uses another tracker: the mouse instead of Tobii or the reverse, never a Tobii
+                // connection closed and reopened. The previous service stops its tracker in the background.
+                running.close();
+            }
+            gaze = new FxGazeService(GazeSources.forSetting(trackerSetting, screen));
+            gaze.start();
+        }
+        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
+        settingsService = new SettingsService(profile,
+            launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
+        navigator.enableSettings(settingsService);
+        quitKey = parseKey(settings.quitKey());
+
         warnOnceIfTrackerUnavailable(texts);
         if (!GazeSources.isAvailable(trackerSetting)) {
             // EyeTribe is still configured by some users: tell them, never switch silently (GAZE-COMPAT §1).
             navigator.showNotice(texts.text("tracker.notSupported", trackerSetting));
         }
-
         startDirectly(launch, catalog, legacy);
+        if (startup.invalidUser() != null) {
+            navigator.showNotice(texts.text("profiles.invalid", startup.invalidUser()));
+        }
+    }
+
+    private BundleTranslations texts(AppSettings settings) {
+        return BundleTranslations.load(getClass().getClassLoader(), settings.game().locale(),
+            BundleTranslations.COMMON_BUNDLE);
+    }
+
+    private static AppSettings withOverride(AppSettings settings, Launcher.LaunchOptions launch) {
+        return launch.gazeCursor() == null ? settings
+            : settings.withGazeCursor(AppSettings.GazeCursor.parse(launch.gazeCursor()));
+    }
+
+    private static String trackerSetting(AppSettings settings, Launcher.LaunchOptions launch) {
+        return launch.tracker() != null ? launch.tracker() : settings.eyeTracker();
+    }
+
+    /** Whether two {@code EYE_TRACKER} values open the same source (values other than tobii mean the mouse). */
+    static boolean sameTracker(String a, String b) {
+        return trackerSource(a).equals(trackerSource(b));
+    }
+
+    private static String trackerSource(String setting) {
+        String value = setting.trim().toLowerCase(Locale.ROOT);
+        return value.equals("tobii") ? value : "mouse";
     }
 
     /** {@code --game}: a v2 game, else a GazePlay 1.x game, else the menu. */
@@ -135,6 +233,11 @@ public final class GazePlayApplication extends Application {
 
     /** GAZE-COMPAT invariant 5: one non-blocking warning, never a dialog in the middle of a game. */
     private void warnOnceIfTrackerUnavailable(BundleTranslations texts) {
+        if (gaze.trackerStatusProperty().get() == GazeSourceStatus.UNAVAILABLE) {
+            // Already known on the profile screen, whose service is kept.
+            navigator.showNotice(texts.text("tracker.unavailable"));
+            return;
+        }
         gaze.trackerStatusProperty().addListener(new javafx.beans.value.ChangeListener<>() {
             @Override
             public void changed(javafx.beans.value.ObservableValue<? extends GazeSourceStatus> observable,
@@ -161,6 +264,10 @@ public final class GazePlayApplication extends Application {
         if (navigator != null) {
             navigator.leaveGame();
             navigator.stopLegacyGame();
+        }
+        if (settingsService != null) {
+            // A write in progress completes on its own (non-daemon thread).
+            settingsService.close();
         }
         if (gaze != null) {
             gaze.close();

@@ -17,8 +17,8 @@ import java.util.Properties;
 
 /**
  * Reads the v1 configuration file ({@code ~/GazePlay/GazePlay.properties} or
- * {@code ~/GazePlay/profiles/<name>/GazePlay.properties}) <strong>without ever writing it</strong>
- * (GAZE-COMPAT invariant 7).
+ * {@code ~/GazePlay/profiles/<name>/GazePlay.properties}) without writing it; changed settings are written by
+ * {@link SettingsWriter} (GAZE-COMPAT invariant 7).
  * <p>
  * Keys and defaults are those of v1 {@code Configuration}. Files written before 2022 use
  * {@code EYETRACKER} / {@code FIXATIONLENGTH}, which v1 silently ignores since then; they are read as a
@@ -60,6 +60,11 @@ public final class LegacySettingsReader {
      *                              also for profile files
      */
     public static AppSettings read(Path file, Locale systemLocale, Path defaultFilesDirectory) {
+        return fromProperties(load(file), systemLocale, defaultFilesDirectory);
+    }
+
+    /** The raw keys of {@code file}; empty when the file is missing or unreadable. */
+    public static Properties load(Path file) {
         Properties properties = new Properties();
         if (Files.isRegularFile(file)) {
             // v1 writes the file with Properties.store: ISO-8859-1, other characters as \\u escapes.
@@ -70,10 +75,21 @@ public final class LegacySettingsReader {
                 properties.clear();
             }
         }
-        return fromProperties(properties, systemLocale, defaultFilesDirectory);
+        return properties;
     }
 
-    static AppSettings fromProperties(Properties p, Locale systemLocale, Path defaultFilesDirectory) {
+    /**
+     * The v1 {@code LANGUAGE} code of {@code locale} ({@code fra}, {@code eng}, {@code chn}...), as v1 writes it;
+     * the ISO 639-1 code for a language v1 does not know.
+     */
+    public static String legacyLanguage(Locale locale) {
+        String iso = locale.getLanguage();
+        return LANGUAGES.entrySet().stream().filter(entry -> entry.getValue().equals(iso)).map(Map.Entry::getKey)
+            .findFirst().orElse(iso);
+    }
+
+    /** Settings from the raw keys of a v1 file (see {@link #load}). */
+    public static AppSettings fromProperties(Properties p, Locale systemLocale, Path defaultFilesDirectory) {
         Settings game = new Settings(
             Duration.ofMillis(positiveInt(first(p, "FIXATION_LENGTH", "FIXATIONLENGTH"), 2000)),
             positiveDouble(p.getProperty("ANIMATION_SPEED_RATIO"), 1),

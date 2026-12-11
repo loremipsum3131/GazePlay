@@ -50,6 +50,26 @@
     -fx-padding: 12 20;
     -fx-font-size: 22px;
 }
+.settings-button {
+    -fx-pref-width: 200;
+    -fx-max-width: 200;
+    -fx-min-height: 64;
+}
+.settings-form {
+    -fx-padding: 8 0;
+}
+/* Controls keep the light JavaFX look: their texts must stay dark. */
+.settings-form .choice-box .label, .settings-form .combo-box .list-cell, .settings-form .spinner .text-field {
+    -fx-text-fill: #10131a;
+    -fx-font-size: 20px;
+}
+.context-menu .label, .combo-box-popup .list-cell {
+    -fx-text-fill: #10131a;
+}
+.settings-warning {
+    -fx-text-fill: #ffcf66;
+    -fx-font-size: 18px;
+}
 .scroll-bar {
     -fx-background-color: #1d2330;
     -fx-background-radius: 12;
