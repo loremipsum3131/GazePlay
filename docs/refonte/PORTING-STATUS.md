@@ -44,7 +44,7 @@
 | `pet` | Pet | 5 | 1146 | 2.3 |  | legacy |
 | `pianosight` | Piano | 9 | 913 | 0.5 | vide | legacy |
 | `race` | FrogsRace | 6 | 812 | 1.3 |  | legacy |
-| `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | legacy |
+| `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | **porté** (`v2/games/rockpaperscissors`, 7 variantes) ; bug v1 corrigé : pendant le résultat, le signe choisi n'était bloqué que pour la souris (le tracker pouvait le rechoisir et compter la manche deux fois) ; libellés de variantes « onglet – libellé » (pas d'onglets dans le SDK), nom du joueur toujours « Joueur » ; ressources 833 → 104 Ko |
 | `room` | Room | 6 | 330 | 1.1 | vide | legacy |
 | `rushhour` | RushHour | 6 | 2874 | 0.0 |  | legacy |
 | `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (dans `v2/games/blocs`, id `blocs-scratchcard`, même code que Blocks comme en v1) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
