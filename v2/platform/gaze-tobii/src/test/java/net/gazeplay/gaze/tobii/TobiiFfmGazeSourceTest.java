@@ -161,6 +161,40 @@ class TobiiFfmGazeSourceTest {
     }
 
     @Test
+    void aConnectedButSilentTrackerIsReportedUnavailable() throws InterruptedException {
+        engine.points = FakeStreamEngine.moving();
+        try (TobiiFfmGazeSource source = source(engine)) {
+            source.start(samples::add);
+            await(() -> samples.stream().anyMatch(GazeSample::valid));
+            assertThat(source.status()).isEqualTo(GazeSourceStatus.RUNNING);
+
+            engine.points = () -> null; // the driver reports no error but sends nothing (unplugged, service alive)
+            await(() -> source.status() == GazeSourceStatus.UNAVAILABLE);
+
+            engine.points = FakeStreamEngine.moving();
+            await(() -> source.status() == GazeSourceStatus.RUNNING);
+        }
+        assertThat(engine.openHandles).hasValue(0);
+    }
+
+    @Test
+    void persistentReconnectionFailuresEnumerateTheDevicesAgain() throws InterruptedException {
+        engine.points = FakeStreamEngine.moving();
+        try (TobiiFfmGazeSource source = source(engine)) {
+            source.start(samples::add);
+            await(() -> samples.stream().anyMatch(GazeSample::valid));
+            int apis = engine.apisCreated.get();
+
+            engine.reconnectResult = StreamEngine.ERROR_CONNECTION_FAILED;
+            engine.processResult = StreamEngine.ERROR_CONNECTION_FAILED;
+            // A replaced tracker: after MAX_RECONNECTS failures, a new API and a new enumeration.
+            await(() -> engine.apisCreated.get() > apis);
+            assertThat(engine.reconnects.get()).isGreaterThanOrEqualTo(TobiiFfmGazeSource.MAX_RECONNECTS);
+        }
+        assertThat(engine.openHandles).hasValue(0);
+    }
+
+    @Test
     void unexpectedErrorRecreatesTheConnection() throws InterruptedException {
         engine.processResult = 1; // TOBII_ERROR_INTERNAL
         try (TobiiFfmGazeSource source = source(engine)) {

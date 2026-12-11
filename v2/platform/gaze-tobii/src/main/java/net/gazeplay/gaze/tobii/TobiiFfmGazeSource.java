@@ -48,6 +48,15 @@ public final class TobiiFfmGazeSource implements GazeSource {
     public static final String ID = TobiiJniGazeSource.ID;
     static final Duration POLL_PERIOD = Duration.ofMillis(5);
     static final Duration STALE_AFTER = Duration.ofMillis(100);
+    /** Failed reconnections before the API is created again and the devices enumerated (a replaced tracker). */
+    static final int MAX_RECONNECTS = 5;
+    /**
+     * Connected but silent for this many retry periods (10 s by default): reported {@link GazeSourceStatus#UNAVAILABLE}
+     * so that the user is warned, in case a driver reports no error when the tracker is unplugged.
+     */
+    static final int SILENT_RETRY_PERIODS = 5;
+    /** Shortest silence reported as unavailable (a user simply looking away for a moment is not a failure). */
+    static final Duration MIN_SILENCE = Duration.ofSeconds(1);
     static final Duration DEFAULT_RETRY_PERIOD = Duration.ofSeconds(2);
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(2);
 
@@ -226,12 +235,17 @@ public final class TobiiFfmGazeSource implements GazeSource {
             int error = device.processCallbacks();
             if (error == StreamEngine.ERROR_CONNECTION_FAILED || error == StreamEngine.ERROR_CONNECTION_FAILED_DRIVER) {
                 log.warn("Tobii eye tracker disconnected (error {}): reconnecting", error);
+                int attempts = 0;
                 while (!current.stopped) {
                     current.unavailable(retryPeriod);
                     if (!current.stopped && device.reconnect() == StreamEngine.NO_ERROR) {
                         log.info("Tobii eye tracker reconnected");
                         current.connected();
                         break;
+                    }
+                    if (++attempts >= MAX_RECONNECTS) {
+                        // Maybe another tracker now (another URL): start over with a new API and enumeration.
+                        throw new StreamEngineException("tobii_device_reconnect failed " + attempts + " times", error);
                     }
                 }
             } else if (error != StreamEngine.NO_ERROR && error != StreamEngine.ERROR_TIMED_OUT) {
@@ -250,16 +264,19 @@ public final class TobiiFfmGazeSource implements GazeSource {
         private final CountDownLatch stopSignal = new CountDownLatch(1);
         private volatile boolean stopped;
         private long lastSentNanos;
+        private long lastPointNanos;
         private boolean warned;
 
         Run(GazeSink sink) {
             this.sink = sink;
             this.lastSentNanos = clock.getAsLong();
+            this.lastPointNanos = lastSentNanos;
         }
 
         /** Gaze point callback, on the reader thread (inside {@code tobii_device_process_callbacks}). */
         void onGazePoint(boolean valid, float x, float y) {
             long now = clock.getAsLong();
+            lastPointNanos = now;
             GazeSample sample = GazeSample.invalid(now, ID);
             if (valid) {
                 try {
@@ -274,13 +291,17 @@ public final class TobiiFfmGazeSource implements GazeSource {
         void connected() {
             warned = false;
             lastSentNanos = clock.getAsLong();
+            lastPointNanos = lastSentNanos;
             setStatus(GazeSourceStatus.RUNNING);
         }
 
         void sendInvalidIfStale() {
             long now = clock.getAsLong();
             if (now - lastSentNanos >= STALE_AFTER.toNanos()) {
-                send(GazeSourceStatus.RUNNING, GazeSample.invalid(now, ID)); // connected: the user looks away
+                // Connected but no point: the user looks away, or a silent driver (no point for long: warned).
+                long silentAfter = Math.max(retryPeriod.toNanos() * SILENT_RETRY_PERIODS, MIN_SILENCE.toNanos());
+                boolean silent = now - lastPointNanos >= silentAfter;
+                send(silent ? GazeSourceStatus.UNAVAILABLE : GazeSourceStatus.RUNNING, GazeSample.invalid(now, ID));
             }
         }
 

@@ -196,6 +196,18 @@ typedef struct { int64_t timestamp_us; tobii_validity_t validity; float position
 10. **Windows** : la DLL est chargée depuis `%USERPROFILE%\AppData\Local\GazePlay\v2\native\…` (Process Explorer), jamais depuis `.tobiiStreamEngineForJava`. Une seconde instance de la v2 lancée en même temps réutilise le fichier verrouillé sans erreur.
 11. Consigner les résultats dans `docs/refonte/validation/<version>.md`, en précisant le backend.
 
+
+**Ajouts après la relecture du gardien (2026-12-11)** — verdict : OK pour la fusion (défaut `jni` inchangé), RISQUE pour l'activation tant que le matériel n'a pas validé :
+- un tracker connecté mais muet plus de 10 s (au moins 1 s) passe `UNAVAILABLE` (l'utilisateur est prévenu) au lieu de rester `RUNNING` ;
+- après 5 reconnexions échouées, l'API est recréée et les appareils énumérés à nouveau (tracker remplacé par un autre) ;
+- vérifications matérielles supplémentaires :
+  1. clignements et pertes de suivi de 0,3 à 1 s pendant une fixation, comparés entre `ffm` et `jni`, et valeur de x/y des points invalides (la JNI ignore la validité Tobii, la FFM l'applique : une fixation peut s'interrompre après 300 ms d'invalidité) ;
+  2. sous Windows, avec la DLL 2.0.2, débrancher l'USB alors que le service Tobii tourne : `CONNECTION_FAILED`, ou bien silence puis alerte au bout de 10 s ;
+  3. remplacer un 4C par un ET5 sans relancer GazePlay ;
+  4. Linux avec glibc ≥ 2.41 : `dlopen` refuse le `.so` 3.0.4, qui exige une pile exécutable. Les deux backends doivent passer `UNAVAILABLE` avec une alerte, sans planter ;
+  5. Windows en HiDPI à 125 % et 150 %, avec plusieurs écrans : même position qu'avec `jni`.
+- **ne pas faire du backend FFM le défaut** avant que ces vérifications soient consignées dans `docs/refonte/validation/`.
+
 ## 5. Natifs et licences
 
 - Les binaires `tobii_stream_engine` sont distribués par Tobii sous licence propre : vérifier les conditions de redistribution avant de changer de mode de distribution (ADR-0003).
