@@ -201,7 +201,8 @@ typedef struct { int64_t timestamp_us; tobii_validity_t validity; float position
 8. **Deux instances** : GazePlay 1.x lancé à part, puis la v2 en FFM. Les deux reçoivent-elles le regard ? Une erreur `CONFLICTING_API_INSTANCES` ou `TOO_MANY_SUBSCRIBERS` éventuelle doit être consignée.
 9. **Arrêt de l'application** : pas de blocage à la fermeture, pas de plantage natif, pas de fichier `hs_err_pid*.log`.
 10. **Windows** : la DLL est chargée depuis `%USERPROFILE%\AppData\Local\GazePlay\v2\native\…` (Process Explorer), jamais depuis `.tobiiStreamEngineForJava`. Une seconde instance de la v2 lancée en même temps réutilise le fichier verrouillé sans erreur.
-11. Consigner les résultats dans `docs/refonte/validation/<version>.md`, en précisant le backend.
+11. **Dossier d'extraction sous Linux** : le contrôle du propriétaire et des ancêtres (`StreamEngineLibrary`) refuse aujourd'hui `~/.local` ou `~/.local/share` en lien symbolique (dotfiles gérés par stow, `.local` sur un autre disque), un home NFSv4 dont le propriétaire apparaît en `nobody`, et un dossier de la chaîne modifiable par un groupe dont le nom diffère de l'utilisateur. Tester ces trois cas. Avant de basculer le défaut : assouplir ce qui est légitime, et afficher la cause à l'utilisateur, pas seulement dans le journal (aujourd'hui : avis générique « tracker indisponible », pas de repli JNI).
+12. Consigner les résultats dans `docs/refonte/validation/<version>.md`, en précisant le backend.
 
 
 **Ajouts après la relecture du gardien (2026-12-11)** — verdict : OK pour la fusion (défaut `jni` inchangé), RISQUE pour l'activation tant que le matériel n'a pas validé :
