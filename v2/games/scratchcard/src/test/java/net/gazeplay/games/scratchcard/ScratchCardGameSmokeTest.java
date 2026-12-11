@@ -80,9 +80,15 @@ class ScratchCardGameSmokeTest {
     void scratchingMostOfTheCardWinsAndANewCardFollows() {
         try (GameHarness harness = GameHarness.launch(ScratchCardGame.class, NoVariant.DEFAULT,
             settings(BackgroundStyle.DARK))) {
+            // Stops at the win: on a loaded machine, scanning on would outlast the 7 s transition and scratch the
+            // next card.
+            scan:
             for (double y = -0.9; y <= 0.9; y += 0.3) {
                 for (double x = -0.9; x <= 0.9; x += 0.3) {
                     harness.fixate(ScratchCardGameSmokeTest::isScratchArea, x, y, Duration.ofMillis(20));
+                    if (harness.goalsReached() > 0) {
+                        break scan;
+                    }
                 }
             }
 

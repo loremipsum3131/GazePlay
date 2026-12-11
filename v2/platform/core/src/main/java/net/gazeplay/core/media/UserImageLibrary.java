@@ -81,12 +81,21 @@ public final class UserImageLibrary implements UserImages {
 
     @Override
     public Image random(double width, double height) {
+        return random(width, height, false);
+    }
+
+    @Override
+    public Image randomFitting(double maxWidth, double maxHeight) {
+        return random(maxWidth, maxHeight, true);
+    }
+
+    private Image random(double width, double height, boolean keepRatio) {
         // A size of 0 would mean "natural size" to JavaFX: a huge photo decoded at full resolution.
         double w = Math.max(1, width);
         double h = Math.max(1, height);
         // Decoded for the screen's pixel density, so that portraits stay sharp on HiDPI screens.
         double scale = Math.max(1, Screen.getPrimary().getOutputScaleX());
-        Size size = new Size(w * scale, h * scale);
+        Size size = new Size(w * scale, h * scale, keepRatio);
         if (!ahead.isEmpty() && !ahead.peekFirst().size().equals(size)) {
             ahead.forEach(pending -> pending.image().cancel(false));
             ahead.clear();
@@ -163,7 +172,7 @@ public final class UserImageLibrary implements UserImages {
     }
 
     private static String key(URL url, Size size) {
-        return url.toExternalForm() + "@" + size.width() + "x" + size.height();
+        return url.toExternalForm() + "@" + size.width() + "x" + size.height() + (size.keepRatio() ? "r" : "");
     }
 
     /** Decodes one picture; null when it cannot be used. Any thread (JavaFX images may be created off it). */
@@ -174,8 +183,8 @@ public final class UserImageLibrary implements UserImages {
             return null;
         }
         try {
-            // Not ratio-preserving: the image fills a width x height area, as v1 stretched it.
-            Image image = new Image(url.toExternalForm(), size.width(), size.height(), false, true, false);
+            // random(): stretched over the area, as v1 ImagePattern did; randomFitting(): natural ratio kept.
+            Image image = new Image(url.toExternalForm(), size.width(), size.height(), size.keepRatio(), true, false);
             if (image.isError()) {
                 log.warn("Cannot decode {}: ignored", fileName(url), image.getException());
                 return null;
@@ -236,7 +245,7 @@ public final class UserImageLibrary implements UserImages {
         cache.clear();
     }
 
-    private record Size(double width, double height) {
+    private record Size(double width, double height, boolean keepRatio) {
     }
 
     private record Pending(URL url, String key, Size size, Future<Image> image) {

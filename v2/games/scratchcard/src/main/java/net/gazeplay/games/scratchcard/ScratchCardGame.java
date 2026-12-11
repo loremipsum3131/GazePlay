@@ -79,10 +79,9 @@ public final class ScratchCardGame implements Game<NoVariant> {
         cellWidth = width / SIZE;
         cellHeight = height / SIZE;
 
-        // SDK gap: UserImages.random stretches the picture to the requested size and does not expose its natural
-        // ratio, so the v1 layout below (full height, natural ratio, centred) currently gets the area's ratio and
-        // fills it. It will follow the v1 layout as soon as the SDK provides a ratio-preserving decoding.
-        Image image = pictures.random(width, height);
+        // v1 layout: full height, natural ratio, centred (a wide picture overflows on both sides). Decoded at the
+        // area's height; the width bound only stops extreme panoramas from being decoded huge.
+        Image image = pictures.randomFitting(4 * width, height);
         PictureLayout layout = PictureLayout.of(image.getWidth(), image.getHeight(), width, height);
         picture.setX(layout.x());
         picture.setY(layout.y());

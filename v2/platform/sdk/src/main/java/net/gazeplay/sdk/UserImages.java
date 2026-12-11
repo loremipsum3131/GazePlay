@@ -24,4 +24,11 @@ public interface UserImages {
      * in the background, so only the first calls (or the first call at a new size) may wait for a decoding.
      */
     Image random(double width, double height);
+
+    /**
+     * Like {@link #random(double, double)}, but the picture keeps its natural proportions: it is decoded as large
+     * as possible within {@code maxWidth} x {@code maxHeight}, and its width / height give its ratio (for games
+     * that lay pictures out themselves, as v1 {@code AspectRatioImageRectangleUtil}).
+     */
+    Image randomFitting(double maxWidth, double maxHeight);
 }

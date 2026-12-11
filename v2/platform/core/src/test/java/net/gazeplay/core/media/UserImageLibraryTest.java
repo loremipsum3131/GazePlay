@@ -123,4 +123,18 @@ class UserImageLibraryTest {
         }
         assertThat(UserImageLibrary.tooLarge(animation.toUri().toURL())).isTrue();
     }
+
+    @Test
+    void randomFittingKeepsTheNaturalProportions() throws IOException {
+        Path portraits = Files.createDirectories(files.resolve("images/portraits"));
+        ImageIO.write(new BufferedImage(2000, 1000, BufferedImage.TYPE_INT_RGB), "png", portraits.resolve("wide.png").toFile());
+        UserImageLibrary library = new UserImageLibrary(UserImageFiles.of(files, "portraits"), new SplittableRandom(1));
+
+        Image fitted = FxToolkit.call(() -> library.randomFitting(400, 400));
+        Image stretched = FxToolkit.call(() -> library.random(400, 400));
+
+        assertThat(fitted.getWidth() / fitted.getHeight()).isCloseTo(2.0, org.assertj.core.data.Offset.offset(0.02));
+        assertThat(stretched.getWidth()).isEqualTo(stretched.getHeight());
+        library.close();
+    }
 }
