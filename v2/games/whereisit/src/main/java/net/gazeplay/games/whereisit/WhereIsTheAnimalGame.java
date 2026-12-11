@@ -10,7 +10,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * the dynamic variant (always a cat, among animals of a level that follows the player's results).
  * Rules, texts, sounds and timing of v1; see {@link WhereIsItBoard}.
  */
-@GazePlayGame(id = "whereisit-animal", legacyName = "WhereIsTheAnimal", category = GameCategory.SELECTION,
+@GazePlayGame(id = "whereisit-animal", legacyName = "WhereIsTheAnimal",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION},
     variants = AnimalVariant.class, sharesResourcesWith = "whereisit")
 public final class WhereIsTheAnimalGame implements Game<AnimalVariant> {
 

@@ -11,7 +11,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * once all are gone, the picture shows, the win transition plays and a new letter is asked. v1 categories: selection
  * (first, kept here), literacy, memorization.
  */
-@GazePlayGame(id = "literacy", legacyName = "Letters", category = GameCategory.SELECTION,
+@GazePlayGame(id = "literacy", legacyName = "Letters",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LITERACY},
     variants = LettersVariant.class)
 public final class LettersGame implements Game<LettersVariant> {
 

@@ -19,6 +19,11 @@ import java.util.Objects;
  * @param progressBarColor    {@code PROGRESS_BAR_COLOR}, a CSS colour, default {@code YELLOW}: colour of the v1
  *                            fixation gauges ({@code ProgressIndicator}), chosen by users with low vision
  * @param progressBarSize     {@code PROGRESS_BAR_SIZE}, default 100: size of the gauges, in % of the v1 size
+ * @param questionLength      {@code QUESTION_LENGTH}, default 5000 ms: how long a question stays on screen before
+ *                            the answers (WhereIsIt, Letters)
+ * @param questionReaskedOnFail {@code QUESTION_REASKED_ON_FAIL}, default true: the question is asked again after a
+ *                            wrong answer
+ * @param userName            {@code USER_NAME} of the profile, empty when the profile does not give one
  */
 public record Settings(
     Duration fixationLength,
@@ -31,12 +36,22 @@ public record Settings(
     Locale locale,
     boolean rewardSoundEnabled,
     String progressBarColor,
-    int progressBarSize) {
+    int progressBarSize,
+    Duration questionLength,
+    boolean questionReaskedOnFail,
+    String userName) {
 
     /** v1 default gauge colour. */
     public static final String DEFAULT_PROGRESS_BAR_COLOR = "YELLOW";
+    /** v1 default {@code QUESTION_LENGTH}. */
+    public static final Duration DEFAULT_QUESTION_LENGTH = Duration.ofSeconds(5);
 
     public Settings {
+        Objects.requireNonNull(questionLength, "questionLength");
+        if (questionLength.isNegative()) {
+            throw new IllegalArgumentException("questionLength must not be negative: " + questionLength);
+        }
+        Objects.requireNonNull(userName, "userName");
         Objects.requireNonNull(progressBarColor, "progressBarColor");
         if (!progressBarColor.matches("#?[A-Za-z0-9]{1,32}")) {
             throw new IllegalArgumentException("progressBarColor must be a CSS colour name or #hex: " + progressBarColor);
@@ -53,6 +68,15 @@ public record Settings(
         if (!(animationSpeedRatio > 0)) {
             throw new IllegalArgumentException("animationSpeedRatio must be positive: " + animationSpeedRatio);
         }
+    }
+
+    /** Settings with the v1 question defaults (5 s, asked again after a wrong answer) and no user name. */
+    public Settings(Duration fixationLength, double animationSpeedRatio, double effectsVolume, double musicVolume,
+                    boolean backgroundEnabled, BackgroundStyle backgroundStyle, int elementSize, Locale locale,
+                    boolean rewardSoundEnabled, String progressBarColor, int progressBarSize) {
+        this(fixationLength, animationSpeedRatio, effectsVolume, musicVolume, backgroundEnabled, backgroundStyle,
+            elementSize, locale, rewardSoundEnabled, progressBarColor, progressBarSize, DEFAULT_QUESTION_LENGTH, true,
+            "");
     }
 
     /** Settings with the reward sound enabled and the v1 gauge (yellow, 100 %). */

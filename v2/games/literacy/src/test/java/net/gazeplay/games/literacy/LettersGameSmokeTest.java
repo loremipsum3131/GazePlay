@@ -38,8 +38,8 @@ class LettersGameSmokeTest {
     private static final Settings FAST =
         new Settings(Duration.ofMillis(400), 1, 0, 0, true, BackgroundStyle.DARK, 100, Locale.ENGLISH);
     private static final Duration FIXATION = Duration.ofMillis(700);
-    /** Question shown, then dropped in half that time (v1 QUESTION_LENGTH, fixed), with a margin. */
-    private static final Duration QUESTION = LettersBoard.QUESTION_LENGTH.multipliedBy(3).dividedBy(2)
+    /** Question shown, then dropped in half that time (v1 default QUESTION_LENGTH), with a margin. */
+    private static final Duration QUESTION = Settings.DEFAULT_QUESTION_LENGTH.multipliedBy(3).dividedBy(2)
         .plusSeconds(5);
 
     @ParameterizedTest

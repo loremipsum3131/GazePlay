@@ -8,7 +8,8 @@ import net.gazeplay.sdk.GazePlayGame;
 /**
  * Open memory with letters (v1 {@code OpenMemoryLetters}): {@link OpenMemoryGame} with the letters A to Z.
  */
-@GazePlayGame(id = "memory-open-letters", legacyName = "OpenMemoryLetters", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "memory-open-letters", legacyName = "OpenMemoryLetters",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LITERACY},
     variants = MemoryVariant.class, sharesResourcesWith = "memory")
 public final class OpenMemoryLettersGame implements Game<MemoryVariant> {
 

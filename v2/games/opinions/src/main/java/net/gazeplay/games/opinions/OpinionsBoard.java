@@ -1,19 +1,14 @@
 package net.gazeplay.games.opinions;
 
 import javafx.scene.Group;
-import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import net.gazeplay.games.opinions.logic.ButtonPlacement;
 import net.gazeplay.games.opinions.logic.OpinionRound;
-import net.gazeplay.gaze.GazeEventType;
-import net.gazeplay.sdk.DwellRegistration;
-import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameContext;
+import net.gazeplay.sdk.ProgressButton;
 import net.gazeplay.sdk.UserImages;
 
 import java.util.Objects;
@@ -33,8 +28,6 @@ final class OpinionsBoard {
     static final String GAUGE_STYLE = "opinions-gauge";
     /** The user's folder of pictures (v1 {@code Utils.getImagesSubdirectory("opinions")}). */
     static final String PICTURES_FOLDER = "opinions";
-    /** v1 {@code ProgressButton}: opacity of the gauge while the button is looked at. */
-    private static final double GAUGE_OPACITY = 0.5;
 
     private final GameContext context;
     private final OpinionsVariant variant;
@@ -73,45 +66,23 @@ final class OpinionsBoard {
 
     /** v1 {@code ProgressButton} with {@code createAddButtonOpinions}: grey disc, stretched picture, gauge. */
     private StackPane button(ButtonPlacement placement) {
-        Circle disc = new Circle(ButtonPlacement.RADIUS, Color.LIGHTGREY);
         double pictureWidth = ButtonPlacement.pictureWidth(width);
         double pictureHeight = ButtonPlacement.pictureHeight(height);
         // Natural size (at most 640 px), as v1: the picture is stretched, and a ratio-preserving decoding would blur it.
         ImageView image = new ImageView(context.assets().image(placement.picture()));
         image.setFitWidth(pictureWidth);
         image.setFitHeight(pictureHeight);
-        image.setMouseTransparent(true);
 
-        ProgressIndicator gauge = new ProgressIndicator(0);
-        gauge.setMouseTransparent(true);
-        gauge.setOpacity(0);
-        gauge.setStyle(context.settings().progressBarStyle());
-        // v1 sizeProgressIndicator: radius x PROGRESS_BAR_SIZE / 50.
-        double gaugeSize = ButtonPlacement.RADIUS * context.settings().progressBarSize() / 50;
-        gauge.setMinSize(gaugeSize, gaugeSize);
-        gauge.getStyleClass().add(GAUGE_STYLE);
-
-        StackPane button = new StackPane(disc, image, gauge);
+        ProgressButton progressButton = new ProgressButton(context, image);
+        progressButton.disc().setRadius(ButtonPlacement.RADIUS);
+        progressButton.gauge().getStyleClass().add(GAUGE_STYLE);
+        StackPane button = progressButton.node();
         button.setLayoutX(placement.x());
         button.setLayoutY(placement.y());
         button.getStyleClass().add(BUTTON_STYLE);
         button.setId(placement.picture().substring(placement.picture().lastIndexOf('/') + 1).replace(".png", ""));
-
         // v1 ProgressButton.assignIndicatorUpdatable: 300 ms, then the fixation length, once per visit.
-        DwellRegistration dwell = context.gaze().onDwell(button,
-            DwellSpec.button(context.settings().fixationLength()), () -> {
-                gauge.setOpacity(0);
-                answered();
-            });
-        gauge.progressProperty().bind(dwell.progressProperty());
-        // v1: the gauge appears at the entry (before the 300 ms delay) and hides at the exit or at the end.
-        context.gaze().onGaze(button, (type, x, y) -> {
-            if (type == GazeEventType.ENTERED) {
-                gauge.setOpacity(GAUGE_OPACITY);
-            } else if (type == GazeEventType.EXITED) {
-                gauge.setOpacity(0);
-            }
-        });
+        progressButton.arm(this::answered);
         return button;
     }
 

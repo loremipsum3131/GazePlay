@@ -153,8 +153,9 @@ final class RockPaperScissorsBoard {
         if (!visible) {
             other.textProperty().bind(opponentScore.asString());
             grid.add(text(texts.text("playoff." + variant.name()), font), 0, 0, 5, 1);
-            // v1 shows the user name, or "Player" without one: the SDK gives no user name.
-            grid.add(text(texts.text("player"), font), 1, 1);
+            // v1: the user name of the profile, or "Player" without one.
+            String userName = context.settings().userName();
+            grid.add(text(userName.isEmpty() ? texts.text("player") : userName, font), 1, 1);
             grid.add(text(texts.text("opponent"), font), 3, 1);
             grid.add(text("/", font), 2, 1);
         }

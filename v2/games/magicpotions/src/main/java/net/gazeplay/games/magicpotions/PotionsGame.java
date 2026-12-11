@@ -12,7 +12,8 @@ import net.gazeplay.sdk.NoVariant;
  * right mix wins the round (one point, win transition); a wrong colour makes the cauldron explode. A new
  * request follows. Gameplay identical to v1.
  */
-@GazePlayGame(id = "magicpotions", legacyName = "Potions", category = GameCategory.SELECTION)
+@GazePlayGame(id = "magicpotions", legacyName = "Potions",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS})
 public final class PotionsGame implements Game<NoVariant> {
 
     @Override

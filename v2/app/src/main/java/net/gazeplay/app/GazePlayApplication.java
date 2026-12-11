@@ -252,7 +252,7 @@ public final class GazePlayApplication extends Application {
         });
     }
 
-    private static KeyCode parseKey(String name) {
+    static KeyCode parseKey(String name) {
         try {
             return KeyCode.valueOf(name.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {

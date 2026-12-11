@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,6 +46,19 @@ class BundleTranslationsTest {
         } finally {
             Locale.setDefault(previous);
         }
+    }
+
+    @Test
+    void readsAKeyInEveryLanguageThatDefinesIt() {
+        BundleTranslations jp = BundleTranslations.forGame(loader, Locale.JAPANESE,
+            List.of("games/test-game-extra/", "games/test-game/"));
+
+        // English first; the game's own file first, then the module's; no English text for French.
+        assertThat(jp.inAllLanguages("game.name")).containsExactly(
+            Map.entry(Locale.ENGLISH, "Extra game"), Map.entry(Locale.FRENCH, "Jeu en plus"));
+        assertThat(jp.inAllLanguages("module.text")).containsEntry(Locale.FRENCH, "Texte du module");
+        assertThat(jp.inAllLanguages("no.such.key")).isEmpty();
+        assertThat(BundleTranslations.LANGUAGES).hasSize(21).startsWith("en");
     }
 
     @Test

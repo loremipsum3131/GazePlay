@@ -3,6 +3,7 @@ package net.gazeplay.sdk;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -10,14 +11,17 @@ import java.util.regex.Pattern;
  *
  * @param id         stable identifier
  * @param legacyName v1 name of the game, empty for games created in v2
- * @param category   menu category
+ * @param categories menu categories, at least one, without repetition; the first is the main category
  * @param type     game class
  * @param variants variant constants, in declaration order (a single {@link NoVariant#DEFAULT} if none)
  * @param sharesResourcesWith module whose resources this game shares ({@link GazePlayGame#sharesResourcesWith}),
  *                            empty if none
+ * @param priority         v1 menu priority within a category ({@link GazePlayGame#priority}), higher first
+ * @param absolutePriority v1 menu absolute priority ({@link GazePlayGame#absolutePriority}), higher first
  */
-public record GameDescriptor(String id, String legacyName, GameCategory category, Class<? extends Game<?>> type,
-                             List<Enum<?>> variants, String sharesResourcesWith) {
+public record GameDescriptor(String id, String legacyName, List<GameCategory> categories,
+                             Class<? extends Game<?>> type, List<Enum<?>> variants, String sharesResourcesWith,
+                             int priority, int absolutePriority) {
 
     /** Allowed game identifiers. */
     public static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
@@ -28,7 +32,13 @@ public record GameDescriptor(String id, String legacyName, GameCategory category
         if (!sharesResourcesWith.isEmpty() && !id.startsWith(sharesResourcesWith + "-")) {
             throw new IllegalArgumentException("Game " + id + " cannot share the resources of " + sharesResourcesWith);
         }
-        Objects.requireNonNull(category, "category");
+        categories = List.copyOf(categories);
+        if (categories.isEmpty()) {
+            throw new IllegalArgumentException("A game needs at least one category: " + id);
+        }
+        if (Set.copyOf(categories).size() != categories.size()) {
+            throw new IllegalArgumentException("Repeated category for game " + id + ": " + categories);
+        }
         Objects.requireNonNull(type, "type");
         if (!ID_PATTERN.matcher(id).matches()) {
             throw new IllegalArgumentException("Invalid game id: " + id);
@@ -37,6 +47,13 @@ public record GameDescriptor(String id, String legacyName, GameCategory category
             throw new IllegalArgumentException("A game needs at least one variant: " + id);
         }
         variants = List.copyOf(variants);
+        for (Enum<?> variant : variants) {
+            if (variant instanceof GroupedVariant grouped
+                && (grouped.group() == null || !GroupedVariant.GROUP_PATTERN.matcher(grouped.group()).matches())) {
+                throw new IllegalArgumentException("Invalid group " + grouped.group() + " of variant " + variant
+                    + " of game " + id);
+            }
+        }
     }
 
     /** Reads the descriptor of {@code type}. */
@@ -49,8 +66,18 @@ public record GameDescriptor(String id, String legacyName, GameCategory category
             throw new IllegalArgumentException(type.getName() + " must be public final");
         }
         List<Enum<?>> constants = List.of(annotation.variants().getEnumConstants());
-        return new GameDescriptor(annotation.id(), annotation.legacyName(), annotation.category(), type, constants,
-            annotation.sharesResourcesWith());
+        return new GameDescriptor(annotation.id(), annotation.legacyName(), List.of(annotation.category()), type,
+            constants, annotation.sharesResourcesWith(), annotation.priority(), annotation.absolutePriority());
+    }
+
+    /** Main category: the first declared. */
+    public GameCategory category() {
+        return categories.get(0);
+    }
+
+    /** Whether the menu shows the game in {@code category}. */
+    public boolean isIn(GameCategory category) {
+        return categories.contains(category);
     }
 
     /** Classpath folder of the game's resources, for example {@code games/bubbles/}. */
@@ -66,6 +93,25 @@ public record GameDescriptor(String id, String legacyName, GameCategory category
     public List<String> resourceRoots() {
         return sharesResourcesWith.isEmpty() ? List.of(resourceRoot())
             : List.of(resourceRoot(), "games/" + sharesResourcesWith + "/");
+    }
+
+    /**
+     * Groups of the variants ({@link GroupedVariant}), in the order of their first variant; empty when the variants
+     * are not grouped.
+     */
+    public List<String> variantGroups() {
+        return variants.stream()
+            .filter(GroupedVariant.class::isInstance)
+            .map(variant -> ((GroupedVariant) variant).group())
+            .distinct()
+            .toList();
+    }
+
+    /** Variants of {@code group}, in declaration order (all the variants when they are not grouped). */
+    public List<Enum<?>> variantsOf(String group) {
+        return variants.stream()
+            .filter(variant -> !(variant instanceof GroupedVariant grouped) || grouped.group().equals(group))
+            .toList();
     }
 
     /** Variant whose {@link Enum#name()} is {@code name}, ignoring case. */

@@ -18,6 +18,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import net.gazeplay.core.catalog.GameCatalog;
+import net.gazeplay.core.catalog.MenuOrder;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
@@ -37,11 +38,13 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -103,21 +106,24 @@ final class Navigator {
         resetScreen();
         VBox categories = new VBox(24);
         categories.setPadding(new Insets(24));
+        // Every game in each of its categories, v2 and 1.x games together in the v1 order (GameSummaryComparator).
+        List<MenuEntry> entries = new ArrayList<>();
+        for (GameDescriptor game : catalog.games()) {
+            entries.add(new MenuEntry(gameTexts(game).text("game.name"), game.categories(), game.absolutePriority(),
+                game.priority(), () -> thumbnail(game), () -> chooseGame(game)));
+        }
+        legacy.ifPresent(l -> l.catalog().games().forEach(game -> entries.add(new MenuEntry(
+            LegacyCatalog.name(game, settings.game().locale()), game.categories(), game.absolutePriority(),
+            game.priority(), () -> thumbnail(game), () -> startLegacyGame(game, null)))));
+        entries.sort(MenuOrder.v1(MenuEntry::absolutePriority, MenuEntry::priority, MenuEntry::name));
         for (GameCategory category : GameCategory.values()) {
-            List<GameDescriptor> games = catalog.games().stream().filter(g -> g.category() == category).toList();
-            List<LegacyGame> oldGames = legacy.map(l -> l.catalog().games().stream()
-                .filter(g -> g.category() == category).toList()).orElse(List.of());
-            if (games.isEmpty() && oldGames.isEmpty()) {
+            List<MenuEntry> inCategory = entries.stream().filter(entry -> entry.categories().contains(category)).toList();
+            if (inCategory.isEmpty()) {
                 continue;
             }
             FlowPane tiles = new FlowPane(16, 16);
-            for (GameDescriptor game : games) {
-                tiles.getChildren().add(tile(gameTexts(game).text("game.name"), thumbnail(game),
-                    () -> chooseGame(game), true));
-            }
-            for (LegacyGame game : oldGames) {
-                tiles.getChildren().add(tile(LegacyCatalog.name(game, settings.game().locale()), thumbnail(game),
-                    () -> startLegacyGame(game, null), true));
+            for (MenuEntry entry : inCategory) {
+                tiles.getChildren().add(tile(entry.name(), entry.thumbnail().get(), entry.action(), true));
             }
             Label header = new Label(texts.text("category." + category.name()));
             header.getStyleClass().add("category-title");
@@ -177,17 +183,31 @@ final class Navigator {
         }, this::showMenu));
     }
 
+    /** A game of the menu: a v2 game or a GazePlay 1.x game. */
+    private record MenuEntry(String name, List<GameCategory> categories, int absolutePriority, int priority,
+                             Supplier<Image> thumbnail, Runnable action) {
+    }
+
     private void chooseGame(GameDescriptor game) {
         if (game.variants().size() == 1) {
             startGame(game, game.variants().get(0));
             return;
         }
+        List<String> groups = game.variantGroups();
+        showVariants(game, groups.isEmpty() ? null : groups.get(0));
+    }
+
+    /**
+     * The variants of {@code game}; when they come in groups (v1 tabs), the groups first, selectable by gaze or
+     * click as the tiles, then the variants of {@code group}.
+     */
+    private void showVariants(GameDescriptor game, String group) {
         resetScreen();
         BundleTranslations gameTexts = gameTexts(game);
         FlowPane choices = new FlowPane(16, 16);
         choices.setPadding(new Insets(24));
         choices.setAlignment(Pos.CENTER);
-        for (Enum<?> variant : game.variants()) {
+        for (Enum<?> variant : game.variantsOf(group)) {
             String key = "variant." + variant.name();
             String label = gameTexts.has(key) ? gameTexts.text(key) : variant.name().toLowerCase(Locale.ROOT);
             choices.getChildren().add(tile(label, null, () -> startGame(game, variant), true));
@@ -195,9 +215,35 @@ final class Navigator {
         choices.getChildren().add(tile(texts.text("variant.back"), null, this::showMenu, true));
         Label title = new Label(gameTexts.text("game.name") + " — " + gameTexts.text("variant.title"));
         title.getStyleClass().add("screen-title");
-        BorderPane screen = new BorderPane(choices, title, null, null, null);
-        BorderPane.setMargin(title, new Insets(24));
+        VBox top = new VBox(16, title);
+        top.setPadding(new Insets(24));
+        List<String> groups = game.variantGroups();
+        if (groups.size() > 1) {
+            FlowPane tabs = new FlowPane(16, 16);
+            tabs.setAlignment(Pos.CENTER);
+            tabs.getStyleClass().add("variant-groups");
+            for (String other : groups) {
+                String key = "group." + other;
+                String label = gameTexts.has(key) ? gameTexts.text(key) : other.toLowerCase(Locale.ROOT);
+                tabs.getChildren().add(other.equals(group) ? selectedGroup(label)
+                    : tile(label, null, () -> showVariants(game, other), true));
+            }
+            top.getChildren().add(tabs);
+        }
+        BorderPane screen = new BorderPane(choices, top, null, null, null);
         content.getChildren().setAll(screen);
+    }
+
+    /** The selected group of variants: shown as a tile, but neither looked at nor clicked. */
+    private static Node selectedGroup(String label) {
+        Label name = new Label(label);
+        name.getStyleClass().add("tile-label");
+        name.setWrapText(true);
+        VBox tile = new VBox(8, name);
+        tile.getStyleClass().addAll("tile", "selected");
+        tile.setAlignment(Pos.CENTER);
+        tile.setPrefWidth(TILE_WIDTH);
+        return tile;
     }
 
     void startGame(GameDescriptor game, Enum<?> variant) {
@@ -222,6 +268,7 @@ final class Navigator {
         session = new GameSession(game, variant, settings.game(), settings.filesDirectory(), gaze, area, this::leaveGame,
             System.nanoTime());
         session.setOnRoundEnd(() -> roundEnded(game, variant));
+        session.setQuitKey(GazePlayApplication.parseKey(settings.quitKey()));
         try {
             session.start();
             // The home button above the game (absent when the quit key is the only way out).

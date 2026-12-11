@@ -11,7 +11,7 @@ import net.gazeplay.sdk.GazePlayGame;
  * {@code DYNAMIC_} variants adapt the speed to the player. Gameplay identical to v1 ({@code ninja.Ninja},
  * {@code ninja.Target}).
  */
-@GazePlayGame(id = "ninja", legacyName = "Ninja", category = GameCategory.ACTION_REACTION,
+@GazePlayGame(id = "ninja", legacyName = "Ninja", category = GameCategory.ACTION_REACTION, absolutePriority = 1,
     variants = NinjaVariant.class)
 public final class NinjaGame implements Game<NinjaVariant> {
 

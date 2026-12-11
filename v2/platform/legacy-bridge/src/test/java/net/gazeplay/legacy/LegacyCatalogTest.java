@@ -18,6 +18,9 @@ class LegacyCatalogTest {
         assertThat(catalog.games()).hasSize(75);
         LegacyGame ninja = catalog.find("ninja").orElseThrow();
         assertThat(ninja.category()).isEqualTo(GameCategory.ACTION_REACTION);
+        // Several categories, as the v1 menu.
+        assertThat(catalog.find("MemoryNumbers").orElseThrow().categories()).containsExactly(GameCategory.SELECTION,
+            GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS, GameCategory.LITERACY);
         assertThat(ninja.thumbnail()).isEqualTo("data/common/Thumbnails/ninja.png");
         assertThat(LegacyCatalog.name(catalog.find("Math101: Addition").orElseThrow(), Locale.FRENCH))
             .isEqualTo("Apprends les Maths : Additions");
@@ -55,6 +58,10 @@ class LegacyCatalogTest {
         assertThatThrownBy(() -> LegacyCatalog.parse("A\tSELECTION\tdata/../../etc/passwd.png\t0\t0"))
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> LegacyCatalog.parse("A\tSELECTION\t/etc/a.png\t0\t0"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> LegacyCatalog.parse("A\tSELECTION,SELECTION\tdata/a.png\t0\t0"))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> LegacyCatalog.parse("A\t\tdata/a.png\t0\t0"))
             .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -101,7 +101,11 @@ public final class LegacySettingsReader {
             locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale),
             bool(p.getProperty("REWARD_SOUND_ENABLED"), true),
             cssColour(p.getProperty("PROGRESS_BAR_COLOR")),
-            positiveInt(p.getProperty("PROGRESS_BAR_SIZE"), 100));
+            positiveInt(p.getProperty("PROGRESS_BAR_SIZE"), 100),
+            Duration.ofMillis(nonNegativeLong(p.getProperty("QUESTION_LENGTH"),
+                Settings.DEFAULT_QUESTION_LENGTH.toMillis())),
+            bool(p.getProperty("QUESTION_REASKED_ON_FAIL"), true),
+            userName(p.getProperty("USER_NAME")));
         String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
         String quitKey = p.getProperty("QUIT_KEY");
         // Pre-2022 files use FILEDIR; the current key is FILE_DIR.
@@ -163,6 +167,21 @@ public final class LegacySettingsReader {
         } catch (NumberFormatException e) {
             return defaultValue;
         }
+    }
+
+    /** v1 {@code QUESTION_LENGTH} is a long number of milliseconds; a negative or invalid value gives the default. */
+    static long nonNegativeLong(String value, long defaultValue) {
+        try {
+            long parsed = Long.parseLong(value == null ? "" : value.trim());
+            return parsed >= 0 ? parsed : defaultValue;
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+
+    /** The profile's name, without surrounding spaces; empty when not given. */
+    static String userName(String value) {
+        return value == null ? "" : value.strip();
     }
 
     private static double positiveDouble(String value, double defaultValue) {

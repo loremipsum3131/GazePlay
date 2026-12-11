@@ -11,7 +11,7 @@ import net.gazeplay.sdk.GazePlayGame;
  * same picture leave the table, otherwise both turn back after 1 s. Gameplay identical to v1
  * ({@code memory.Memory}, {@code memory.MemoryCard}).
  */
-@GazePlayGame(id = "memory", legacyName = "Memory", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "memory", legacyName = "Memory", category = {GameCategory.SELECTION, GameCategory.MEMORIZATION},
     variants = MemoryVariant.class)
 public final class MemoryGame implements Game<MemoryVariant> {
 

@@ -70,7 +70,7 @@ final class FlowerBoard {
         this.texts = new TextPictures(context.settings().backgroundStyle());
         this.maxNumberWidth = TextPictures.maxWidth(numbers(Flower.NUMBER_LIMIT));
         this.maxDigitWidth = TextPictures.maxWidth(numbers(Petal.DIGITS.numberOfObjects()));
-        this.maxWordWidth = TextPictures.maxWidth(NumberWords.allLanguages());
+        this.maxWordWidth = TextPictures.maxWidth(NumberWords.allLanguages(context.translations()));
         for (Petal petal : Petal.values()) {
             Timeline[] cells = new Timeline[petal.capacity()];
             for (int index = 0; index < cells.length; index++) {

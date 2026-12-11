@@ -1,9 +1,10 @@
 package net.gazeplay.games.whereisit;
 
+import net.gazeplay.sdk.GroupedVariant;
 import net.gazeplay.games.whereisit.logic.GameType;
 
 /** Variants of v1 {@code WhereIsTheShapeGameVariantGenerator}, in the same order. Labels: {@code variant.<NAME>}. */
-public enum ShapeVariant implements WhereIsItVariant {
+public enum ShapeVariant implements WhereIsItVariant, GroupedVariant {
     EASY_1X2(1, 2, GameType.SHAPES_EASY),
     EASY_2X2(2, 2, GameType.SHAPES_EASY),
     EASY_2X3(2, 3, GameType.SHAPES_EASY),
@@ -42,5 +43,11 @@ public enum ShapeVariant implements WhereIsItVariant {
     @Override
     public GameType type() {
         return type;
+    }
+
+    /** v1 tabs of the variant dialog: the name without the grid size. */
+    @Override
+    public String group() {
+        return WhereIsItVariant.groupOf(this);
     }
 }

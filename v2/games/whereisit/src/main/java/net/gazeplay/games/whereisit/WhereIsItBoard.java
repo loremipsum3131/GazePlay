@@ -35,10 +35,6 @@ final class WhereIsItBoard {
 
     /** Style class of the question. */
     static final String QUESTION_STYLE = "whereisit-question";
-    /** v1 {@code QUESTION_LENGTH} default (not among the v2 settings): the question stays this long, then moves. */
-    static final double QUESTION_MILLIS = 5000;
-    /** v1 {@code QUESTION_REASKED_ON_FAIL} default (not among the v2 settings). */
-    private static final boolean QUESTION_REASKED_ON_FAIL = true;
     /** v1 {@code onGameStarted(2000)}: the mouse is ignored for 2 s once the cards appear (not the eye tracker). */
     private static final java.time.Duration MOUSE_PAUSE = java.time.Duration.ofSeconds(2);
     /** v1 {@code playWinTransition(500, ...)}. */
@@ -69,8 +65,10 @@ final class WhereIsItBoard {
         this.context = context;
         this.variant = variant;
         this.voiceLanguage = RoundPlanner.voiceLanguage(context.settings().locale());
-        this.questionMove = context.scope().animate(new TranslateTransition(Duration.millis(QUESTION_MILLIS / 2)));
-        this.questionMove.setDelay(Duration.millis(QUESTION_MILLIS));
+        // v1 QUESTION_LENGTH: the question stays this long, then moves in half that time.
+        double questionMillis = context.settings().questionLength().toMillis();
+        this.questionMove = context.scope().animate(new TranslateTransition(Duration.millis(questionMillis / 2)));
+        this.questionMove.setDelay(Duration.millis(questionMillis));
         this.zoomMove = new TranslateTransition(Duration.millis(ZOOM_MILLIS));
         this.zoomScale = new ScaleTransition(Duration.millis(ZOOM_MILLIS));
         this.zoom = context.scope().animate(new ParallelTransition(zoomMove, zoomScale));
@@ -199,7 +197,8 @@ final class WhereIsItBoard {
         ((FadeTransition) fade.getChildren().get(1)).setNode(card.error());
         Optional<String> sound = round.sound();
         fade.setOnFinished(event -> {
-            if (QUESTION_REASKED_ON_FAIL) {
+            // v1 QUESTION_REASKED_ON_FAIL: the question is said again after a wrong card.
+            if (context.settings().questionReaskedOnFail()) {
                 sound.ifPresent(context.audio()::play);
             }
         });

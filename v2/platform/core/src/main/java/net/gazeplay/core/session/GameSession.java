@@ -52,6 +52,8 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final SessionStats stats = new SessionStats();
     private final RandomGenerator random;
     private final GazeInteractions gaze = new SessionGaze();
+    private final SceneKeyboard keyboard;
+    private java.util.Set<javafx.scene.input.KeyCode> reservedKeys = java.util.Set.of();
     private final java.nio.file.Path filesDirectory;
     private final java.util.Map<String, net.gazeplay.core.media.UserImageLibrary> userImages = new java.util.HashMap<>();
     private WeakReference<Game<?>> game = new WeakReference<>(null);
@@ -91,6 +93,15 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.translations = BundleTranslations.forGame(loader, settings.locale(), descriptor.resourceRoots());
         this.random = new SplittableRandom(seed);
         this.filesDirectory = filesDirectory;
+        this.keyboard = new SceneKeyboard(root, scope, () -> reservedKeys);
+    }
+
+    /**
+     * The application's quit key ({@code QUIT_KEY}): never delivered to the game by {@link #keyboard()}. Call before
+     * {@link #start()}.
+     */
+    public void setQuitKey(javafx.scene.input.KeyCode quitKey) {
+        this.reservedKeys = java.util.Set.of(Objects.requireNonNull(quitKey, "quitKey"));
     }
 
     /** Instantiates the game and calls {@link Game#start}. JavaFX thread. */
@@ -138,6 +149,11 @@ public final class GameSession implements GameContext, AutoCloseable {
     @Override
     public GazeInteractions gaze() {
         return gaze;
+    }
+
+    @Override
+    public net.gazeplay.sdk.Keyboard keyboard() {
+        return keyboard;
     }
 
     @Override

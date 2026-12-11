@@ -8,7 +8,8 @@ import net.gazeplay.sdk.GazePlayGame;
 /**
  * Memory with numbers (v1 {@code MemoryNumbers}): {@link MemoryGame} with pictures of the digits 0 to 9.
  */
-@GazePlayGame(id = "memory-numbers", legacyName = "MemoryNumbers", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "memory-numbers", legacyName = "MemoryNumbers",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS, GameCategory.LITERACY},
     variants = MemoryVariant.class, sharesResourcesWith = "memory")
 public final class MemoryNumbersGame implements Game<MemoryVariant> {
 

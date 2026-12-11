@@ -31,6 +31,14 @@
 .tile:hover {
     -fx-background-color: #2a3346;
 }
+/* Selected group of variants (v1 tab): not selectable, highlighted. */
+.tile.selected, .tile.selected:hover {
+    -fx-background-color: #2f5d9e;
+    -fx-cursor: default;
+    -fx-border-color: #9ecbff;
+    -fx-border-width: 3;
+    -fx-border-radius: 16;
+}
 .tile-label {
     -fx-font-size: 22px;
     -fx-text-alignment: center;

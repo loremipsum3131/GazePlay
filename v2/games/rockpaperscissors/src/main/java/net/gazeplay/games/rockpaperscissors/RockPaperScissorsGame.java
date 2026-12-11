@@ -10,7 +10,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * computer, whose sign is shown beforehand or hidden. Gameplay identical to v1 ({@code rockPaperScissors}).
  * The v1 categories were selection, logic and maths; the menu shows the first one.
  */
-@GazePlayGame(id = "rockpaperscissors", legacyName = "RockPaperScissors", category = GameCategory.SELECTION,
+@GazePlayGame(id = "rockpaperscissors", legacyName = "RockPaperScissors",
+    category = {GameCategory.SELECTION, GameCategory.LOGIC_MATHS},
     variants = RockPaperScissorsVariant.class)
 public final class RockPaperScissorsGame implements Game<RockPaperScissorsVariant> {
 
