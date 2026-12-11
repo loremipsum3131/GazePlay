@@ -1,0 +1,189 @@
+package net.gazeplay.core.stats;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class StatsDirectoryTest {
+
+    @TempDir
+    Path temp;
+
+    private Path statistics() {
+        return temp.resolve("GazePlay").resolve("statistics");
+    }
+
+    private Path copyV1File() throws IOException {
+        Path day = statistics().resolve("creampie").resolve("2024-03-05");
+        Files.createDirectories(day);
+        Path file = day.resolve("2024-03-05-10-15-30-replayData.json");
+        try (InputStream in = Objects.requireNonNull(
+            getClass().getResourceAsStream("2024-03-05-10-15-30-replayData.json"))) {
+            Files.copy(in, file);
+        }
+        // v1 images next to it: exported and deleted, never read.
+        Files.write(day.resolve("2024-03-05-10-15-30-heatmap.png"), new byte[] {1, 2, 3});
+        return file;
+    }
+
+    @Test
+    void theDefaultDirectoryIsTheV1One() {
+        assertThat(StatsDirectory.defaultDirectory(Path.of("/home/u"))).isEqualTo(Path.of("/home/u/GazePlay/statistics"));
+    }
+
+    @Test
+    void savesUnderTheV1NameAndDay() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        Path file = directory.save(SessionFormatTest.sample());
+        assertThat(file).isEqualTo(statistics().resolve("ColoredBubbles/2026-12-11/2026-12-11-14-03-05-session.json"));
+        assertThat(Files.readString(file, StandardCharsets.UTF_8)).startsWith("{\"format\":\"gazeplay-stats\"");
+        // A second game in the same second gets its own file; no temporary file is left.
+        Path second = directory.save(SessionFormatTest.sample());
+        assertThat(second.getFileName()).hasToString("2026-12-11-14-03-05-1-session.json");
+        try (Stream<Path> files = Files.list(file.getParent())) {
+            assertThat(files).hasSize(2);
+        }
+    }
+
+    @Test
+    void aGameWithoutV1NameUsesItsId() throws IOException {
+        SessionRecord sample = SessionFormatTest.sample();
+        SessionRecord v2Only = new SessionRecord(2, "new-game", "", "", 1, sample.start(), sample.end(), 0, 0,
+            0, 0, 0, List.of(), new GazeTrace());
+        assertThat(StatsDirectory.folderName(v2Only)).isEqualTo("new-game");
+        SessionRecord strange = new SessionRecord(2, "odd", "../../etc", "", 1, sample.start(), sample.end(), 0, 0,
+            0, 0, 0, List.of(), new GazeTrace());
+        assertThat(StatsDirectory.folderName(strange)).isEqualTo("odd");
+    }
+
+    @Test
+    void listsV1AndV2GamesMostRecentFirstAndSkipsBrokenFiles() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        directory.save(SessionFormatTest.sample());
+        copyV1File();
+        Path day = statistics().resolve("Ninja").resolve("2025-01-01");
+        Files.createDirectories(day);
+        Files.writeString(day.resolve("2025-01-01-10-00-00-session.json"), "{\"format\":\"gazeplay-stats\",\"vers");
+        Files.write(day.resolve("2025-01-01-11-00-00-session.json"), new byte[] {(byte) 0xff, (byte) 0xfe, '{'});
+        Files.writeString(day.resolve("notes.json"), "{}");
+        // Too large: never read (sparse file, nothing written to disk).
+        try (RandomAccessFile huge = new RandomAccessFile(day.resolve("2025-01-01-12-00-00-replayData.json").toFile(), "rw")) {
+            huge.setLength(StatsDirectory.MAX_FILE_BYTES + 1);
+        }
+
+        List<StatsDirectory.StoredSession> sessions = directory.list();
+        assertThat(sessions).extracting(s -> s.summary().gameName()).containsExactly("ColoredBubbles", "Creampie");
+        assertThat(sessions.get(1).summary().formatVersion()).isEqualTo(1);
+        assertThat(sessions.get(1).summary().trace().size()).isZero();
+
+        SessionRecord full = directory.load(sessions.get(1).file());
+        assertThat(full.trace().size()).isEqualTo(4);
+    }
+
+    @Test
+    void anEmptyOrMissingDirectoryHasNoGames() {
+        assertThat(new StatsDirectory(statistics()).list()).isEmpty();
+    }
+
+    @Test
+    void readsNothingOutsideTheDirectory() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        Path outside = temp.resolve("2024-03-05-10-15-30-replayData.json");
+        Files.writeString(outside, "{}");
+        assertThatThrownBy(() -> directory.load(outside)).hasMessageContaining("Outside");
+        assertThatThrownBy(() -> directory.load(statistics().resolve("../2024-03-05-10-15-30-replayData.json")))
+            .hasMessageContaining("Outside");
+    }
+
+    @Test
+    void neverFollowsSymbolicLinks() throws IOException {
+        Path secret = temp.resolve("secret");
+        Files.createDirectories(secret.resolve("2024-03-05"));
+        try (InputStream in = Objects.requireNonNull(
+            getClass().getResourceAsStream("2024-03-05-10-15-30-replayData.json"))) {
+            Files.copy(in, secret.resolve("2024-03-05/2024-03-05-10-15-30-replayData.json"));
+        }
+        Files.createDirectories(statistics());
+        Path link;
+        try {
+            link = Files.createSymbolicLink(statistics().resolve("linked"), secret);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+        StatsDirectory directory = new StatsDirectory(statistics());
+        assertThat(directory.list()).isEmpty();
+        assertThatThrownBy(() -> directory.load(link.resolve("2024-03-05/2024-03-05-10-15-30-replayData.json")))
+            .hasMessageContaining("link");
+        assertThat(directory.deleteAll()).isEqualTo(1);
+        assertThat(secret.resolve("2024-03-05/2024-03-05-10-15-30-replayData.json")).exists();
+    }
+
+    @Test
+    void exportsEveryFileIntoAZip() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        directory.save(SessionFormatTest.sample());
+        copyV1File();
+        Path zip = temp.resolve("export").resolve("stats.zip");
+        Files.createDirectories(zip.getParent());
+        Files.writeString(zip, "replaced");
+        assertThat(directory.exportZip(zip)).isEqualTo(3);
+        List<String> names = new ArrayList<>();
+        try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip), StandardCharsets.UTF_8)) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                names.add(entry.getName());
+            }
+        }
+        assertThat(names).containsExactlyInAnyOrder(
+            "statistics/ColoredBubbles/2026-12-11/2026-12-11-14-03-05-session.json",
+            "statistics/creampie/2024-03-05/2024-03-05-10-15-30-replayData.json",
+            "statistics/creampie/2024-03-05/2024-03-05-10-15-30-heatmap.png");
+        try (Stream<Path> files = Files.list(zip.getParent())) {
+            assertThat(files).containsExactly(zip);
+        }
+        assertThatThrownBy(() -> directory.exportZip(statistics().resolve("inside.zip")))
+            .hasMessageContaining("inside");
+    }
+
+    @Test
+    void deletesEverythingButTheDirectory() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        directory.save(SessionFormatTest.sample());
+        copyV1File();
+        assertThat(directory.deleteAll()).isEqualTo(3);
+        try (Stream<Path> files = Files.list(statistics())) {
+            assertThat(files).isEmpty();
+        }
+        assertThat(directory.list()).isEmpty();
+        assertThat(new StatsDirectory(temp.resolve("none")).deleteAll()).isZero();
+    }
+
+    @Test
+    void theServiceRunsEverythingInOrderOffTheCallingThread() throws Exception {
+        StatsService service = new StatsService(new StatsDirectory(statistics()));
+        Path saved = service.save(SessionFormatTest.sample()).get(10, TimeUnit.SECONDS);
+        assertThat(service.list().get(10, TimeUnit.SECONDS)).extracting(StatsDirectory.StoredSession::file)
+            .containsExactly(saved);
+        assertThat(service.load(saved).get(10, TimeUnit.SECONDS).trace().size()).isEqualTo(3);
+        assertThat(service.submit(() -> Thread.currentThread().getName()).get(10, TimeUnit.SECONDS))
+            .isEqualTo("gazeplay-statistics");
+        assertThat(service.deleteAll().get(10, TimeUnit.SECONDS)).isEqualTo(1);
+        service.close();
+        assertThat(service.list()).isCompletedExceptionally();
+    }
+}

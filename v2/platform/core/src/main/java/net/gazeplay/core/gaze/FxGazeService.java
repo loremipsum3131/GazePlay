@@ -62,6 +62,7 @@ public final class FxGazeService implements AutoCloseable {
         }
     };
     private int mouseRegistrations;
+    private final List<SampleRecording> recordings = new ArrayList<>();
     private GazeSample lastTrackerSample;
     private java.util.concurrent.ExecutorService trackerControl;
 
@@ -184,9 +185,40 @@ public final class FxGazeService implements AutoCloseable {
         return new BothRegistrations(mouse, trackerDispatcher.register(new NodeGazeTarget(node), listener));
     }
 
-    /** Registered targets, for leak checks: 0 once every game resource is released. */
+    /** Where a recorded sample comes from. */
+    public enum Channel {
+        /** The eye tracker, once per frame. */
+        EYE_TRACKER,
+        /** The pointer moving over the recorded node (mouse, or a program driving the cursor from the eyes). */
+        POINTER
+    }
+
+    /** Receives the samples of a recording, on the JavaFX thread. */
+    @FunctionalInterface
+    public interface SampleListener {
+        void onSample(Channel channel, GazeSample sample);
+    }
+
+    /**
+     * Records the raw positions seen during a game (statistics, ADR-0011): every eye-tracker sample, after it
+     * has been dispatched to the targets, and every pointer move over {@code node} (an event filter: moves
+     * consumed by the game are seen too). Read only: nothing the listener does changes what the targets
+     * receive, and its errors are logged once, never propagated.
+     *
+     * @return closing it stops the recording
+     */
+    public GazeRegistration record(Node node, SampleListener listener) {
+        Objects.requireNonNull(listener, "listener");
+        SampleRecording recording = new SampleRecording(node, listener);
+        recordings.add(recording);
+        node.addEventFilter(MouseEvent.MOUSE_MOVED, recording.pointer);
+        node.addEventFilter(MouseEvent.MOUSE_DRAGGED, recording.pointer);
+        return recording::close;
+    }
+
+    /** Registered targets and recordings, for leak checks: 0 once every game resource is released. */
     public int registeredCount() {
-        return trackerDispatcher.registeredCount() + mouseRegistrations;
+        return trackerDispatcher.registeredCount() + mouseRegistrations + recordings.size();
     }
 
     void onFrame(long now) {
@@ -195,6 +227,13 @@ public final class FxGazeService implements AutoCloseable {
             lastTrackerSample = sample;
         }
         trackerDispatcher.dispatchAll(samples);
+        if (!recordings.isEmpty() && !samples.isEmpty()) {
+            for (SampleRecording recording : new ArrayList<>(recordings)) {
+                for (GazeSample sample : samples) {
+                    recording.deliver(Channel.EYE_TRACKER, sample);
+                }
+            }
+        }
         for (DwellBinding binding : new ArrayList<>(dwells)) {
             if (!binding.closed && !binding.armed) {
                 if (gazeOrPointerOn(binding.node)) {
@@ -270,6 +309,45 @@ public final class FxGazeService implements AutoCloseable {
                 node.removeEventHandler(MouseEvent.MOUSE_DRAGGED, moved);
                 node.removeEventHandler(MouseEvent.MOUSE_EXITED, exited);
                 mouseRegistrations--;
+            }
+        }
+    }
+
+    /** A {@link #record} registration. */
+    private final class SampleRecording {
+        private final Node node;
+        private final SampleListener listener;
+        private final EventHandler<MouseEvent> pointer;
+        private boolean failed;
+        private boolean closed;
+
+        private SampleRecording(Node node, SampleListener listener) {
+            this.node = node;
+            this.listener = listener;
+            this.pointer = event -> deliver(Channel.POINTER,
+                GazeSample.at(event.getScreenX(), event.getScreenY(), System.nanoTime(), MouseGazeSource.ID));
+        }
+
+        private void deliver(Channel channel, GazeSample sample) {
+            if (closed) {
+                return;
+            }
+            try {
+                listener.onSample(channel, sample);
+            } catch (RuntimeException e) {
+                if (!failed) {
+                    failed = true;
+                    log.error("Error while recording gaze samples (further errors are not logged)", e);
+                }
+            }
+        }
+
+        private void close() {
+            if (!closed) {
+                closed = true;
+                node.removeEventFilter(MouseEvent.MOUSE_MOVED, pointer);
+                node.removeEventFilter(MouseEvent.MOUSE_DRAGGED, pointer);
+                recordings.remove(this);
             }
         }
     }
