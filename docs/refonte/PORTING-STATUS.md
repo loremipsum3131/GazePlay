@@ -34,12 +34,12 @@
 | `ladder` | Ladder | 5 | 435 | 0.0 |  | legacy |
 | `literacy` | Letters | 6 | 635 | 1.2 |  | **porté** (`v2/games/literacy`, 2x2 à 3x3, voix française ou anglaise) ; écarts : `QUESTION_LENGTH` fixé à 5 s (défaut v1, réglage absent du SDK), catégorie unique ; vignette 376 → 24 Ko, sons inchangés (1,26 Mo, déjà compressés) |
 | `magiccards` | MagicCards | 6 | 543 | 4.7 |  | **porté** (`v2/games/magiccards`, grilles 2x2 à 3x3, images de `images/magiccards` ou par défaut) ; écarts : couleur de jauge non lue, score affiché et limiteur v1 non portés ; ressources 483 → 144 Ko |
-| `magicpotions` | Potions | 8 | 702 | 6.9 |  | legacy |
+| `magicpotions` | Potions | 8 | 702 | 6.9 |  | **porté** (`v2/games/magicpotions`) ; incohérence v1 conservée : pendant un versement, la souris est bloquée mais pas le tracker ; limiteur v1 non porté ; ressources 3,25 → 0,50 Mo |
 | `math101` | Math101: Addition, Math101: All operations, Math101: Division, Math101: Multiplication, Math101: Substraction | 18 | 1035 | 5.8 |  | legacy |
 | `memory` | Memory, MemoryLetters, MemoryNumbers, OpenMemory, OpenMemoryLetters, OpenMemoryNumbers | 15 | 1095 | 0.5 |  | **porté** (`v2/games/memory` : 6 jeux, une classe commune comme en v1, 6 variantes) ; écarts : niveau dynamique de Memory chiffres plafonné à 10 (la v1 levait une exception au niveau 11), limiteur v1 non porté, catégorie unique ; ressources 2,80 → 0,82 Mo |
 | `moles` | WhacAMole | 7 | 685 | 0.3 |  | **porté** (`v2/games/moles`, variantes BIBOULE et USERP) ; écarts : limiteur et zones d'intérêt (AOI) v1 non portés, couleur de jauge non lue, jauge « fantôme » v1 (taupe tapée à sa sortie suivante sans regard) supprimée ; ressources 306 → 163 Ko (WAV non convertis) |
 | `ninja` | Ninja | 7 | 604 | 0.1 |  | **porté** (`v2/games/ninja`, 10 variantes) ; écarts : bug v1 de `DYNAMIC_HORIZONTAL` corrigé (la cible sortait sous l'écran dans ~40 % des cas en 1920×1080 : ordonnée lue sur `layoutX`), limiteur v1 non porté, jauge sans les réglages de couleur/taille ; son 157 → 12 Ko, vignette 133 → 21 Ko |
-| `opinions` | Opinions | 6 | 330 | 5.2 | vide | legacy |
+| `opinions` | Opinions | 6 | 330 | 5.2 | vide | **porté** (`v2/games/opinions`, 5 variantes) ; bug v1 conservé (la manche compte les tirages d'image, pas les réponses) ; 4,4 Mo d'images v1 jamais utilisées non copiées ; ressources 5,3 Mo → 245 Ko |
 | `order` | Order | 6 | 378 | 0.0 |  | legacy |
 | `pet` | Pet | 5 | 1146 | 2.3 |  | legacy |
 | `pianosight` | Piano | 9 | 913 | 0.5 | vide | legacy |
@@ -58,6 +58,6 @@
 | `surviveAgainstRobots` | SurviveAgainstRobots, SurviveAgainstRobotsMouse | 16 | 1817 | 0.5 |  | legacy |
 | `ticTacToe` | TicTacToe | 6 | 675 | 0.0 |  | legacy |
 | `trainSwitches` | TrainSwitches | 10 | 1243 | 3.1 |  | legacy |
-| `whereisit` | FindTheOddOneOut, WhereIsIt, WhereIsTheAnimal, WhereIsTheColor, WhereIsTheFlag, WhereIsTheLetter, WhereIsTheNumber, WhereIsTheShape, WhereIsTheSound | 33 | 2155 | 4.2 |  | legacy |
+| `whereisit` | FindTheOddOneOut, WhereIsIt, WhereIsTheAnimal, WhereIsTheColor, WhereIsTheFlag, WhereIsTheLetter, WhereIsTheNumber, WhereIsTheShape, WhereIsTheSound | 33 | 2155 | 4.2 |  | **8 jeux portés sur 9** (`v2/games/whereisit` : animal, couleur, drapeau, lettre, nombre, forme, son, intrus) ; **WhereIsIt personnalisé reste sur le pont 1.x** (le SDK ne lit pas `WHERE_IS_IT_DIR` ni ses sous-dossiers, `questions.csv` et sons) ; plantages v1 corrigés (CSV des formes, test du chi² au-delà de 32 bonnes réponses, « greater flamingo », image WebP) ; `QUESTION_LENGTH` et `QUESTION_REASKED_ON_FAIL` aux valeurs v1 ; ressources 189,7 → 94,3 Mo |
 
 Total : 53 packages, 452 fichiers, 45048 lignes.
