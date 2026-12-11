@@ -25,14 +25,15 @@ Aucun changement ne doit casser un dispositif qui fonctionne en v1 : **Tobii Str
   - `gazeplay-core` : application (menu, réglages, stats, lancement), catalogue généré au build.
   - `gazeplay-games` : les jeux (`net.gazeplay.games.<jeu>`), ressources dans `src/main/resources/data/<jeu>`.
   - `gazeplay-melordi`, `gazeplay-picto-pick`, `gazeplay-side-projects`, `gazeplay-api`, `old-website` : annexes ou morts (voir AUDIT §7).
-- **v2 (cible)** : `build-logic/`, `platform/*`, `app/`, `games/<id>/`, v1 déplacée sous `legacy/`. Vérifie ce qui existe réellement (`ls`) avant d'agir : la structure évolue phase par phase.
+- **v2 (en construction)** : build Gradle **autonome dans `v2/`** (ADR-0009) — Gradle 9.9.4, Kotlin DSL, Java 25 (toolchain auto-provisionnée), `v2/build-logic/` (conventions), `v2/gradle/libs.versions.toml`, `v2/platform/*`, puis `v2/app/`, `v2/games/<id>/`. Toutes les commandes v2 se lancent depuis `v2/`. Vérifie ce qui existe réellement (`ls v2 v2/platform`) avant d'agir.
 
 ## Commandes
 
 Voir le skill `build` pour le détail par OS. Essentiel :
 
 ```bash
-./gradlew check                         # build + tests + qualité (v2) ; en v1 ajouter -x spotbugsMain si trop lent
+cd v2 && ./gradlew check                # v2 : compilation stricte (-Werror, Error Prone), tests, Spotless, JaCoCo
+./gradlew compileJava -x spotbugsMain   # v1 (racine) ; tests v1 : échecs connus, voir AUDIT §5 bis
 ./gradlew :<module>:test --tests '*Nom*'
 ./gradlew run                           # v1 ; en v2 : ./gradlew :app:run --args="--game <id>"
 python3 -I scripts/assets/audit.py <dossier> --repo .   # audit de poids des ressources
@@ -49,7 +50,8 @@ Tests UI JavaFX en environnement sans écran : `xvfb-run` ou `-Dprism.order=sw -
 - **Jeux v2** : un jeu ne dépend que de `platform/sdk` ; aucun code spécifique à un jeu dans `app` ou `platform` (fini les `if (nameCode.equals(...))`).
 - **Erreurs** : pas de `catch` vide, pas de `printStackTrace`, pas de `System.out` → SLF4J. Un tracker absent ou défaillant se signale à l'utilisateur, ne fait pas planter l'application.
 - **Sécurité** : `ProcessBuilder` avec liste d'arguments (jamais `Runtime.exec(String)`), `Desktop.open` pour ouvrir un dossier, chemins normalisés et confinés au dossier GazePlay, pas de `chmod 777`, tout téléchargement au build vérifié par SHA-256, versions de dépendances figées (pas de `+`), pas de `jcenter`/`mavenLocal`. Les statistiques de regard sont des données personnelles sensibles : rien ne sort de la machine sans consentement.
-- **Tests** : toute logique pure nouvelle ou modifiée est testée (JUnit 5, AssertJ) ; JUnit 4 et JMockit ne sont plus utilisés dans le nouveau code.
+- **Tests** : toute logique pure nouvelle ou modifiée est testée (JUnit 6, AssertJ) ; JUnit 4 et JMockit ne sont plus utilisés dans le nouveau code. Les tests ne lisent ni n'écrivent jamais le vrai `~/GazePlay` (`user.home` est redirigé par le build ; ne pas contourner).
+- **Dépendances v2** : versions uniquement dans `v2/gradle/libs.versions.toml` ; après tout ajout ou mise à jour, régénérer `v2/gradle/verification-metadata.xml` (`./gradlew --refresh-dependencies --write-verification-metadata sha256 check help`) et **relire le diff** de ce fichier avant de committer.
 - **Données utilisateur** : `~/GazePlay/` (config `GazePlay.properties`, `profiles/`, statistiques) doit rester lisible par chaque nouvelle version ; toute migration est automatique, sauvegardée (`.bak`) et testée.
 
 ## Méthode de travail

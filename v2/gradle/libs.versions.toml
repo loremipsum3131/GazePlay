@@ -1,0 +1,33 @@
+# Single source of truth for every version used by the v2 build (ADR-0009).
+# No dynamic versions ("+", "latest"): every upgrade is an explicit, reviewed change.
+
+[versions]
+java = "25"
+javafx = "25.0.5.1"
+junit = "6.1.3"
+assertj = "3.27.7"
+slf4j = "2.0.20"
+logback = "1.6.8"
+picocli = "4.7.7"
+gson = "2.15.0"
+spotless = "8.12.0"
+javafx-plugin = "0.1.0"
+errorprone = "2.53.0"
+errorprone-plugin = "5.2.0"
+foojay = "1.0.0"
+
+[libraries]
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+
+# Gradle plugins used by build-logic (declared as libraries so convention plugins can apply them)
+spotless-gradle = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+javafx-gradle = { module = "org.openjfx:javafx-plugin", version.ref = "javafx-plugin" }
+errorprone-gradle = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-plugin" }

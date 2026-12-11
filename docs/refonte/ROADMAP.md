@@ -58,10 +58,10 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 1 — Nouveau socle de build
 
-- ☐ Build autonome `v2/` (ADR-0009) : Gradle 9.9.4 + Kotlin DSL, `v2/gradle/libs.versions.toml`, `v2/build-logic/` (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
-- ☐ Java 25 LTS (toolchain auto-provisionnée) + JavaFX 25.0.x (ADR-0001) ; Spotless (format), Error Prone ou PMD bloquant sur le nouveau code, JaCoCo
-- ☐ `gradle/verification-metadata.xml`, configuration cache, build cache
-- ☐ Squelettes vides `platform/*`, `app`, `games/` + règles de dépendance vérifiées
+- ◐ Build autonome `v2/` (ADR-0009) : Gradle 9.9.4 (wrapper avec SHA-256) + Kotlin DSL, `v2/gradle/libs.versions.toml`, `v2/build-logic/` — conventions `gazeplay.java-conventions` et `gazeplay.javafx-conventions` en place ; `gazeplay.game` et `gazeplay.packaging` à venir (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
+- ☑ Java 25 LTS (toolchain auto-provisionnée, `-Xlint:all -Werror`, Error Prone, Spotless, JaCoCo) + JavaFX 25.0.5.1 au catalogue (ADR-0001) ; Spotless (format), Error Prone ou PMD bloquant sur le nouveau code, JaCoCo
+- ☑ `v2/gradle/verification-metadata.xml` (SHA-256 de 163 composants, vérifié à froid), configuration cache, build cache, dépôts centralisés (`FAIL_ON_PROJECT_REPOS`)
+- ◐ Squelette `platform/gaze-api` ; inclusion automatique de `games/*` ; `app`, `sdk`, `core` et règles de dépendance vérifiées à venir
 - ☐ Packaging `jlink` + `jpackage` sur les 3 OS (d'abord en empaquetant l'app v1), matrice CI, artefacts
 - ☐ Signature Windows / notarisation macOS dans `release.yml` (secrets à fournir)
 
@@ -69,12 +69,13 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 2 — Plateforme regard
 
-- ☐ `gaze-api` : `GazeSample`, `GazeSource` SPI, `GazePipeline` (coalescence par frame), `HitTester`, `DwellDetector`, détection de tracker figé
+- ☑ `gaze-api` : `GazeSample`, `ScreenGeometry` (multi-écran), SPI `GazeSource`, `LatestSampleBuffer` (coalescence), `GazeDispatcher` (entrée/déplacement/sortie, cibles inactives, désinscription, perte prolongée du regard), `DwellDetector`, `FrozenTrackerDetector` — 22 tests, 92 % lignes / 86 % branches
+- ☐ Boucle par frame (`GazePipeline` JavaFX) : en phase 3 avec le SDK
 - ☐ `gaze-mouse` (tous OS)
 - ☐ `gaze-tobii` backend **JNI** (lib existante, sortie de jitpack) — parité stricte avec v1
 - ☐ `gaze-eyetribe` (si conservé)
 - ☐ `sdk-testkit` : `GazeSimulator`, `GazeSourceContractTest`
-- ☐ Tests unitaires des invariants GAZE-COMPAT §2
+- ◐ Tests unitaires des invariants GAZE-COMPAT §2 : invariants 1, 2, 3, 4, 6 couverts ; 5 (absence de tracker) et 7 (configuration) avec les sources et `core`
 - ☐ `gaze-tobii` backend **FFM** derrière `--tracker tobii --tobii-backend ffm`
 - ☐ Validation matérielle Windows + Linux (protocole GAZE-COMPAT §4)
 
