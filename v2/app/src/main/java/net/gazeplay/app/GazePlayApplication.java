@@ -104,6 +104,7 @@ public final class GazePlayApplication extends Application {
         FxGazeService screenGaze = new FxGazeService(GazeSources.forSetting(trackerSetting(settings, launch), screen));
         gaze = screenGaze;
         screenGaze.start();
+        screenGaze.watchPointer(scene);
         ProfileScreen profiles = new ProfileScreen(screenGaze, settings, texts(settings));
         root.getChildren().setAll(profiles.view(defaultChoice, choices, chosen -> {
             profiles.close();
@@ -142,6 +143,7 @@ public final class GazePlayApplication extends Application {
             }
             gaze = new FxGazeService(GazeSources.forSetting(trackerSetting, screen));
             gaze.start();
+            gaze.watchPointer(root.getScene());
         }
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
         settingsService = new SettingsService(profile,

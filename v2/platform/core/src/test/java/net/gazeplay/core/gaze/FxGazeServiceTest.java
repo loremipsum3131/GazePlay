@@ -38,6 +38,7 @@ class FxGazeServiceTest {
             stage.show();
             service = new FxGazeService(Optional.of(tracker));
             service.start();
+            service.watchPointer(stage.getScene());
         });
     }
 
@@ -152,6 +153,22 @@ class FxGazeServiceTest {
         movePointer(target, 200, 200);
         TimeUnit.MILLISECONDS.sleep(600);
         assertThat(fired).as("left and came back").hasValue(1);
+    }
+
+    /** A pointer jumping in one move from outside into a new tile (Eye Control, switch scanning): it fills. */
+    @Test
+    @Tag("pointer")
+    void dwellArmedAfterLeaveAcceptsAPointerJumpingIntoTheTile() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        movePointer(target.getParent(), 480, 320); // known position, off the target
+        TimeUnit.MILLISECONDS.sleep(200);
+        FxToolkit.run(() -> service.registerDwellArmedAfterLeave(target, DwellSpec.of(Duration.ofMillis(200)),
+            fired::incrementAndGet));
+        TimeUnit.MILLISECONDS.sleep(200);
+        movePointer(target, 200, 200); // a single jump into the target
+        TimeUnit.MILLISECONDS.sleep(700);
+
+        assertThat(fired).hasValue(1);
     }
 
     /** v1 mouse rule (JavaFX picking): a node covered by another one is not entered by the mouse. */

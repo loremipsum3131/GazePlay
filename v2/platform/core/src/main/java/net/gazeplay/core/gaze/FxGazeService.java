@@ -69,6 +69,13 @@ public final class FxGazeService implements AutoCloseable {
         pointerX = event.getScreenX();
         pointerY = event.getScreenY();
         pointerMovedAt = System.nanoTime();
+        // Evaluated at each move, not once per frame: a pointer jumping into a tile within a frame (Eye Control,
+        // switch scanning, TD Control) was off it just before, which arms it.
+        for (DwellBinding binding : new ArrayList<>(dwells)) {
+            if (!binding.closed && !binding.mouseArmed && binding.pointerOff(event.getScreenX(), event.getScreenY())) {
+                binding.mouseArmed = true;
+            }
+        }
     };
     private double pointerX;
     private double pointerY;
@@ -233,6 +240,18 @@ public final class FxGazeService implements AutoCloseable {
         }
     }
 
+    /**
+     * Follows the real pointer moves of {@code scene}, so that the position of the pointer before a screen
+     * appears is known (a tile reached by a single jump of the pointer is then armed). The application calls it
+     * once for its window; tiles call it too. JavaFX thread.
+     */
+    public void watchPointer(javafx.scene.Scene scene) {
+        if (watchedScenes.putIfAbsent(scene, Boolean.TRUE) == null) {
+            scene.addEventFilter(MouseEvent.MOUSE_MOVED, pointerWatcher);
+            scene.addEventFilter(MouseEvent.MOUSE_DRAGGED, pointerWatcher);
+        }
+    }
+
     private boolean gazeOn(Node node) {
         GazeSample gazeSample = lastTrackerSample;
         return gazeSample != null && gazeSample.valid()
@@ -250,12 +269,10 @@ public final class FxGazeService implements AutoCloseable {
         if (scene == null) {
             return;
         }
-        if (watchedScenes.putIfAbsent(scene, Boolean.TRUE) == null) {
-            scene.addEventFilter(MouseEvent.MOUSE_MOVED, pointerWatcher);
-            scene.addEventFilter(MouseEvent.MOUSE_DRAGGED, pointerWatcher);
-        }
-        if (pointerMovedAt != Long.MIN_VALUE && pointerMovedAt > binding.createdAt
-            && !new NodeGazeTarget(binding.node).contains(pointerX, pointerY)) {
+        watchPointer(scene);
+        // The last position seen from a real pointer event: off the node, the pointer is not resting on it.
+        // A pointer resting on the node (the case this guards against) keeps it disarmed until it moves off.
+        if (pointerMovedAt != Long.MIN_VALUE && binding.pointerOff(pointerX, pointerY)) {
             binding.mouseArmed = true;
         }
     }
@@ -263,6 +280,11 @@ public final class FxGazeService implements AutoCloseable {
     @Override
     public void close() {
         frame.stop();
+        watchedScenes.keySet().forEach(scene -> {
+            scene.removeEventFilter(MouseEvent.MOUSE_MOVED, pointerWatcher);
+            scene.removeEventFilter(MouseEvent.MOUSE_DRAGGED, pointerWatcher);
+        });
+        watchedScenes.clear();
         if (trackerControl != null) {
             trackerControl.shutdown();
         }
@@ -328,9 +350,13 @@ public final class FxGazeService implements AutoCloseable {
         private BothRegistrations registrations;
         private boolean trackerArmed;
         private boolean mouseArmed;
-        private final long createdAt = System.nanoTime();
         private long offSince = Long.MIN_VALUE;
         private boolean closed;
+
+        /** Whether the screen point is outside the node (a node not in a scene: unknown, not off). */
+        private boolean pointerOff(double screenX, double screenY) {
+            return node.getScene() != null && !new NodeGazeTarget(node).contains(screenX, screenY);
+        }
 
         private DwellBinding(DwellDetector detector, Node node, boolean armed) {
             this.detector = detector;
