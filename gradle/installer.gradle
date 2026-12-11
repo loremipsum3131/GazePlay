@@ -1,3 +1,6 @@
+// InnoSetup image pinned by digest (amake/innosetup:latest as of 2026-12-11).
+def innoSetupImage = 'amake/innosetup@sha256:26a5d82c288fb243aacb5919e528fe3a35a11ec510cbcd79131b32d2c28a2d19'
+
 // -----------------------------------  Windows 64 bits  ---------------------------------------------------------- //
 
 task generateWindowsInstaller(dependsOn: ['unzipDistribution', 'prepareInnoSetupFiles'], group: 'distribution') {
@@ -19,7 +22,7 @@ task generateWindowsInstallerInDocker(dependsOn: ['unzipDistribution', 'prepareI
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setup.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setup.iss"
         }
 
     }
@@ -65,8 +68,8 @@ task prepareInnoSetupFiles(group: 'distribution') {
 task unzipDistribution(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-windows-x64-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }
 
 // -----------------------------------  Windows 32 bits  ---------------------------------------------------------- //
@@ -90,7 +93,7 @@ task generateWindowsInstallerInDockerx32(dependsOn: ['unzipDistributionx32','pre
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setupx32.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setupx32.iss"
         }
     }
 }
@@ -135,8 +138,8 @@ task prepareInnoSetupFilesx32(group: 'distribution') {
 task unzipDistributionx32(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-windows-x32-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }
 
 // -----------------------------------  Windows AFSR 64 bits  ---------------------------------------------------------- //
@@ -160,7 +163,7 @@ task generateWindowsAfsrInstallerInDocker(dependsOn: ['unzipAfsrDistribution', '
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setupAfsr.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setupAfsr.iss"
         }
 
     }
@@ -206,8 +209,8 @@ task prepareInnoSetupFilesAfsr(group: 'distribution') {
 task unzipAfsrDistribution(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-afsr-windows-x64-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }
 
 // -----------------------------------  Windows AFSR 32 bits  ---------------------------------------------------------- //
@@ -231,7 +234,7 @@ task generateWindowsAfsrInstallerInDockerx32(dependsOn: ['unzipAfsrDistributionx
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setupAfsrx32.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setupAfsrx32.iss"
         }
     }
 }
@@ -276,8 +279,8 @@ task prepareInnoSetupFilesAfsrx32(group: 'distribution') {
 task unzipAfsrDistributionx32(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-afsr-windows-x32-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }
 
 // -----------------------------------  Windows Bera 64 bits  ---------------------------------------------------------- //
@@ -301,7 +304,7 @@ task generateWindowsBeraInstallerInDocker(dependsOn: ['unzipBeraDistribution', '
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setupBera.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setupBera.iss"
         }
 
     }
@@ -347,8 +350,8 @@ task prepareInnoSetupFilesBera(group: 'distribution') {
 task unzipBeraDistribution(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-bera-windows-x64-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }
 
 // -----------------------------------  Windows Bera 32 bits  ---------------------------------------------------------- //
@@ -372,7 +375,7 @@ task generateWindowsBeraInstallerInDockerx32(dependsOn: ['unzipBeraDistributionx
     doLast {
         exec {
             workingDir rootDir
-            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", "amake/innosetup", "innosetup/setupBerax32.iss"
+            commandLine "docker", "run", "--rm", "-i", "-v", "${buildDir}:/work", innoSetupImage, "innosetup/setupBerax32.iss"
         }
     }
 }
@@ -417,6 +420,6 @@ task prepareInnoSetupFilesBerax32(group: 'distribution') {
 task unzipBeraDistributionx32(dependsOn: ['packageApp'], type: Copy, group: 'distribution') {
     from zipTree("${buildDir}/distributions/${project.name}-bera-windows-x32-${version}.zip")
     into buildDir
-    fileMode 0777
-    dirMode 0777
+    fileMode 0644
+    dirMode 0755
 }

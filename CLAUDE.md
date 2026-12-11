@@ -15,7 +15,7 @@ GazePlay est une suite de **76 jeux éducatifs pilotés par le regard** (eye-tra
 
 ## Règle n° 1 — compatibilité eye-tracker
 
-Aucun changement ne doit casser un dispositif qui fonctionne en v1 : **Tobii Stream Engine (Windows x64, Linux x64)**, **mode souris** (aussi utilisé par les logiciels qui pilotent le curseur), EyeTribe tant qu'il n'est pas officiellement retiré. Toute modification de la chaîne du regard, des natifs, de la config `EYETRACKER` ou du lancement des jeux passe par l'agent `gaze-compat-guardian` (ou le skill `gaze-check`) et son verdict figure dans la PR. Pas de natif Tobii sur macOS : y masquer l'option, jamais planter.
+Aucun changement ne doit casser un dispositif qui fonctionne en v1 : **Tobii Stream Engine (Windows x64, Linux x64)**, **mode souris** (aussi utilisé par les logiciels qui pilotent le curseur), EyeTribe tant qu'il n'est pas officiellement retiré. Toute modification de la chaîne du regard, des natifs, de la config `EYE_TRACKER` ou du lancement des jeux passe par l'agent `gaze-compat-guardian` (ou le skill `gaze-check`) et son verdict figure dans la PR. Pas de natif Tobii sur macOS : y masquer l'option, jamais planter.
 
 ## État du code
 

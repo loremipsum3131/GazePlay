@@ -29,8 +29,15 @@ task scriptsForRelease(type: Copy, group: 'distribution') {
     outputs.upToDateWhen { false } // Forces the task to rerun every time, without requiring a clean.
 }
 
-task packageAppWithDistPermissions(dependsOn: packageApp, type: Exec, group: 'distribution') {
-    commandLine 'chmod', '-R', '777', "${rootDir}/build/distributions"
+// Distribution files are readable by everyone and writable only by their owner. The directory
+// itself is made writable for others because the InnoSetup Docker image (installer.gradle) runs
+// as uid 1000 and writes the installers into it.
+task packageAppWithDistPermissions(dependsOn: packageApp, group: 'distribution') {
+    doLast {
+        def distributionsDir = "${rootDir}/build/distributions"
+        exec { commandLine 'chmod', '-R', 'u=rwX,go=rX', distributionsDir }
+        exec { commandLine 'chmod', 'o+w', distributionsDir }
+    }
 }
 
 beforeReleaseBuild.dependsOn packageAppWithDistPermissions

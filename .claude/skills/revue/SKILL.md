@@ -29,7 +29,7 @@ Lance en parallèle, sur le même diff, les agents pertinents :
 | Fichiers touchés | Agent |
 |---|---|
 | tout `.java` | `java-reviewer` |
-| `gaze*`, `GazeEvent`, `devicemanager`, natifs, config `EYETRACKER`, lanceur de jeux | `gaze-compat-guardian` |
+| `gaze*`, `GazeEvent`, `devicemanager`, natifs, config `EYE_TRACKER`, lanceur de jeux | `gaze-compat-guardian` |
 | `*.gradle*`, `build-logic/`, `.github/`, scripts de lancement, chargement natif, accès fichiers/réseau/processus, dépendances | `security-auditor` (+ `build-engineer` pour avis build) |
 | `src/main/resources/**` images/sons | `asset-optimizer` en mode audit (lecture seule : demander uniquement le rapport) |
 

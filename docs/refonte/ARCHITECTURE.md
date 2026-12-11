@@ -28,6 +28,8 @@
 
 ## 2. Arborescence
 
+Toute l'arborescence ci-dessous est relative au dossier `v2/` (build Gradle autonome, ADR-0009).
+
 ```
 build-logic/                 convention plugins Gradle (java, javafx, quality, game, packaging)
 gradle/libs.versions.toml    catalogue de versions unique
@@ -44,7 +46,6 @@ platform/
   legacy-bridge/             (temporaire) exécute les anciens jeux dans le nouveau shell
 app/                         application : point d'entrée, menu, réglages, stats, packaging jpackage
 games/<id>/                  un module par jeu, auto-inclus par settings.gradle.kts
-legacy/                      anciens modules gazeplay-* pendant la transition (supprimés en phase 6)
 scripts/                     outils (audit d'assets, migration i18n, …)
 docs/refonte/                audit, roadmap, ADR, contrats
 ```

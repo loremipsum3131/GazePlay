@@ -11,3 +11,6 @@ include(':gazeplay-side-projects')
 include(':gazeplay-picto-pick')
 include(':gazeplay-melordi')
 include(':gazeplay-dist')
+
+include(':eyetribe-java')
+project(':eyetribe-java').projectDir = file('third-party/eyetribe-java')

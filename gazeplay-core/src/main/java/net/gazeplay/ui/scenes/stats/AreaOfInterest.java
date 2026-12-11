@@ -36,9 +36,9 @@ import net.gazeplay.commons.utils.HomeButton;
 import net.gazeplay.commons.utils.stats.*;
 import net.gazeplay.ui.GraphicalContext;
 import ws.schild.jave.Encoder;
-import ws.schild.jave.EncodingAttributes;
+import ws.schild.jave.encode.EncodingAttributes;
 import ws.schild.jave.MultimediaObject;
-import ws.schild.jave.VideoAttributes;
+import ws.schild.jave.encode.VideoAttributes;
 
 import java.io.File;
 import java.text.DecimalFormat;
@@ -163,13 +163,13 @@ public class AreaOfInterest extends GraphicalContext<BorderPane> {
                 source = new File(stats.getDirectoryOfVideo() + ".avi");
                 target = new File(stats.getDirectoryOfVideo() + ".mp4");
 
-                // Audio Attributes
+                // Video attributes
                 final VideoAttributes videoAttributes = new VideoAttributes();
                 videoAttributes.setCodec("mpeg4");
 
                 // Encoding attributes
                 final EncodingAttributes attrs = new EncodingAttributes();
-                attrs.setFormat("mp4");
+                attrs.setOutputFormat("mp4");
                 attrs.setVideoAttributes(videoAttributes);
 
                 // Encode

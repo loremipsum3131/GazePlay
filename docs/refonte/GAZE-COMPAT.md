@@ -20,7 +20,8 @@
 4. **Cibles désactivées** (`isDisable()`) et invisibles : ne reçoivent rien.
 5. **Absence de tracker** : l'application démarre, signale le problème, bascule proposée vers la souris ; jamais de blocage du thread JavaFX.
 6. **Tracker figé** : séquence `0.5, 0.5` constante > 2 s ⇒ alerte (c'est le symptôme d'une erreur avalée par la lib JNI).
-7. **Configuration** : `EYETRACKER=mouse_control|tobii|eyetribe` relu tel quel ; aucune perte de réglage à la mise à jour.
+7. **Configuration** : `EYE_TRACKER=mouse_control|tobii|eyetribe` relu tel quel ; aucune perte de réglage à la mise à jour.
+   - Constat v1 : depuis 2022 (commit `bddc3f1e8`) le code lit `EYE_TRACKER` / `FIXATION_LENGTH` (défauts `tobii` / 2000 ms) ; les fichiers plus anciens utilisent `EYETRACKER` / `FIXATIONLENGTH`, **ignorés silencieusement** aujourd'hui. La migration v2 lit les deux formes (la forme récente prime) et réécrit la forme récente.
 8. **Replay** : les sessions enregistrées en v1 restent rejouables (import).
 
 ## 3. Tests

@@ -1,4 +1,4 @@
-def downloadLocation = new File(project.repositories.mavenLocal().url).getAbsolutePath();
+def downloadLocation = project.ext.downloadLocation
 def tobiiDriverFilename = 'tobiiDrivers'
 def tobiiDriversForLinux = "${buildDir}/${tobiiDriverFilename}"
 

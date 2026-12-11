@@ -1,29 +1,96 @@
 name: Continuous Integration
 
-# Trigger the workflow on push or pull request
-on: [push, pull_request]
+on:
+  push:
+    branches: [developMain, master, 'refonte/**']
+  pull_request:
+
+# Least privilege: CI only needs to read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-
   build:
-    runs-on: ubuntu-latest
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-14 is arm64: with javafxplugin 0.0.8 the v1 build resolves x86_64 JavaFX natives,
+        # so JavaFX tests are expected to fail there (informative only). Fixed by the v2 build.
+        os: [ubuntu-24.04, windows-2022, macos-14]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v2
+      # Third-party actions are pinned to a full commit SHA (tag in comment).
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          java-version: 17
+          distribution: temurin
+          java-version: '17'
 
-      - name: Run Tests with Gradle
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --stacktrace --info spotbugsMain
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
 
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@v2
+      - name: Compile
+        run: ./gradlew --stacktrace compileJava compileTestJava -x spotbugsMain
+
+      # The v1 test suite has known failures (docs/refonte/AUDIT.md §5 bis): compilation is the
+      # blocking gate, tests are informative until the v2 platform replaces them (ROADMAP phase 2+).
+      - name: Unit tests (Linux, virtual display)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: xvfb-run --auto-servernum ./gradlew --continue test -x spotbugsMain
+
+      - name: Unit tests
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: ./gradlew --continue test -x spotbugsMain
+
+      - name: Upload test reports
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: 'Spotbugs Reports'
-          path: ./**/build/spotbugs/
+          name: test-reports-${{ matrix.os }}
+          path: '**/build/reports/tests/'
+          retention-days: 7
+
+  spotbugs:
+    name: SpotBugs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+
+      - name: Run SpotBugs
+        run: ./gradlew --stacktrace spotbugsMain
+
+      - name: Upload SpotBugs reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spotbugs-reports
+          path: '**/build/reports/spotbugs/'
+          retention-days: 7

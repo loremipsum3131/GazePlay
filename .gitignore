@@ -20,3 +20,6 @@ out
 
 # Claude Code (réglages personnels)
 .claude/settings.local.json
+
+# Python bytecode
+__pycache__/

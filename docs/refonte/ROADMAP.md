@@ -10,10 +10,13 @@ Légende : ☐ à faire · ◐ en cours · ☑ fait
 
 | Indicateur | v1 (mesure) | Cible v2 |
 |---|---|---|
-| Poids des ressources | 393 Mo | ≤ 150 Mo |
-| Taille installeur Windows x64 | à mesurer (P0) | −50 % |
-| Temps menu → jeu jouable | ≈ 6 s + démarrage JVM | < 1 s |
-| Mémoire après 30 min / 10 jeux | à mesurer (P0) | stable (pas de croissance > 10 %) |
+| Poids des ressources | 393 Mo (355 Mo après phase 0) | ≤ 150 Mo |
+| Archive Linux x64 (`linuxDistTar`) | ≈ 768 Mo (730 Mo mesurés sans `back.gif`) → **562 Mo** après phase 0 | ≤ 250 Mo |
+| Démarrage app → fenêtre | 4,5 s (médiane de 3, Linux, `scripts/measure/startup.py`) | < 2,5 s |
+| Temps menu → jeu jouable | nouvelle JVM : 4,8 s jusqu'à la fenêtre du jeu (écran de chargement fixe de 6 s côté menu) | < 1 s |
+| Mémoire au menu (RSS) | 472 Mo | < 300 Mo |
+| Mémoire pendant une partie | ≈ 950 Mo (2 JVM : menu 472 Mo + jeu 478 Mo) | < 400 Mo (1 JVM) |
+| Mémoire après 30 min / 10 jeux | non mesurable en v1 (1 JVM par jeu) | stable (pas de croissance > 10 %) |
 | Fichiers à toucher hors du jeu pour en ajouter un | 4+ (cœur) | **0** |
 | Fichiers minimum pour un jeu | 4 classes + CSV + map | 1 classe + build + ressources |
 | Couverture tests plateforme (gaze-api, sdk, core) | ~0 | ≥ 80 % lignes |
@@ -26,13 +29,28 @@ Légende : ☐ à faire · ◐ en cours · ☑ fait
 But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur `developMain`.
 
 - ☑ Audit, architecture cible, ADR, roadmap, outillage Claude (`CLAUDE.md`, `.claude/`)
-- ☐ Mesurer les indicateurs v1 (taille installeur, RAM, temps de lancement) → compléter le tableau ci-dessus
-- ☐ Supprimer `chmod -R 777` des scripts de lancement, de `package.gradle` et de la CI
-- ☐ Ajouter les SHA-256 aux téléchargements JRE / pilotes Tobii (`Verify` du plugin download)
-- ☐ Remplacer `Runtime.exec(String)` par `Desktop.open` / `ProcessBuilder` (StatsContext, ConfigurationContext)
-- ☐ Retirer les dépendances mortes : `jmf`, `screen-recorder`, `video-recorder-core`, `tobby-transactional-outbox`, `servlet-api`, `rxtx` hors side-projects ; aligner gson/logback/slf4j/jave ; retirer `jcenter`/`mavenLocal`
-- ☐ Remplacer `back.gif` (38 Mo) ; supprimer les doublons exacts évidents
-- ☐ CI : `check` sur Windows/Linux/macOS, actions épinglées par SHA, `permissions` minimales
+- ☑ Indicateurs v1 mesurés (archive Linux, démarrage, mémoire) — l'installeur Windows sera mesuré au premier passage de la CI de release
+- ☑ Supprimer `chmod -R 777` : scripts de lancement (remplacé par `chmod u+x` ciblé sur `java`/`jspawnhelper`), permissions explicites dans les archives, `installer.gradle`, `package.gradle`, CI (seul le dossier de sortie InnoSetup reste inscriptible, l'image tournant en uid 1000)
+- ☑ SHA-256 vérifiés pour tous les téléchargements du build (`gradle/checksums.gradle` : JRE Zulu/Temurin, OpenJFX, pilotes Tobii) ; cache déplacé hors de `~/.m2` ; image InnoSetup épinglée par digest
+- ☑ `Runtime.exec(String)` remplacé par `FileExplorer` (Desktop / ProcessBuilder, hors thread FX, testé) ; corrige aussi le chemin `C:\Users\…` codé en dur et la commande Linux invalide
+- ☑ Dépendances : retrait de `jmf`, `screen-recorder`, `tobby-transactional-outbox` (tirait Kafka/JDBC/HSQLDB/Flyway), `servlet-api`, `rxtx` hors side-projects, EyeTribe hors commons ; alignement gson 2.9.0 / logback 1.2.11 / slf4j 1.7.36 / jave 3.3.1 (corrige un `NoClassDefFoundError` latent dans l'export vidéo AOI) ; `jcenter`/`mavenLocal` retirés, jitpack restreint à 2 groupes. **`video-recorder-core` conservé** : il fournit `org.monte.screenrecorder` utilisé par `Stats`
+- ☑ **Build v1 réparé** : `eyetribe-java:0.9.77` introuvable depuis la fermeture de JCenter → SDK vendorisé (`third-party/eyetribe-java`, BSD-2-Clause)
+- ☑ Tests isolés du vrai dossier utilisateur (`user.home` jetable) — les tests v1 écrasaient `~/GazePlay/GazePlay.properties`
+- ☑ `back.gif` (38 Mo, plus référencé depuis 2018) supprimé
+- ☐ Doublons exacts : traités jeu par jeu au portage (phase 4)
+- ◐ CI : compilation + tests sur Windows/Linux/macOS, actions épinglées par SHA, `permissions` minimales (à valider au premier push ; les tests v1 en échec sont connus, voir AUDIT §5 bis)
+- ☑ Lanceurs Unix réécrits depuis un modèle unique : chemins résolus depuis le script, plus d'arrêt silencieux sans pilotes Tobii (`set -e` + `grep`), plus de `read -p` incompatible `dash`, profils AFSR/BERA enfin transmis hors Windows, scripts ARM renommés (`amr` → `arm`, l'archive ARM n'avait aucun lanceur), réparation des installations laissées en 777
+- ☑ Mises à jour de sécurité sans changement d'API : logback 1.2.13, commons-io 2.22.0, org.json 20260814 ; ffmpeg des autres plateformes retiré de chaque archive (archive Linux 730 → 562 Mo)
+- ☑ Vérification SHA-256 aussi au moment de l'extraction ; CD : extraction `download-artifact` corrigée, action S3 tierce remplacée par l'AWS CLI ; release : permissions au niveau du job, plus d'action tierce dans le job qui détient le jeton
+- ☐ Reste à traiter (audit sécurité phase 0) :
+  - ☐ ffmpeg (jave) extrait et réutilisé depuis `/tmp/jave` partagé sans contrôle → `FFMPEGLocator` privé ou `-Djava.io.tmpdir` utilisateur
+  - ☐ `gradle/verification-metadata.xml` + `exclusiveContent` pour jitpack
+  - ☐ JRE embarqués 17.0.2 (2022) → dernier correctif 17.0.x (ou bascule v2) ; Gradle 7.3.3 → 7.6.x avec `distributionSha256Sum`
+  - ☐ `poi-ooxml` 4.0.0 (XXE) → 5.x (API à vérifier dans `GazeplayEval`)
+  - ☐ Pilotes Tobii Linux : provenance (somme figée au premier téléchargement, aucune somme amont publiée)
+  - ☐ Release : séparer build (lecture seule) et publication (écriture) ; clés AWS statiques → OIDC
+  - ☐ Lanceurs Windows `.bat` : chemins relatifs au dossier courant (non modifiés faute de test Windows)
+  - ☐ Code mort à supprimer : `LatestNewsPopup` (WebView non appelée), `TobiiDllUtils`/`DllUtils` (non appelés)
 - ☑ Décisions : ADR-0005 acceptée (abandon Windows 32 bits), ADR-0008 acceptée (nouveau dépôt v2)
 - ☐ En attente (mis de côté le 2026-12-11) : sort d'EyeTribe, de `melordi`/`picto-pick`/`side-projects` ; certificats de signature
 
@@ -40,10 +58,9 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 
 ## Phase 1 — Nouveau socle de build
 
-- ☐ Gradle 9 + Kotlin DSL, `gradle/libs.versions.toml`, `build-logic/` (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
-- ☐ Java 25 LTS + JavaFX correspondant (ADR-0001) ; Spotless (format), Error Prone ou PMD bloquant sur le nouveau code, JaCoCo
+- ☐ Build autonome `v2/` (ADR-0009) : Gradle 9.9.4 + Kotlin DSL, `v2/gradle/libs.versions.toml`, `v2/build-logic/` (plugins `gazeplay.java`, `gazeplay.javafx`, `gazeplay.quality`, `gazeplay.game`, `gazeplay.packaging`)
+- ☐ Java 25 LTS (toolchain auto-provisionnée) + JavaFX 25.0.x (ADR-0001) ; Spotless (format), Error Prone ou PMD bloquant sur le nouveau code, JaCoCo
 - ☐ `gradle/verification-metadata.xml`, configuration cache, build cache
-- ☐ Déplacer les modules v1 sous `legacy/` (ils continuent de compiler et d'être livrables)
 - ☐ Squelettes vides `platform/*`, `app`, `games/` + règles de dépendance vérifiées
 - ☐ Packaging `jlink` + `jpackage` sur les 3 OS (d'abord en empaquetant l'app v1), matrice CI, artefacts
 - ☐ Signature Windows / notarisation macOS dans `release.yml` (secrets à fournir)

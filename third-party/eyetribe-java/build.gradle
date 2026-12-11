@@ -1,0 +1,23 @@
+// Vendored copy of the EyeTribe Java client SDK (BSD-2-Clause, see LICENSE and README.md).
+// The original artifact com.theeyetribe:eyetribe-java:0.9.77 is no longer available on any
+// public repository since JCenter was shut down. The code is kept unmodified: quality
+// tools of the main build are disabled for it.
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.9.0'
+    compileOnly 'org.jetbrains:annotations:13.0'
+}
+
+spotbugsMain.enabled = false
+pmdMain.enabled = false
+pmdTest.enabled = false
+
+jar {
+    manifest {
+        attributes(
+                'Implementation-Title': 'eyetribe-java (vendored)',
+                'Implementation-Version': '0.9.77.1',
+                'Implementation-Vendor': 'The Eye Tribe'
+        )
+    }
+}

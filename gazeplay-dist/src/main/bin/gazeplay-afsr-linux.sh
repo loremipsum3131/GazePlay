@@ -1,64 +1,53 @@
 #!/bin/sh
+# GazePlay launcher - Linux x64 (AFSR profile).
+# Layout: <install>/bin/<this script>, <install>/lib/*.jar, <install>/lib/jre (bundled Java runtime).
+# Paths are resolved from the location of this script, never from the current directory.
 
 set -e
 
-MAIN_JAR_FILE=gazeplay-@VERSION@.jar
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+INSTALL_DIR=$(dirname "${SCRIPT_DIR}")
+LIB_DIR="${INSTALL_DIR}/lib"
+JAVA_HOME="${LIB_DIR}/jre"
+export JAVA_HOME
 
-export JAVA_OPTS="-Xms256m -Xmx1g --add-exports=javafx.base/com.sun.javafx.collections=ALL-UNNAMED -Dlogging.appender.console.level=OFF"
-
-WORKING_DIR=$(pwd)
-
-echo "WORKING_DIR = ${WORKING_DIR}"
-
-SCRIPT_DIR=$(dirname $0)
-
-echo "SCRIPT_DIR = ${SCRIPT_DIR}"
-
-LIB_DIR=${SCRIPT_DIR}/../lib
-
-echo "LIB_DIR = ${LIB_DIR}"
-
-LIB_DIR_RELATIVE=$(realpath --relative-to="${WORKING_DIR}" "${LIB_DIR}")
-
-echo "LIB_DIR_RELATIVE = ${LIB_DIR_RELATIVE}"
-
-CLASSPATH=$(find ./$LIB_DIR_RELATIVE -name "*.jar" | sort | tr '\n' ':')
-
-export JAVA_HOME=${LIB_DIR}/jre
-
-echo "JAVA_HOME = ${JAVA_HOME}"
-
-export PATH=${JAVA_HOME}/bin:${PATH}
-
-echo "PATH = ${PATH}"
-
-USB_PKG_OK=$(dpkg -s tobiiusbservice | grep "install ok installed")
-
-ENGINE_PKG_OK=$(dpkg -s tobii-engine-linux-ben | grep "install ok installed")
-
-if [ "" = "${USB_PKG_OK}" ] || [ "" = "${ENGINE_PKG_OK}" ]
-then
-  echo "Tobii4C drivers not installed."
-  while true; do
-    read -p "Do you wish to install tobii4C drivers?[y/n]" yn
-    case $yn in
-        [Yy]* )
-          cd $WORKING_DIR/../tobiiDrivers/drivers/
-          sh ./install_drivers.sh
-          cd $WORKING_DIR
-          break;;
-        [Nn]* ) break;;
-        * ) echo "Please answer yes or no.";;
-    esac
-  done
-else
-  echo "Tobii4C drivers are installed."
+# Launchers before 1.12 ran `chmod -R 777` on lib/ at every start. Remove the group/other write
+# access they left behind (possible only when the current user owns the installation).
+if [ -O "${LIB_DIR}" ]; then
+  chmod -R go-w "${LIB_DIR}" 2>/dev/null || echo "Warning: cannot restrict the permissions of ${LIB_DIR}"
 fi
 
-export JAVA_CMD="java -cp \"$CLASSPATH\" ${JAVA_OPTS} net.gazeplay.GazePlayLauncher --afsrgazeplay"
+# Make sure the bundled Java runtime is executable (archives can lose permission bits).
+# Only the owner's execute bit is added, and only where it is missing.
+for runtime_file in "${JAVA_HOME}"/bin/* "${JAVA_HOME}"/lib/jspawnhelper; do
+  if [ -f "${runtime_file}" ] && [ ! -x "${runtime_file}" ]; then
+    chmod u+x "${runtime_file}" 2>/dev/null || echo "Warning: cannot make ${runtime_file} executable"
+  fi
+done
 
-echo "Executing command line: $JAVA_CMD"
+# Tobii eye trackers need the Tobii drivers (Debian/Ubuntu packages). Only offered interactively.
+if command -v dpkg >/dev/null 2>&1; then
+  USB_PKG_OK=$(dpkg -s tobiiusbservice 2>/dev/null | grep "install ok installed" || true)
+  ENGINE_PKG_OK=$(dpkg -s tobii-engine-linux-ben 2>/dev/null | grep "install ok installed" || true)
+  if [ -z "${USB_PKG_OK}" ] || [ -z "${ENGINE_PKG_OK}" ]; then
+    echo "Tobii drivers are not installed (only needed for Tobii eye trackers)."
+    if [ -t 0 ]; then
+      printf "Do you wish to install the Tobii drivers now? [y/N] "
+      read -r answer || answer=""
+      case "${answer}" in
+        [Yy]*) (cd "${INSTALL_DIR}/tobiiDrivers/drivers" && sh ./install_drivers.sh) ;;
+        *) echo "Skipping the Tobii drivers installation." ;;
+      esac
+    fi
+  else
+    echo "Tobii drivers are installed."
+  fi
+fi
 
-chmod -R 777 ${LIB_DIR}
+CLASSPATH=$(find "${LIB_DIR}" -maxdepth 1 -name "*.jar" | sort | tr '\n' ':')
 
-${JAVA_CMD}
+exec "${JAVA_HOME}/bin/java" -cp "${CLASSPATH}" \
+  -Xms256m -Xmx1g \
+  --add-exports=javafx.base/com.sun.javafx.collections=ALL-UNNAMED \
+  -Dlogging.appender.console.level=OFF \
+  net.gazeplay.GazePlayLauncher --afsrgazeplay "$@"

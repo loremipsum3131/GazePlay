@@ -4,7 +4,6 @@ ext.jreVersion = '17.0.2'
 ext.jre = '17'
 ext.jreFolder = "${buildDir}/jre"
 
-ext.downloadLocation = new File(project.repositories.mavenLocal().url).getAbsolutePath();
 
 apply from: "${rootDir}/gradle/jre/linux.gradle"
 apply from: "${rootDir}/gradle/jre/macos.gradle"
@@ -14,4 +13,11 @@ apply from: "${rootDir}/gradle/jre/arm.gradle"
 
 task('downloadAndExtractJREs', group: 'custom jre') {
     dependsOn downloadAndExtractLinuxJREwithLibavPlugin, downloadAndExtractWindowsJRE, downloadAndExtractWindowsJREx32, downloadAndExtractMacosJRE, downloadAndExtractARMJREwithLibavPlugin
+}
+
+// Some files of the upstream JRE archives are read-only (e.g. legal/**). Re-extracting over them
+// then fails, which used to be "fixed" with `chmod -R 777 build/jre`. Instead, extracted files get
+// the owner write bit only.
+tasks.withType(Copy).matching { it.name.startsWith('extract') }.configureEach { extractTask ->
+    extractTask.eachFile { details -> details.mode = details.mode | 0200 }
 }

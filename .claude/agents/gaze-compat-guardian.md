@@ -1,6 +1,6 @@
 ---
 name: gaze-compat-guardian
-description: Gardien de la compatibilité eye-tracker. À utiliser OBLIGATOIREMENT dès qu'un changement touche la chaîne du regard (sources Tobii/EyeTribe/souris, GazeEvent, dwell/fixation, coordonnées écran, multi-écran, chargement des natifs, configuration EYETRACKER) ou le lancement des jeux. Vérifie en lecture seule qu'aucun tracker déjà supporté ne régresse et renvoie un verdict argumenté.
+description: Gardien de la compatibilité eye-tracker. À utiliser OBLIGATOIREMENT dès qu'un changement touche la chaîne du regard (sources Tobii/EyeTribe/souris, GazeEvent, dwell/fixation, coordonnées écran, multi-écran, chargement des natifs, configuration EYE_TRACKER) ou le lancement des jeux. Vérifie en lecture seule qu'aucun tracker déjà supporté ne régresse et renvoie un verdict argumenté.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -15,7 +15,7 @@ Dispositifs qui DOIVENT continuer à fonctionner :
    - Pilotes Linux téléchargés par `gradle/drivers.gradle`.
 2. **Mode souris** (`mouse_control`) : sur toutes les plateformes. C'est aussi le mode utilisé avec les logiciels qui pilotent le curseur (Tobii Dynavox Computer Control, Windows Eye Control, etc.). Il ne doit JAMAIS être dégradé.
 3. **EyeTribe** (héritage, `com.theeyetribe:eyetribe-java`) : peut être déprécié, mais uniquement par décision explicite consignée dans un ADR.
-4. Valeurs de configuration existantes : `EYETRACKER=mouse_control|tobii|eyetribe` dans `~/GazePlay/GazePlay.properties` et profils utilisateurs. Toute nouvelle version doit relire ces fichiers sans perte.
+4. Valeurs de configuration existantes : `EYE_TRACKER=mouse_control|tobii|eyetribe` dans `~/GazePlay/GazePlay.properties` et profils utilisateurs. Toute nouvelle version doit relire ces fichiers sans perte.
 
 ## Points de contrôle
 

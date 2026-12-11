@@ -1,5 +1,6 @@
 package net.gazeplay.ui.scenes.stats;
 
+import net.gazeplay.commons.utils.FileExplorer;
 import javafx.collections.ObservableList;
 import javafx.event.Event;
 import javafx.event.EventHandler;
@@ -644,15 +645,6 @@ public class StatsContext extends GraphicalContext<BorderPane> {
     }
 
     public void seeFile(String pathFile){
-        String os = System.getProperty("os.name").toLowerCase();
-        try {
-            if (os.contains("win")){
-                Runtime.getRuntime().exec("explorer.exe /select," + pathFile);
-            }else {
-                Runtime.getRuntime().exec("cmd xdg-open," + pathFile);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        FileExplorer.revealFile(new File(pathFile));
     }
 }

@@ -20,6 +20,7 @@ logging.captureStandardOutput LogLevel.INFO
 
 ext.javafxVersion = "17.0.2"
 
+apply from: "${rootDir}/gradle/checksums.gradle"
 apply from: "${rootDir}/gradle/package.gradle"
 apply from: "${rootDir}/gradle/installer.gradle"
 apply from: "${rootDir}/gradle/jre.gradle"
@@ -29,16 +30,16 @@ allprojects {
     group = 'com.github.gazeplay'
 
     repositories {
-        mavenLocal()
         mavenCentral()
-        jcenter()
 
+        // Only for artifacts that are not on Maven Central: the Tobii JNI bridge (ADR-0003)
+        // and the everit JSON schema validator.
         maven {
             url = 'https://jitpack.io'
-        }
-
-        maven {
-            url = 'https://raw.github.com/agomezmoron/screen-recorder/mvn-repo'
+            content {
+                includeGroup 'com.github.GazePlay'
+                includeGroup 'com.github.everit-org.json-schema'
+            }
         }
     }
 }
@@ -130,6 +131,14 @@ subprojects {
 
     tasks.withType(Test) {
         maxHeapSize = "3g"
+        // Tests must never read or write the real ~/GazePlay folder of the person running them:
+        // every test JVM gets its own throw-away home directory.
+        def testHome = file("${buildDir}/test-home")
+        doFirst {
+            delete testHome
+            testHome.mkdirs()
+        }
+        systemProperty 'user.home', testHome.absolutePath
     }
 
     jacoco {
@@ -159,7 +168,13 @@ dependencies {
     implementation project(':gazeplay-melordi')
     implementation project(':gazeplay-picto-pick')
 
-    implementation 'javax.servlet:javax.servlet-api:4.0.1'
+}
+
+// jave-all-deps brings ffmpeg binaries for every platform (~170 MB). Each platform-specific
+// distribution only keeps the binaries it can run.
+def javeNativePlatforms = ['win32', 'win64', 'osx64', 'osxm1', 'linux32', 'linux64', 'linux-arm32', 'linux-arm64']
+ext.keepJaveNatives = { CopySpec spec, List<String> kept ->
+    (javeNativePlatforms - kept).each { platform -> spec.exclude("**/jave-nativebin-${platform}-*.jar") }
 }
 
 distributions {
@@ -178,6 +193,7 @@ distributions {
         setDistributionBaseName "${project.name}-windows-x64"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win64'])
             from("build/reports")
             from("build/bin/gazeplay-windows.bat") {
                 into 'bin'
@@ -192,6 +208,7 @@ distributions {
         setDistributionBaseName "${project.name}-windows-x32"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win32'])
             from("build/reports")
             from("build/bin/gazeplay-windows.bat") {
                 into 'bin'
@@ -206,6 +223,7 @@ distributions {
         setDistributionBaseName "${project.name}-afsr-windows-x64"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win64'])
             from("build/reports")
             from("build/bin/gazeplay-afsr-windows.bat") {
                 into 'bin'
@@ -220,6 +238,7 @@ distributions {
         setDistributionBaseName "${project.name}-afsr-windows-x32"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win32'])
             from("build/reports")
             from("build/bin/gazeplay-afsr-windows.bat") {
                 into 'bin'
@@ -234,6 +253,7 @@ distributions {
         setDistributionBaseName "${project.name}-bera-windows-x64"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win64'])
             from("build/reports")
             from("build/bin/gazeplay-bera-windows.bat") {
                 into 'bin'
@@ -248,6 +268,7 @@ distributions {
         setDistributionBaseName "${project.name}-bera-windows-x32"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['win32'])
             from("build/reports")
             from("build/bin/gazeplay-bera-windows.bat") {
                 into 'bin'
@@ -262,6 +283,7 @@ distributions {
         setDistributionBaseName "${project.name}-linux-x64"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['linux64'])
             from("build/reports")
             from("build/bin/gazeplay-linux.sh") {
                 into 'bin'
@@ -285,6 +307,7 @@ distributions {
         setDistributionBaseName "${project.name}-arm"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['linux-arm32', 'linux-arm64'])
             from("build/reports")
             from("build/bin/gazeplay-arm.sh") {
                 into 'bin'
@@ -305,6 +328,7 @@ distributions {
         setDistributionBaseName "${project.name}-macos"
         contents {
             with distributions.main.contents
+            keepJaveNatives(delegate, ['osx64', 'osxm1'])
             from("build/reports")
             from("build/bin/gazeplay-macos.sh") {
                 into 'bin'
@@ -338,6 +362,26 @@ armDistTar.dependsOn(downloadAndExtractARMDependecies)
 tasks.withType(Tar){
     compression = Compression.GZIP
     archiveExtension.set('tar.gz')
+}
+
+// Normalise permissions in every archive instead of relying on the build machine, on the modes
+// found in third-party archives (some are 0777) or on a `chmod -R 777` at launch time:
+// directories 0755, files 0644, and only known executables 0755.
+def isExecutableEntry = { String path ->
+    path ==~ /.*\/bin\/[^\/]+\.sh/ ||
+        path.contains('/lib/jre/bin/') ||
+        path.endsWith('/lib/jre/lib/jspawnhelper') ||
+        path.endsWith('/lib/jre/lib/jexec') ||
+        path.endsWith('/tobiiDrivers/drivers/install_drivers.sh')
+}
+tasks.withType(AbstractArchiveTask).configureEach { archive ->
+    archive.dirMode = 0755
+    archive.fileMode = 0644
+    archive.eachFile { details ->
+        if (isExecutableEntry(details.path)) {
+            details.mode = 0755
+        }
+    }
 }
 
 distZip {
@@ -380,3 +424,8 @@ afterReleaseBuild.dependsOn generateWindowsAfsrInstallerInDocker
 //afterReleaseBuild.dependsOn generateWindowsAfsrInstallerInDockerx32
 afterReleaseBuild.dependsOn generateWindowsBeraInstallerInDocker
 //afterReleaseBuild.dependsOn generateWindowsBeraInstallerInDockerx32
+
+// Distributions copy the launch scripts from build/bin: make sure they are generated first.
+tasks.matching { it.name.endsWith('DistTar') || it.name.endsWith('DistZip') }.configureEach {
+    dependsOn 'scriptsForRelease'
+}

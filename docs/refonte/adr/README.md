@@ -10,5 +10,6 @@
 | [0006](0006-packaging-jlink-jpackage.md) | Packaging par jlink + jpackage, CI matricielle, signature | Acceptée |
 | [0007](0007-ressources-optimisees.md) | Budget de poids des ressources | Acceptée |
 | [0008](0008-historique-git.md) | Traitement de l'historique git (1,22 Gio) | Acceptée (option C) |
+| [0009](0009-build-v2-separe.md) | La v2 est un build Gradle séparé (`v2/`) jusqu'à la bascule | Acceptée |
 
 Nouvelle décision : copier le format, numéro suivant, statut « Proposée » tant qu'elle n'est pas validée.

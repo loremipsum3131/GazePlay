@@ -54,7 +54,7 @@ const VERDICT_SCHEMA = {
 phase('Cadrage')
 const scope = await agent(
   `Dans le dépôt GazePlay, liste les fichiers modifiés par \`git diff --name-only ${base}...HEAD\` (plus les fichiers non commités de \`git status --porcelain\`). ` +
-  `Indique si le changement touche : du Java ; la chaîne du regard (gaze, GazeEvent, devicemanager, natifs Tobii, EYETRACKER, lancement des jeux) ; ` +
+  `Indique si le changement touche : du Java ; la chaîne du regard (gaze, GazeEvent, devicemanager, natifs Tobii, EYE_TRACKER, lancement des jeux) ; ` +
   `le build/CI/sécurité (gradle, .github, scripts de lancement, dépendances, accès fichiers/réseau/processus) ; des ressources (images/sons).`,
   { label: 'cadrage', schema: SCOPE_SCHEMA, effort: 'low' },
 )

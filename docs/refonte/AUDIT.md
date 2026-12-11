@@ -1,7 +1,9 @@
 # Audit de l'existant — GazePlay 1.11.9-SNAPSHOT
 
 > Date : 2026-12-11 · Branche analysée : `developMain` (`d40475566`)
-> Méthode : lecture du code, mesures sur le dépôt, compilation de référence (`compileJava compileTestJava` : **OK** avec JDK 17).
+> Méthode : lecture du code, mesures sur le dépôt, compilation et tests de référence avec JDK 17.
+>
+> **Correctif du 2026-12-11** : la première version de cet audit indiquait à tort une compilation réussie (le code de sortie lu était celui de `tail`, pas celui de Gradle). En réalité **le build v1 échouait sur une machine propre** : `com.theeyetribe:eyetribe-java:0.9.77` n'est plus publié nulle part depuis la fermeture de JCenter. Corrigé en phase 0 en vendorisant le SDK (`third-party/eyetribe-java`).
 
 ## 1. Chiffres clés
 
@@ -16,7 +18,7 @@
 
 ## 2. Eye-tracking (point critique)
 
-- Interface `GazeDeviceManager` + `AbstractGazeDeviceManager` (`gazeplay-commons/.../gaze/devicemanager`). Fabrique selon `EYETRACKER=mouse_control|tobii|eyetribe`.
+- Interface `GazeDeviceManager` + `AbstractGazeDeviceManager` (`gazeplay-commons/.../gaze/devicemanager`). Fabrique selon `EYE_TRACKER=mouse_control|tobii|eyetribe`.
 - **Tobii** : lib JNI `com.github.GazePlay:TobiiStreamEngineForJava:5.0` (jitpack, 2020). Natifs embarqués Windows x64/x86 et Linux x64 ; **aucun natif macOS**. `Tobii.gazePosition()` renvoie des ratios 0..1 ; **toute erreur est avalée et renvoie `{0.5, 0.5}`** (tracker « figé au centre » sans alerte).
 - Échantillonnage par **polling toutes les 10 ms** dans un thread dédié, puis `Platform.runLater` par échantillon, puis un `Platform.runLater` **par nœud et par événement** → saturation potentielle du thread JavaFX.
 - Test d'appartenance par `screenToLocal` + `contains` sur **chaque nœud enregistré**, à chaque échantillon (O(n) nœuds × 100 Hz).
@@ -54,6 +56,17 @@
 - JRE complets téléchargés (Azul Zulu) **sans vérification de checksum** ; installeurs Windows via Docker InnoSetup non épinglé ; **installeurs non signés** ; 6 blocs InnoSetup copiés-collés.
 - **`chmod -R 777` sur le dossier `lib` à chaque lancement** (scripts `.sh`) et en CI.
 - CI : actions non épinglées, Node 16, release sur chaque push `master`, tag calculé par grep sur l'API GitHub. PMD `ignoreFailures = true`.
+
+## 5 bis. Tests existants (mesure du 2026-12-11, JDK 17, Linux)
+
+| Module | Tests | Échecs | Cause dominante |
+|---|---:|---:|---|
+| gazeplay-games | 47 | 32 | `NoSuchMethodError JsonParser.parseString` : le module déclarait gson **2.8.1** alors que le code requiert ≥ 2.8.6 (24 cas) ; mocks Mockito/JMockit incompatibles |
+| gazeplay-commons | 134 | 12 | tests dépendant de la machine d'un développeur (`/Users/admin/...`) ou **lisant la vraie configuration `~/GazePlay` de l'utilisateur** |
+| gazeplay-games-commons | 18 | 5 | données de test invalides (`gameThumbnail` null) |
+| gazeplay-core | — | — | **blocage** : `OutOfMemoryError` (3 Go de heap) dans les tests TestFX, la tâche ne se termine jamais |
+
+Conclusion : la suite de tests v1 n'est pas un filet de sécurité fiable ; la CI historique n'exécutait d'ailleurs que SpotBugs. La v2 repart sur des tests isolés (aucun accès au dossier utilisateur réel) et exécutés en CI sur les 3 OS.
 
 ## 6. Sécurité
 

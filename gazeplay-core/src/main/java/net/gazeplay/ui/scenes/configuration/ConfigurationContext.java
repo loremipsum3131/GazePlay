@@ -1,5 +1,6 @@
 package net.gazeplay.ui.scenes.configuration;
 
+import net.gazeplay.commons.utils.FileExplorer;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.Property;
 import javafx.beans.property.StringProperty;
@@ -958,26 +959,8 @@ public class ConfigurationContext extends GraphicalContext<BorderPane> {
         final I18NButton selectButton = new I18NButton(translator, "SeeFolder");
 
         selectButton.setOnAction(e -> {
-            String os = System.getProperty("os.name").toLowerCase();
-            String userName = System.getProperty("user.name");
             String playerName = configuration.getUserName();
-            String path = "";
-
-            if (Objects.equals(playerName, "")) {
-                path = "C:\\Users\\" + userName + "\\GazePlay\\statistics\\";
-            } else {
-                path = "C:\\Users\\" + userName + "\\GazePlay\\profiles\\" + playerName + "\\statistics\\";
-            }
-
-            try {
-                if (os.contains("win")) {
-                    Runtime.getRuntime().exec("explorer.exe /open," + path);
-                } else {
-                    Runtime.getRuntime().exec("cmd xdg-open," + path);
-                }
-            } catch (Exception e1) {
-                e1.printStackTrace();
-            }
+            FileExplorer.openDirectory(GazePlayDirectories.getUserStatsFolder(playerName == null ? "" : playerName));
         });
 
         return selectButton;
