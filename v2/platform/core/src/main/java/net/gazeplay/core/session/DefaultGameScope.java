@@ -1,6 +1,7 @@
 package net.gazeplay.core.session;
 
 import javafx.animation.Animation;
+import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
@@ -12,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
+import java.util.function.LongConsumer;
 
 /**
  * {@link GameScope} that releases everything in reverse order of registration. Each release is isolated:
@@ -51,6 +53,21 @@ public final class DefaultGameScope implements GameScope, AutoCloseable {
             action.run();
         });
         pause.play();
+    }
+
+    @Override
+    public AnimationTimer everyFrame(LongConsumer frame) {
+        Objects.requireNonNull(frame, "frame");
+        ensureOpen();
+        AnimationTimer timer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                frame.accept(now);
+            }
+        };
+        add(timer::stop);
+        timer.start();
+        return timer;
     }
 
     @Override

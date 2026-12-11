@@ -1,10 +1,12 @@
 package net.gazeplay.sdk;
 
 import javafx.animation.Animation;
+import javafx.animation.AnimationTimer;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 
 import java.time.Duration;
+import java.util.function.LongConsumer;
 
 /**
  * Owns everything a game creates. When the game ends, the scope stops and releases its content in
@@ -25,6 +27,13 @@ public interface GameScope {
 
     /** Runs {@code action} once after {@code delay} on the JavaFX thread, unless the scope closes first. */
     void after(Duration delay, Runnable action);
+
+    /**
+     * Calls {@code frame} at every JavaFX frame (an {@link AnimationTimer}, as the v1 game loops) with the time of the
+     * frame in nanoseconds ({@link AnimationTimer#handle(long)}, the {@link System#nanoTime()} base), until the scope
+     * closes. Returns the timer, already started: {@code stop()} and {@code start()} pause and resume it.
+     */
+    AnimationTimer everyFrame(LongConsumer frame);
 
     /** Runs {@code action} when the scope closes, after the resources registered later. */
     void onClose(Runnable action);

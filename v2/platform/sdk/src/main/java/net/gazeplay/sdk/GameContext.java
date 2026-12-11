@@ -23,6 +23,9 @@ public interface GameContext {
     /** Gaze (eye tracker and mouse) interactions. */
     GazeInteractions gaze();
 
+    /** Keys of the keyboard (never the application's quit key). */
+    Keyboard keyboard();
+
     /** Images and media of the game, relative to its {@code games/<id>/} resource folder. */
     Assets assets();
 
