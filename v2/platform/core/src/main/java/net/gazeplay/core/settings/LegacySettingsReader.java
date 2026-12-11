@@ -93,7 +93,8 @@ public final class LegacySettingsReader {
         return new AppSettings(game,
             (eyeTracker == null || eyeTracker.isBlank()) ? "tobii" : eyeTracker.trim(),
             (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim(),
-            path(filesDirectory, defaultFilesDirectory));
+            path(filesDirectory, defaultFilesDirectory),
+            bool(p.getProperty("GAZE_DRIVEN_CURSOR"), false));
     }
 
     /** An invalid path (forbidden characters on Windows...) falls back to the default, never stops start-up. */

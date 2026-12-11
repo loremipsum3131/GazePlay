@@ -40,6 +40,12 @@ class LegacySettingsReaderTest {
     }
 
     @Test
+    void readsTheGazeDrivenCursorOption() throws IOException {
+        assertThat(read("").gazeDrivenCursor()).isFalse();
+        assertThat(read("GAZE_DRIVEN_CURSOR=true\n").gazeDrivenCursor()).isTrue();
+    }
+
+    @Test
     void readsTheGaugeSettingsOfUsersWithLowVision() throws IOException {
         assertThat(read("PROGRESS_BAR_COLOR=#ff0000\nPROGRESS_BAR_SIZE=200\n").game())
             .returns("#ff0000", net.gazeplay.sdk.Settings::progressBarColor)

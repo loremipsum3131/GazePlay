@@ -74,6 +74,7 @@ final class Navigator {
     /** Decoded once per run, at tile size: the menu is shown again after every game. */
     private final Map<String, Image> thumbnails = new HashMap<>();
     private LegacyProcessTree legacyGame;
+    private final HomeConfirmation homeConfirmation = new HomeConfirmation();
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
     private long screenShownAt;
@@ -162,11 +163,14 @@ final class Navigator {
         Pane area = new Pane();
         area.getStyleClass().add("game-area");
         // Click only: a gaze following a target into this corner must never leave the game.
-        Node home = tile(texts.text("game.home"), null, this::leaveGame, false);
+        StackPane screen = new StackPane(area);
+        Node home = tile(texts.text("game.home"), null,
+            settings.gazeDrivenCursor() ? () -> askToLeave(screen) : this::leaveGame, false);
         home.getStyleClass().add("home-button");
         StackPane.setAlignment(home, Pos.TOP_RIGHT);
         StackPane.setMargin(home, new Insets(12));
-        StackPane screen = new StackPane(area, home);
+        screen.getChildren().add(home);
+        homeConfirmation.reset();
         content.getChildren().setAll(screen);
         // The game area must have its final size before the game builds itself.
         root.applyCss();
@@ -278,6 +282,36 @@ final class Navigator {
         screen.setAlignment(Pos.CENTER);
         screen.setPadding(new Insets(48));
         content.getChildren().setAll(screen);
+    }
+
+    /**
+     * Gaze-driven cursor (TD Control, Eye Control): the home button only offers to leave, with a confirmation at
+     * the bottom of the screen, far from its corner, available for {@link HomeConfirmation#WINDOW}.
+     */
+    private void askToLeave(StackPane screen) {
+        if (homeConfirmation.offered(System.nanoTime())) {
+            return;
+        }
+        homeConfirmation.ask(System.nanoTime());
+        Node confirm = tile(texts.text("game.leaveConfirm"), null, () -> {
+            if (homeConfirmation.confirm(System.nanoTime())) {
+                leaveGame();
+            }
+        }, false);
+        confirm.getStyleClass().add("home-confirm");
+        // Its own size only: a confirmation covering the screen would be pressed wherever the user looks.
+        if (confirm instanceof javafx.scene.layout.Region region) {
+            region.setMaxSize(javafx.scene.layout.Region.USE_PREF_SIZE, javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
+        StackPane.setAlignment(confirm, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(confirm, new Insets(24));
+        screen.getChildren().add(confirm);
+        PauseTransition hide = new PauseTransition(Duration.millis((double) HomeConfirmation.WINDOW.toMillis()));
+        hide.setOnFinished(event -> {
+            screen.getChildren().remove(confirm);
+            homeConfirmation.reset();
+        });
+        hide.play();
     }
 
     /** Leaves the current game or variant screen and shows the menu. */

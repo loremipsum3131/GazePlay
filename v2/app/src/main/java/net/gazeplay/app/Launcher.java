@@ -29,6 +29,10 @@ public final class Launcher implements Callable<Integer> {
     @Option(names = "--tracker", description = "Override EYE_TRACKER: mouse_control, tobii.")
     String tracker;
 
+    @Option(names = "--gaze-cursor", description = "The mouse pointer is moved by the gaze through another program "
+        + "(TD Control, Eye Control): the in-game home button asks for a confirmation. Same as GAZE_DRIVEN_CURSOR=true.")
+    boolean gazeCursor;
+
     @Option(names = "--windowed", description = "Start in a window instead of full screen.")
     boolean windowed;
 
@@ -65,7 +69,7 @@ public final class Launcher implements Callable<Integer> {
             log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: default profile (the profile is"
                 + " still passed to GazePlay 1.x games)");
         }
-        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user);
+        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, gazeCursor);
         Application.launch(GazePlayApplication.class);
         return 0;
     }
@@ -85,7 +89,8 @@ public final class Launcher implements Callable<Integer> {
      * @param variant as given: the v1 form ({@code EnumGameVariant:...:TOP}) is kept for GazePlay 1.x games,
      *                {@link #v2Variant()} gives the variant name for v2 games
      */
-    record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user) {
+    record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
+                         boolean gazeCursor) {
 
         String v2Variant() {
             return v1Variant(variant);
