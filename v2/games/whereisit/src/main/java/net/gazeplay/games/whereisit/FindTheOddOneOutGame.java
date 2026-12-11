@@ -10,7 +10,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * the other one.
  * Rules, texts, sounds and timing of v1; see {@link WhereIsItBoard}.
  */
-@GazePlayGame(id = "whereisit-odd-one-out", legacyName = "FindTheOddOneOut", category = GameCategory.SELECTION,
+@GazePlayGame(id = "whereisit-odd-one-out", legacyName = "FindTheOddOneOut",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS},
     variants = OddOneOutVariant.class, sharesResourcesWith = "whereisit")
 public final class FindTheOddOneOutGame implements Game<OddOneOutVariant> {
 

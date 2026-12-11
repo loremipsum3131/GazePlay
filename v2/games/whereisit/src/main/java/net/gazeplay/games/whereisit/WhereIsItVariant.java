@@ -16,4 +16,13 @@ public interface WhereIsItVariant {
     int columns();
 
     GameType type();
+
+    /**
+     * Group of a variant named {@code <GROUP>_<rows>X<columns>} ({@code FARM_2X3}, {@code ALL_ANIMALS_1X2}): its name
+     * without the grid size, the v1 tab of the variant dialog.
+     */
+    static String groupOf(Enum<?> variant) {
+        String name = variant.name();
+        return name.substring(0, name.lastIndexOf('_'));
+    }
 }

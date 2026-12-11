@@ -1,9 +1,10 @@
 package net.gazeplay.games.whereisit;
 
+import net.gazeplay.sdk.GroupedVariant;
 import net.gazeplay.games.whereisit.logic.GameType;
 
 /** Variants of v1 {@code WhereIsTheFlagGameVariantGenerator}, in the same order. Labels: {@code variant.<NAME>}. */
-public enum FlagVariant implements WhereIsItVariant {
+public enum FlagVariant implements WhereIsItVariant, GroupedVariant {
     MOST_FAMOUS_1X2(1, 2, GameType.FLAGS_MOST_FAMOUS),
     MOST_FAMOUS_2X2(2, 2, GameType.FLAGS_MOST_FAMOUS),
     MOST_FAMOUS_2X3(2, 3, GameType.FLAGS_MOST_FAMOUS),
@@ -58,5 +59,11 @@ public enum FlagVariant implements WhereIsItVariant {
     @Override
     public GameType type() {
         return type;
+    }
+
+    /** v1 tabs of the variant dialog: the name without the grid size. */
+    @Override
+    public String group() {
+        return WhereIsItVariant.groupOf(this);
     }
 }

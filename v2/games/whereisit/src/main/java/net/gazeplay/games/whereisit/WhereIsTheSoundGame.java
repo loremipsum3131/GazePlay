@@ -9,7 +9,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * What is this sound? (v1 {@code WhereIsTheSound}): a sound is played, find the picture of what makes it.
  * Rules, texts, sounds and timing of v1; see {@link WhereIsItBoard}.
  */
-@GazePlayGame(id = "whereisit-sound", legacyName = "WhereIsTheSound", category = GameCategory.SELECTION,
+@GazePlayGame(id = "whereisit-sound", legacyName = "WhereIsTheSound",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION},
     variants = SoundVariant.class, sharesResourcesWith = "whereisit")
 public final class WhereIsTheSoundGame implements Game<SoundVariant> {
 

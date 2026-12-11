@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("fx")
 class WhereIsItGameSmokeTest {
 
-    /** Short fixation; the question still lasts 7.5 s (v1 QUESTION_LENGTH, not among the settings). */
+    /** Short fixation; the question lasts 7.5 s (v1 default QUESTION_LENGTH, 5 s, then the move). */
     private static final Settings FAST = new Settings(Duration.ofMillis(400), 1, 0, 0, true, BackgroundStyle.DARK,
         100, Locale.ENGLISH);
     private static final Duration FIXATION = Duration.ofMillis(700);

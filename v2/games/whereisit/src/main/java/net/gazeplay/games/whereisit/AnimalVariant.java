@@ -1,9 +1,10 @@
 package net.gazeplay.games.whereisit;
 
+import net.gazeplay.sdk.GroupedVariant;
 import net.gazeplay.games.whereisit.logic.GameType;
 
 /** Variants of v1 {@code WhereIsTheAnimalGameVariantGenerator}, in the same order. Labels: {@code variant.<NAME>}. */
-public enum AnimalVariant implements WhereIsItVariant {
+public enum AnimalVariant implements WhereIsItVariant, GroupedVariant {
     FARM_1X2(1, 2, GameType.ANIMALS_FARM),
     FARM_2X2(2, 2, GameType.ANIMALS_FARM),
     FARM_2X3(2, 3, GameType.ANIMALS_FARM),
@@ -59,5 +60,11 @@ public enum AnimalVariant implements WhereIsItVariant {
     @Override
     public GameType type() {
         return type;
+    }
+
+    /** v1 tabs of the variant dialog: the name without the grid size. */
+    @Override
+    public String group() {
+        return WhereIsItVariant.groupOf(this);
     }
 }
