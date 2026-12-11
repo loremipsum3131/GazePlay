@@ -9,7 +9,8 @@ import net.gazeplay.sdk.GazePlayGame;
  * Open memory (v1 {@code OpenMemory}): {@link MemoryGame} with every picture visible; the first card chosen is
  * marked by its full gauge, half transparent, and the second one is compared at once.
  */
-@GazePlayGame(id = "memory-open", legacyName = "OpenMemory", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "memory-open", legacyName = "OpenMemory",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION},
     variants = MemoryVariant.class, sharesResourcesWith = "memory")
 public final class OpenMemoryGame implements Game<MemoryVariant> {
 

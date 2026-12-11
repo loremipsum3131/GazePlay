@@ -1,5 +1,6 @@
 package net.gazeplay.games.memory;
 
+import net.gazeplay.sdk.GroupedVariant;
 import net.gazeplay.games.memory.logic.Grid;
 
 /**
@@ -7,7 +8,7 @@ import net.gazeplay.games.memory.logic.Grid;
  * "Normal" | "Dynamic")}, labelled {@code "<lines>x<columns> <difficulty>"}, same order). Labels:
  * {@code variant.<NAME>}. {@link #DYNAMIC_2X2} starts with 2 x 2 cards and adapts the grid to the player.
  */
-public enum MemoryVariant {
+public enum MemoryVariant implements GroupedVariant {
     NORMAL_2X2(2, 2, false),
     NORMAL_2X3(2, 3, false),
     NORMAL_3X2(3, 2, false),
@@ -33,5 +34,11 @@ public enum MemoryVariant {
     /** Whether the grid adapts to the player (v1 difficulty "Dynamic"). */
     public boolean dynamic() {
         return dynamic;
+    }
+
+    /** v1 tabs of the variant dialog: Static, Dynamic. */
+    @Override
+    public String group() {
+        return dynamic ? "DYNAMIC" : "STATIC";
     }
 }

@@ -8,7 +8,8 @@ import net.gazeplay.sdk.GazePlayGame;
 /**
  * Open memory with numbers (v1 {@code OpenMemoryNumbers}): {@link OpenMemoryGame} with the digits 0 to 9.
  */
-@GazePlayGame(id = "memory-open-numbers", legacyName = "OpenMemoryNumbers", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "memory-open-numbers", legacyName = "OpenMemoryNumbers",
+    category = {GameCategory.SELECTION, GameCategory.MEMORIZATION, GameCategory.LOGIC_MATHS, GameCategory.LITERACY},
     variants = MemoryVariant.class, sharesResourcesWith = "memory")
 public final class OpenMemoryNumbersGame implements Game<MemoryVariant> {
 
