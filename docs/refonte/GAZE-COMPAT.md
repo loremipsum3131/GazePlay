@@ -49,7 +49,7 @@
 | Point masqué par un *clip* (ex. tuile sortie d'un `ScrollPane`) | clip du nœud lui-même respecté (`Node.contains`), clip des **ancêtres** ignoré par le canal regard ; tous respectés par la souris | clips du nœud et des ancêtres respectés par les deux canaux (aucun jeu v1 n'a de cible clippée ni dans un `ScrollPane`) | Écart assumé |
 | Zone de détection de `ProgressPortrait` | bornes carrées du `StackPane` (`pickOnBounds`) : 2r × 2r | à reproduire au portage avec une zone carrée transparente (fait pour creampie) | Parité — piège de portage |
 | Cible pendant son animation de sortie (`inuse = false`) | entrées ignorées, rien ne se cumule | cible désactivée pendant l'animation : réarmée seulement après sortie puis retour (règle §2) | Parité |
-| `assignIndicatorUpdatable` (minutage) | `FIXATION_LENGTH` sans délai, relu à chaque entrée | `DwellSpec.of(FIXATION_LENGTH)`, lu au lancement du jeu | Parité (sauf changement du réglage en cours de partie) |
+| `assignIndicatorUpdatable` (minutage) | **dépend du composant** : `ProgressPortrait` = `FIXATION_LENGTH` sans délai ; `ProgressButton` = 300 ms de délai puis `FIXATION_LENGTH` ; relu à chaque entrée | `ProgressPortrait` → `DwellSpec.of(FIXATION_LENGTH)` ; `ProgressButton` → `DwellSpec.button(FIXATION_LENGTH)` ; lu au lancement du jeu | Parité (sauf changement du réglage en cours de partie) |
 | Touche Échap | sortie du plein écran (JavaFX) | idem ; seule `QUIT_KEY` quitte un jeu | Parité |
 
 ### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)
