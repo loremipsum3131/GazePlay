@@ -47,13 +47,35 @@ public final class LegacyManifest {
     private final Map<String, String> digests;
     /**
      * Files whose digest matched, with their attributes at that time: unchanged since, they are not read again
-     * (hashing 700 MB takes seconds). Any change of size, modification time or file identity reads them again.
+     * (hashing 700 MB takes seconds). Any change of size, modification time, file identity (device and inode)
+     * or, on POSIX systems, status change time ({@code unix:ctime}, which a process cannot set back, unlike
+     * the modification time) reads them again.
+     * <p>
+     * Guarantee: a file is trusted without being read again only when the system gives it an identity
+     * ({@link BasicFileAttributes#fileKey()}); where it gives none (Windows), every file is hashed again before
+     * every launch.
      */
     private final Map<Path, Stamp> verified = new ConcurrentHashMap<>();
 
-    private record Stamp(long size, FileTime modified, Object fileKey) {
-        static Stamp of(BasicFileAttributes attributes) {
-            return new Stamp(attributes.size(), attributes.lastModifiedTime(), attributes.fileKey());
+    private record Stamp(long size, FileTime modified, Object fileKey, Object changed) {
+        static Stamp of(Path file, BasicFileAttributes attributes) {
+            return new Stamp(attributes.size(), attributes.lastModifiedTime(), attributes.fileKey(), ctime(file));
+        }
+
+        /** Whether this stamp can stand for the file's content: only with a file identity. */
+        boolean cacheable() {
+            return fileKey != null;
+        }
+
+        private static Object ctime(Path file) {
+            if (!file.getFileSystem().supportedFileAttributeViews().contains("unix")) {
+                return null;
+            }
+            try {
+                return Files.getAttribute(file, "unix:ctime", LinkOption.NOFOLLOW_LINKS);
+            } catch (IOException | UnsupportedOperationException | IllegalArgumentException e) {
+                return null;
+            }
         }
     }
 
@@ -160,8 +182,8 @@ public final class LegacyManifest {
                 problems.add("missing: " + entry.getKey());
                 continue;
             }
-            Stamp stamp = Stamp.of(before);
-            if (stamp.equals(verified.get(file))) {
+            Stamp stamp = Stamp.of(file, before);
+            if (stamp.cacheable() && stamp.equals(verified.get(file))) {
                 continue;
             }
             verified.remove(file);
@@ -171,7 +193,9 @@ public final class LegacyManifest {
                     sha256.update(buffer, 0, read);
                 }
                 if (HexFormat.of().formatHex(sha256.digest()).equals(entry.getValue())) {
-                    verified.put(file, stamp);
+                    if (stamp.cacheable()) {
+                        verified.put(file, stamp);
+                    }
                 } else {
                     problems.add("modified: " + entry.getKey());
                 }

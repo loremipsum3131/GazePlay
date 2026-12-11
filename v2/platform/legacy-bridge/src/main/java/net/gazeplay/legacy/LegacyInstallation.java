@@ -22,7 +22,8 @@ import java.util.Set;
 /**
  * An installed v1 distribution ({@code <home>/lib/*.jar}, as produced by the v1 build), used to run the games
  * not ported yet. Only an existing directory containing the v1 core jar is accepted; nothing is downloaded or
- * written. On POSIX systems, a distribution that another account could modify (writable by the group or by
+ * written. On POSIX systems, a distribution that another account could modify (its files, its folder or the
+ * application folder holding its manifest writable by the group or by
  * others, owned by someone else than the user or root) is refused: its programs would run in the user's
  * session.
  * <p>
@@ -106,6 +107,10 @@ public record LegacyInstallation(Path home, Path lib, Path coreJar, Path java, O
         }
         LegacyInstallation installation = new LegacyInstallation(root, lib, cores.get(0), java.get(), manifest);
         List<Path> checked = new ArrayList<>(List.of(root, lib, installation.java(), installation.coreJar()));
+        // The application folder holds the manifest: whoever can write there could replace it.
+        if (root.getParent() != null) {
+            checked.add(root.getParent());
+        }
         if (manifest.isPresent()) {
             checked.add(manifestFile);
         }
