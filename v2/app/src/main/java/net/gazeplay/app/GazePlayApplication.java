@@ -125,6 +125,12 @@ public final class GazePlayApplication extends Application {
             profiles.close();
             begin(root, screen, chosen, screenGaze);
         }));
+        // The player may be choosing alone, by gaze: say at once that the eye tracker does not answer.
+        profiles.warnOnceIfTrackerUnavailable();
+        String profileTracker = trackerSetting(settings, launch);
+        if (!GazeSources.isAvailable(profileTracker)) {
+            profiles.showNotice(texts(settings).text("tracker.notSupported", profileTracker));
+        }
     }
 
     /**
