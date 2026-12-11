@@ -19,7 +19,7 @@
 | `creampie` | Creampie | 6 | 423 | 0.5 |  | **porté** (`v2/games/creampie`, id `creampie`) ; écarts connus : limiteur v1 non porté, priorité d'affichage v1 (`absolutePriority`) non reprise, zones d'intérêt (AOI) des stats en phase 5 |
 | `cups` | CupsBalls | 10 | 795 | 0.0 |  | legacy |
 | `dice` | Dice | 4 | 292 | 0.1 | vide | legacy |
-| `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | legacy |
+| `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | **porté** (`v2/games/divisor` : Divisor → `divisor`, Rabbits → `divisor-rabbits`) ; écarts : limiteur v1 non porté, vitesse lue au lancement ; ressources 1,33 Mo → 257 Ko |
 | `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |
 | `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
 | `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté, variantes en 8 tuiles au lieu des 2 onglets v1 ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
@@ -47,7 +47,7 @@
 | `rockPaperScissors` | RockPaperScissors | 7 | 526 | 0.7 | vide | legacy |
 | `room` | Room | 6 | 330 | 1.1 | vide | legacy |
 | `rushhour` | RushHour | 6 | 2874 | 0.0 |  | legacy |
-| `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | legacy |
+| `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (`v2/games/scratchcard`, regroupement avec `blocs` en cours) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
 | `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | legacy |
 | `simon` | Simon | 8 | 702 | 1.3 |  | legacy |
 | `slidingpuzzle` | Puzzle | 6 | 685 | 0.0 |  | legacy |
