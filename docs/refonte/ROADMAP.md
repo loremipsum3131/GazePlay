@@ -114,10 +114,13 @@ Chaque jeu : agent `game-porter` → `asset-optimizer` → revue (`java-reviewer
 
 ## Phase 5 — Données, stats, replay
 
-- ☐ Format de stats v2 versionné + lecteur v1
-- ☐ Replay v2 (graine + flux de regard) + import v1
-- ☐ Export/suppression des données d'un profil (RGPD)
-- ☐ Heatmaps/AOI reconstruits sur le nouveau modèle (suppression de `jave-all-deps` si possible)
+Format : [ADR-0011](adr/0011-format-des-statistiques.md) (acceptée).
+
+- ☑ Format de stats v2 versionné + lecteur v1 : `platform/core` `net.gazeplay.core.stats`. À la fin de chaque partie, `GameSession` écrit, sur le fil `gazeplay-statistics` et de façon atomique, `<statistiques>/<legacyName ou id>/<date>/<horodatage>-session.json` (UTF-8, `"format":"gazeplay-stats","version":2`) : jeu, variante, graine, début et fin, taille de la zone, buts, erreurs (`GameStats.mistake()`), durées entre buts, positions `[t, x, y, canal]` du regard et de la souris sous-échantillonnées à 30 Hz par canal (`FxGazeService.record`, lecture seule). JSON maison (`JsonReader`/`JsonWriter`, aucune dépendance) : taille lue bornée (64 Mo), profondeur bornée, fichier corrompu ignoré. Les `-replayData.json` v1 sont lus en lecture seule (sous-échantillonnés à la lecture). Répertoire : `~/GazePlay/statistics` (profil par défaut, comme v1) en attendant les profils.
+- ◐ Replay v2 + import v1 : l'écran de statistiques rejoue les positions enregistrées (v2 et v1) sur un fond neutre ; le rejeu du jeu lui-même à partir de la graine n'est pas fait.
+- ☑ Export/suppression des données d'un profil (RGPD) : écran de statistiques (tuile « Statistiques » du menu, au clic seul) → export zip choisi par l'utilisateur, suppression avec confirmation ; v1 et v2.
+- ◐ Heatmaps reconstruites sur le nouveau modèle : calculées à l'affichage sur le fil des statistiques (regard, souris ou les deux), aucune image écrite. AOI et séquences de fixation : à faire.
+- ☐ Statistiques par profil : brancher `StatsDirectory` sur le répertoire du profil choisi (fusion avec le travail sur les profils).
 
 ## Phase 6 — Durcissement et release v2.0
 

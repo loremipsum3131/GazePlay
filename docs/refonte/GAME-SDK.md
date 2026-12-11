@@ -68,7 +68,7 @@ public final class BubblesGame implements Game<BubblesVariant> {
 | `userImages(dossier)` | images choisies par l'utilisateur dans `FILE_DIR/images/<dossier>` (ex. `portraits`), sinon images par défaut de GazePlay ; `random(w, h)` décode à la taille utile ; lecture seule |
 | `translations()` | `text(key, args…)` : bundle du jeu, puis bundle commun ; repli anglais (jamais la langue système) ; clé manquante affichée `!clé!` |
 | `settings()` | `Settings` : fixation, vitesse d'animation, volumes, fond (activé, style), taille des éléments, langue — mêmes clés et défauts que v1 |
-| `stats()` | `addGoalsToReach(n)`, `goalReached()`, `goalsReachedProperty()` |
+| `stats()` | `addGoalsToReach(n)`, `goalReached()`, `mistake()` (v1 `incrementNumberOfMistakes`), `goalsReachedProperty()` — enregistrés avec le regard et sauvegardés en fin de partie (ADR-0011) |
 | `scope()` | `animate`, `listen`, `after(delay, action)`, `onClose` — tout est libéré à la sortie, en ordre inverse |
 | `random()` | générateur initialisé par une graine (rejouabilité) |
 | `celebrate(then)`, `celebrate(delay, then)` | transition de victoire v1 (`playWinTransition`) : confettis, « Bravo » qui grossit, applaudissements si `REWARD_SOUND_ENABLED`, ≈ 7 s puis `then` ; un 2ᵉ appel pendant la transition est ignoré, comme en v1 |
