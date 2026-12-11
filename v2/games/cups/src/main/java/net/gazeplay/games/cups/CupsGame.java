@@ -10,7 +10,7 @@ import net.gazeplay.sdk.GazePlayGame;
  * shuffled, then the player looks at the cup hiding the ball. A wrong cup opens; the right one reveals the ball
  * (one point), opens the others, and a new round starts after the win transition. Gameplay identical to v1.
  */
-@GazePlayGame(id = "cups", legacyName = "CupsBalls", category = GameCategory.MEMORIZATION,
+@GazePlayGame(id = "cups", legacyName = "CupsBalls", category = {GameCategory.SELECTION, GameCategory.MEMORIZATION},
     variants = CupsVariant.class)
 public final class CupsGame implements Game<CupsVariant> {
 
