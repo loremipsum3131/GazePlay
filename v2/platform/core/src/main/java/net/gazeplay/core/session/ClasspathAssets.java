@@ -5,6 +5,7 @@ import net.gazeplay.sdk.Assets;
 
 import java.net.URL;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -15,17 +16,26 @@ import java.util.Objects;
 public final class ClasspathAssets implements Assets {
 
     private final ClassLoader loader;
-    private final String root;
+    private final List<String> roots;
     private final Map<String, Image> images = new HashMap<>();
 
     /**
      * Creates the assets of one session.
      *
-     * @param root resource folder of the game, for example {@code games/bubbles/}
+     * @param roots resource folders searched in order, for example {@code games/bubbles-portrait/} then
+     *              {@code games/bubbles/} (see {@link net.gazeplay.sdk.GameDescriptor#resourceRoots()})
      */
-    public ClasspathAssets(ClassLoader loader, String root) {
+    public ClasspathAssets(ClassLoader loader, List<String> roots) {
         this.loader = Objects.requireNonNull(loader, "loader");
-        this.root = root.endsWith("/") ? root : root + "/";
+        if (roots.isEmpty()) {
+            throw new IllegalArgumentException("At least one resource folder is needed");
+        }
+        this.roots = roots.stream().map(root -> root.endsWith("/") ? root : root + "/").toList();
+    }
+
+    /** Creates the assets of one session, from a single resource folder. */
+    public ClasspathAssets(ClassLoader loader, String root) {
+        this(loader, List.of(root));
     }
 
     @Override
@@ -46,7 +56,7 @@ public final class ClasspathAssets implements Assets {
     private Image load(String path, double width, double height) {
         Image image = new Image(url(path), width, height, true, true, false);
         if (image.isError()) {
-            throw new IllegalArgumentException("Cannot decode image " + root + path, image.getException());
+            throw new IllegalArgumentException("Cannot decode image " + roots.get(0) + path, image.getException());
         }
         return image;
     }
@@ -55,11 +65,14 @@ public final class ClasspathAssets implements Assets {
         if (path.startsWith("/") || path.contains("..")) {
             throw new IllegalArgumentException("Asset paths are relative to the game folder: " + path);
         }
-        URL url = loader.getResource(root + path);
-        if (url == null) {
-            throw new IllegalArgumentException("Missing game resource " + root + path);
+        for (String root : roots) {
+            URL url = loader.getResource(root + path);
+            if (url != null) {
+                return url;
+            }
         }
-        return url;
+        throw new IllegalArgumentException("Missing game resource " + roots.get(0) + path
+            + (roots.size() > 1 ? " (also searched " + roots.subList(1, roots.size()) + ")" : ""));
     }
 
     /** Releases the cached images. */

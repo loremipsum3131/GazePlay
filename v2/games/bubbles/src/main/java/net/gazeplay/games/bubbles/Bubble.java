@@ -8,6 +8,8 @@ import javafx.animation.Timeline;
 import javafx.scene.Group;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
+import javafx.scene.paint.ImagePattern;
+import javafx.scene.paint.Paint;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
@@ -19,6 +21,7 @@ import net.gazeplay.gaze.GazeEventType;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameContext;
+import net.gazeplay.sdk.UserImages;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +36,7 @@ final class Bubble {
 
     private final GameContext context;
     private final BubblesVariant variant;
+    private final BubbleLook look;
     private final List<Rectangle> blocks;
     private final Group node = new Group();
     private final Circle circle = new Circle();
@@ -46,9 +50,10 @@ final class Bubble {
     private PauseTransition relocation;
     private double radius;
 
-    Bubble(GameContext context, BubblesVariant variant, List<Rectangle> blocks) {
+    Bubble(GameContext context, BubblesVariant variant, BubbleLook look, List<Rectangle> blocks) {
         this.context = context;
         this.variant = variant;
+        this.look = look;
         this.blocks = blocks;
         node.getStyleClass().add("bubble");
         progress.setType(ArcType.OPEN);
@@ -152,9 +157,11 @@ final class Bubble {
         burst.stop();
         burst.getKeyFrames().clear();
         Duration oneSecond = Duration.seconds(1);
+        Paint picture = circle.getFill();
         for (Circle fragment : fragments) {
-            fragment.setFill(new Color(context.random().nextDouble(), context.random().nextDouble(),
-                context.random().nextDouble(), 1));
+            // Portraits: the fragments show the popped picture (v1 decoded ten more pictures per bubble).
+            fragment.setFill(look == BubbleLook.PORTRAIT ? picture : new Color(context.random().nextDouble(),
+                context.random().nextDouble(), context.random().nextDouble(), 1));
             fragment.setCenterX(centreX);
             fragment.setCenterY(centreY);
             fragment.setOpacity(1);
@@ -176,9 +183,8 @@ final class Bubble {
         if (grow != null) {
             grow.stop();
         }
-        // v1 order of random draws: colour, then duration, radius and position.
-        circle.setFill(new Color(context.random().nextDouble(), context.random().nextDouble(),
-            context.random().nextDouble(), 0.9));
+        // v1 order of random draws: colour or picture, then duration, radius and position.
+        circle.setFill(nextFill());
         BubbleMotion motion = BubbleMotion.next(variant, context.widthProperty().get(), context.heightProperty().get(),
             context.settings().animationSpeedRatio(), context.random());
         radius = motion.radius();
@@ -191,6 +197,20 @@ final class Bubble {
                 new KeyValue(node.layoutYProperty(), motion.endY(), Interpolator.EASE_IN)));
             travel.playFromStart();
         }
+    }
+
+    private Paint nextFill() {
+        if (look == BubbleLook.PORTRAIT) {
+            // v1 ImagePattern(image, 0, 0, 1, 1, true): the picture is stretched over the bubble's square.
+            // Decoded at the largest diameter a bubble reaches (largest radius min(w, h) / 12, doubled by the
+            // FIX variant's growth); the same size for every bubble lets the session cache reuse pictures.
+            UserImages portraits = context.userImages("portraits");
+            double largestDiameter = Math.min(context.widthProperty().get(), context.heightProperty().get()) / 6;
+            double size = Math.ceil(variant == BubblesVariant.FIX ? 2 * largestDiameter : largestDiameter);
+            return new ImagePattern(portraits.random(size, size), 0, 0, 1, 1, true);
+        }
+        return new Color(context.random().nextDouble(), context.random().nextDouble(), context.random().nextDouble(),
+            0.9);
     }
 
     /** Base size of the bubble; the centre stays at (value, value) even while the circle grows. */

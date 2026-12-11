@@ -32,4 +32,12 @@ public @interface GazePlayGame {
 
     /** Enum of the game's variants, or {@link NoVariant} for a game without variants. */
     Class<? extends Enum<?>> variants() default NoVariant.class;
+
+    /**
+     * For a second game of a module ({@code bubbles-portrait}): the module name ({@code bubbles}), whose
+     * folder {@code games/<module>/} provides the resources and texts (variant names, sounds, thumbnail...)
+     * this game does not have in its own folder. Empty: the game only uses its own folder. Checked by the
+     * annotation processor.
+     */
+    String sharesResourcesWith() default "";
 }

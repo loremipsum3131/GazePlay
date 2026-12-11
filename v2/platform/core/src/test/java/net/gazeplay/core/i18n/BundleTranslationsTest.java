@@ -2,6 +2,7 @@ package net.gazeplay.core.i18n;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,18 @@ class BundleTranslationsTest {
         assertThat(fr.text("game.name")).isEqualTo("Jeu de test");
         assertThat(fr.text("variant.title")).isEqualTo("Choisis une variante");
         assertThat(fr.text("menu.quitHint", "Q")).isEqualTo("Appuie sur Q pour quitter un jeu");
+    }
+
+    @Test
+    void aGameOfAModuleFindsItsOwnTextsThenTheModuleTexts() {
+        BundleTranslations fr = BundleTranslations.forGame(loader, Locale.FRENCH,
+            List.of("games/test-game-extra/", "games/test-game/"));
+
+        assertThat(fr.text("game.name")).isEqualTo("Jeu en plus");
+        // A text the game has in English only stays the game's own (never the module's game description).
+        assertThat(fr.text("game.description")).isEqualTo("The extra game");
+        assertThat(fr.text("module.text")).isEqualTo("Texte du module");
+        assertThat(fr.text("variant.title")).isEqualTo("Choisis une variante");
     }
 
     @Test

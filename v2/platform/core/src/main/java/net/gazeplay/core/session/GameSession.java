@@ -84,10 +84,9 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.onEnd = Objects.requireNonNull(onEnd, "onEnd");
         this.seed = seed;
         ClassLoader loader = descriptor.type().getClassLoader();
-        this.assets = new ClasspathAssets(loader, descriptor.resourceRoot());
+        this.assets = new ClasspathAssets(loader, descriptor.resourceRoots());
         this.audio = new ClipAudio(assets, settings.effectsVolume());
-        this.translations = BundleTranslations.load(loader, settings.locale(),
-            BundleTranslations.gameBundle(descriptor.resourceRoot()), BundleTranslations.COMMON_BUNDLE);
+        this.translations = BundleTranslations.forGame(loader, settings.locale(), descriptor.resourceRoots());
         this.random = new SplittableRandom(seed);
         this.filesDirectory = filesDirectory;
     }
@@ -207,7 +206,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         scope.close();
         audio.stopAll();
         assets.clear();
-        userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::clear);
+        userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::close);
         userImages.clear();
         root.getChildren().clear();
         log.info("Game {} closed ({} goals reached / {})", descriptor.id(), stats.goalsReachedProperty().get(),

@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Colored bubbles (v1 {@code ColoredBubbles}): ten bubbles cross the screen, looking at one pops it. When the
  * background is enabled, a picture hidden behind a 6 x 6 grid of black blocks is revealed one block per pop.
- * Gameplay identical to v1; the portrait version needs the user-media service and comes later.
+ * Gameplay identical to v1; {@link PortraitBubblesGame} is the same game with pictures.
  */
 @GazePlayGame(id = "bubbles", legacyName = "ColoredBubbles", category = GameCategory.ACTION_REACTION,
     variants = BubblesVariant.class)
@@ -28,12 +28,17 @@ public final class BubblesGame implements Game<BubblesVariant> {
 
     @Override
     public void start(GameContext context, BubblesVariant variant) {
+        play(context, variant, BubbleLook.COLOR);
+    }
+
+    /** Starts the game with bubbles of the given look (shared by the colour and portrait games). */
+    static void play(GameContext context, BubblesVariant variant, BubbleLook look) {
         List<Rectangle> blocks = new ArrayList<>();
         if (context.settings().backgroundEnabled()) {
             addBackground(context, blocks);
         }
         for (int i = 0; i < BUBBLE_COUNT; i++) {
-            new Bubble(context, variant, blocks).addTo(context.root());
+            new Bubble(context, variant, look, blocks).addTo(context.root());
         }
         context.stats().addGoalsToReach(1);
     }

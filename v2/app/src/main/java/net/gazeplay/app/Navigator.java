@@ -259,14 +259,15 @@ final class Navigator {
     }
 
     private BundleTranslations gameTexts(GameDescriptor game) {
-        return BundleTranslations.load(game.type().getClassLoader(), settings.game().locale(),
-            BundleTranslations.gameBundle(game.resourceRoot()), BundleTranslations.COMMON_BUNDLE);
+        return BundleTranslations.forGame(game.type().getClassLoader(), settings.game().locale(),
+            game.resourceRoots());
     }
 
     private static Image thumbnail(GameDescriptor game) {
         ClassLoader loader = game.type().getClassLoader();
-        return Stream.of("thumbnail.jpg", "thumbnail.png")
-            .map(name -> loader.getResource(game.resourceRoot() + name))
+        return game.resourceRoots().stream()
+            .flatMap(root -> Stream.of(root + "thumbnail.jpg", root + "thumbnail.png"))
+            .map(loader::getResource)
             .filter(java.util.Objects::nonNull)
             .findFirst()
             .map(URL::toExternalForm)

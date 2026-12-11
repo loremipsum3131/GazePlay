@@ -10,7 +10,7 @@
 | `biboulejump` | BibJump | 8 | 708 | 0.0 |  | legacy |
 | `blocs` | Blocks | 4 | 350 | 0.0 | vide | legacy |
 | `bottle` | Bottle | 5 | 473 | 1.9 | vide | legacy |
-| `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | **porté** (ColoredBubbles → `v2/games/bubbles`, id `bubbles`) ; PortraitBubbles : legacy ; écart connu : limiteur de partie v1 (score/temps) non porté — la notion manque au SDK |
+| `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | **porté** (`v2/games/bubbles` : ColoredBubbles → id `bubbles`, PortraitBubbles → id `bubbles-portrait`, ressources partagées) ; écarts connus : limiteur de partie v1 (score/temps) non porté — la notion manque au SDK ; bulles portraits : les éclats montrent la photo éclatée (v1 : dix autres photos décodées par bulle) |
 | `cakes` | Cakes | 7 | 883 | 0.8 |  | legacy |
 | `cassebrique` | CasseBrique | 6 | 502 | 0.0 |  | legacy |
 | `colorblend` | colorblend | 4 | 395 | 0.9 | vide | legacy |

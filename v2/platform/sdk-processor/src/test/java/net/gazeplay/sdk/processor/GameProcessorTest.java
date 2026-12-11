@@ -131,4 +131,40 @@ class GameProcessorTest {
         assertThat(result.success()).isFalse();
         assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("module directory name"));
     }
+
+    @Test
+    void recordsTheGameWhoseResourcesAreShared() throws IOException {
+        Result result = compile(sharing("bubbles-portrait", "bubbles"), "-Agazeplay.gameId=bubbles");
+
+        assertThat(result.errors()).isEmpty();
+        assertThat(Files.readString(result.classes().resolve(GameProcessor.IDS_FILE)))
+            .isEqualTo("bubbles-portrait bubbles\n");
+    }
+
+    @Test
+    void rejectsSharingTheResourcesOfAnotherModule() throws IOException {
+        Result result = compile(sharing("space-shooter", "space"), "-Agazeplay.gameId=space-shooter");
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("must be the module name"));
+    }
+
+    @Test
+    void rejectsSharingWithAnUnrelatedId() throws IOException {
+        Result result = compile(sharing("bubbles-portrait", "creampie"));
+
+        assertThat(result.success()).isFalse();
+        assertThat(result.errors()).anySatisfy(e -> assertThat(e).contains("must be the module name"));
+    }
+
+    private static String sharing(String id, String shared) {
+        return """
+            package demo;
+            import net.gazeplay.sdk.*;
+            @GazePlayGame(id = "%s", sharesResourcesWith = "%s", category = GameCategory.ACTION_REACTION)
+            public final class Demo implements Game<NoVariant> {
+                @Override public void start(GameContext context, NoVariant variant) { }
+            }
+            """.formatted(id, shared);
+    }
 }

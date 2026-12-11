@@ -35,7 +35,7 @@ v2/games/bubbles/
     └── test/java/…                        logique (test) + GameHarness (fxTest)
 ```
 
-- Un module peut déclarer **plusieurs jeux** : leurs identifiants valent le nom du module ou commencent par `<module>-` (ex. `bubbles`, `bubbles-portrait`). Chaque jeu a ses ressources sous `games/<id>/`.
+- Un module peut déclarer **plusieurs jeux** : leurs identifiants valent le nom du module ou commencent par `<module>-` (ex. `bubbles`, `bubbles-portrait`). Chaque jeu a ses ressources sous `games/<id>/`. Un jeu secondaire peut déclarer `sharesResourcesWith = "<module>"` : ce qui manque dans son dossier est alors cherché dans `games/<module>/` (images, sons, noms des variantes), sans copie. Le processeur vérifie que c'est bien le module, ce qui interdit d'emprunter les ressources d'un autre module. Chaque jeu garde sa vignette et son `messages.properties` avec `game.name` et `game.description`.
 - Rien d'autre à modifier : `settings.gradle.kts` inclut tout dossier de `v2/games/` contenant un `build.gradle.kts`, l'application ajoute tous les modules de jeux à son classpath, le processeur d'annotations génère l'enregistrement.
 
 ## 3. API (implémentée)

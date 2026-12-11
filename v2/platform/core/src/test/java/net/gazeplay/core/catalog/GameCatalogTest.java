@@ -17,6 +17,7 @@ class GameCatalogTest {
         assertThat(game.category()).isEqualTo(GameCategory.SELECTION);
         assertThat(game.variants()).containsExactly(TestGame.Level.EASY, TestGame.Level.HARD);
         assertThat(game.resourceRoot()).isEqualTo("games/test-game/");
+        assertThat(game.resourceRoots()).containsExactly("games/test-game/");
         assertThat(game.variant("hard")).isEqualTo(TestGame.Level.HARD);
         assertThatThrownBy(() -> game.variant("medium")).hasMessageContaining("EASY");
     }

@@ -12,8 +12,9 @@ import org.gradle.api.tasks.CacheableTask
 import java.util.Properties
 
 /**
- * Checks the mandatory resources of each game of a module (GAME-SDK §2): thumbnail (≤ 300 kB, ADR-0007)
- * and English texts with game.name and game.description. Game ids are read from
+ * Checks the mandatory resources of each game of a module (GAME-SDK §2): thumbnail (≤ 300 kB, ADR-0007),
+ * possibly shared with the module's main game (sharesResourcesWith), and the game's own English texts with
+ * game.name and game.description. Game ids are read from
  * META-INF/gazeplay/games.list, written by the SDK annotation processor.
  */
 @CacheableTask
@@ -42,9 +43,14 @@ abstract class VerifyGameResources : DefaultTask() {
         }
         val resources = resourcesDirectory.asFile.orNull
             ?: throw GradleException("This game module has no src/main/resources directory")
-        idsFile.readLines().filter { it.isNotBlank() }.forEach { id ->
+        idsFile.readLines().filter { it.isNotBlank() }.forEach { line ->
+            // "<id>" or "<id> <sharesResourcesWith>" (same lookup as GameDescriptor.resourceRoots()).
+            val parts = line.trim().split(" ")
+            val id = parts[0]
             val root = resources.resolve("games/$id")
-            val thumbnail = listOf("thumbnail.jpg", "thumbnail.png").map { root.resolve(it) }.firstOrNull { it.isFile }
+            val roots = parts.map { resources.resolve("games/$it") }
+            val thumbnail = roots.flatMap { dir -> listOf("thumbnail.jpg", "thumbnail.png").map { dir.resolve(it) } }
+                .firstOrNull { it.isFile }
                 ?: throw GradleException("Game $id: missing src/main/resources/games/$id/thumbnail.jpg (or .png)")
             if (thumbnail.length() > 300_000) {
                 throw GradleException(

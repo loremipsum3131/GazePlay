@@ -11,25 +11,42 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.io.InputStream;
 import java.net.URL;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.random.RandomGenerator;
 
 /**
  * {@link UserImages} of one game session. Never fails: an image that cannot be used (corrupted, unsupported,
  * too large to decode safely) is excluded for the rest of the session and replaced by a default image.
+ * <p>
+ * Pictures are decoded ahead of time on background threads: the draws are made on the JavaFX thread, in
+ * order (replayable with the session seed), and the next {@value #LOOKAHEAD} drawn pictures are decoded while
+ * the game plays, so that a large photo never freezes the gaze feedback. Only the first requests of a game,
+ * or of a new size, may wait for a decoding.
  */
 public final class UserImageLibrary implements UserImages {
 
     /** Larger images are refused: decoding them could exhaust memory before downscaling (~4 bytes/pixel). */
     static final long MAX_PIXELS = 50_000_000L;
+    /** Pictures drawn and decoded in advance. */
+    static final int LOOKAHEAD = 4;
     private static final Logger log = LoggerFactory.getLogger(UserImageLibrary.class);
     private static final int CACHE_SIZE = 16;
+    private static final int DECODING_THREADS = 2;
 
     private final UserImageFiles files;
     private final RandomGenerator random;
@@ -41,6 +58,9 @@ public final class UserImageLibrary implements UserImages {
             return size() > CACHE_SIZE;
         }
     };
+    private final Deque<Pending> ahead = new ArrayDeque<>();
+    private ExecutorService decoder;
+    private boolean closed;
 
     public UserImageLibrary(UserImageFiles files, RandomGenerator random) {
         this.files = files;
@@ -59,51 +79,104 @@ public final class UserImageLibrary implements UserImages {
 
     @Override
     public Image random(double width, double height) {
-        List<URL> candidates = new ArrayList<>();
-        for (URL url : files.urls()) {
-            if (!unusable.contains(url.toExternalForm())) {
-                candidates.add(url);
-            }
+        // A size of 0 would mean "natural size" to JavaFX: a huge photo decoded at full resolution.
+        double w = Math.max(1, width);
+        double h = Math.max(1, height);
+        // Decoded for the screen's pixel density, so that portraits stay sharp on HiDPI screens.
+        double scale = Math.max(1, Screen.getPrimary().getOutputScaleX());
+        Size size = new Size(w * scale, h * scale);
+        if (!ahead.isEmpty() && !ahead.peekFirst().size().equals(size)) {
+            ahead.forEach(pending -> pending.image().cancel(false));
+            ahead.clear();
         }
-        while (!candidates.isEmpty()) {
-            int index = random.nextInt(candidates.size());
-            URL url = candidates.get(index);
-            Image image = load(url, width, height);
+        while (true) {
+            fill(size);
+            Pending next = ahead.pollFirst();
+            if (next == null) {
+                break; // no usable user image left
+            }
+            Image image = await(next);
+            fill(size); // keeps decoding ahead while the game uses this picture
             if (image != null) {
+                cache.put(next.key(), image);
                 return image;
             }
-            unusable.add(url.toExternalForm());
-            candidates.remove(index);
+            unusable.add(next.url().toExternalForm());
+            // Drawn pictures of the same file are now useless.
+            ahead.removeIf(pending -> pending.url().toExternalForm().equals(next.url().toExternalForm()));
         }
-        // Every user image failed: default images (always decodable, shipped with GazePlay).
+        // Every user image failed: default images (always decodable, shipped with GazePlay), decoded here.
         List<URL> defaults = UserImageFiles.defaultUrls();
-        Image image = load(defaults.get(random.nextInt(defaults.size())), width, height);
+        URL url = defaults.get(random.nextInt(defaults.size()));
+        Image image = cache.computeIfAbsent(key(url, size), key -> decode(url, size));
         if (image == null) {
             throw new IllegalStateException("The default images of GazePlay cannot be decoded");
         }
         return image;
     }
 
-    private Image load(URL url, double width, double height) {
-        // Decoded for the screen's pixel density, so that portraits stay sharp on HiDPI screens.
-        double scale = Math.max(1, Screen.getPrimary().getOutputScaleX());
-        String key = url + "@" + width + "x" + height;
-        Image cached = cache.get(key);
-        if (cached != null) {
-            return cached;
+    /** Draws pictures until {@link #LOOKAHEAD} are decoded or being decoded. JavaFX thread. */
+    private void fill(Size size) {
+        while (ahead.size() < LOOKAHEAD && !closed) {
+            List<URL> candidates = new ArrayList<>();
+            for (URL url : files.urls()) {
+                if (!unusable.contains(url.toExternalForm())) {
+                    candidates.add(url);
+                }
+            }
+            if (candidates.isEmpty()) {
+                return;
+            }
+            URL url = candidates.get(random.nextInt(candidates.size()));
+            String key = key(url, size);
+            Image cached = cache.get(key);
+            Future<Image> image = cached != null ? CompletableFuture.completedFuture(cached)
+                : decoder().submit(() -> decode(url, size));
+            ahead.addLast(new Pending(url, key, size, image));
         }
+    }
+
+    private static Image await(Pending pending) {
+        try {
+            return pending.image().get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (ExecutionException | CancellationException e) {
+            log.warn("Cannot decode {}: ignored", pending.url(), e);
+            return null;
+        }
+    }
+
+    private ExecutorService decoder() {
+        if (decoder == null) {
+            AtomicInteger count = new AtomicInteger();
+            decoder = Executors.newFixedThreadPool(DECODING_THREADS, task -> {
+                Thread thread = new Thread(task, "gazeplay-user-images-" + count.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        return decoder;
+    }
+
+    private static String key(URL url, Size size) {
+        return url.toExternalForm() + "@" + size.width() + "x" + size.height();
+    }
+
+    /** Decodes one picture; null when it cannot be used. Any thread (JavaFX images may be created off it). */
+    private static Image decode(URL url, Size size) {
         if (tooLarge(url)) {
             log.warn("Image {} is too large to be decoded safely (more than {} pixels): ignored", url, MAX_PIXELS);
             return null;
         }
         try {
             // Not ratio-preserving: the image fills a width x height area, as v1 stretched it.
-            Image image = new Image(url.toExternalForm(), width * scale, height * scale, false, true, false);
+            Image image = new Image(url.toExternalForm(), size.width(), size.height(), false, true, false);
             if (image.isError()) {
                 log.warn("Cannot decode {}: ignored", url, image.getException());
                 return null;
             }
-            cache.put(key, image);
             return image;
         } catch (RuntimeException | OutOfMemoryError e) {
             log.warn("Cannot decode {}: ignored", url, e);
@@ -130,8 +203,20 @@ public final class UserImageLibrary implements UserImages {
         }
     }
 
-    /** Releases the decoded images. */
-    public void clear() {
+    /** Stops the background decoding and releases the decoded images. The library is unusable afterwards. */
+    public void close() {
+        closed = true;
+        ahead.forEach(pending -> pending.image().cancel(true));
+        ahead.clear();
+        if (decoder != null) {
+            decoder.shutdownNow();
+        }
         cache.clear();
+    }
+
+    private record Size(double width, double height) {
+    }
+
+    private record Pending(URL url, String key, Size size, Future<Image> image) {
     }
 }

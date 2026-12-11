@@ -60,6 +60,17 @@ public final class BundleTranslations implements Translations {
         return resourceRoot.replace('/', '.') + "i18n.messages";
     }
 
+    /**
+     * Texts of a game: its bundles, most specific first (a game of a module also finds the texts shared by
+     * the module, such as variant names), then the application's common bundle.
+     */
+    public static BundleTranslations forGame(ClassLoader loader, Locale locale, List<String> resourceRoots) {
+        List<String> names = new ArrayList<>();
+        resourceRoots.forEach(root -> names.add(gameBundle(root)));
+        names.add(COMMON_BUNDLE);
+        return load(loader, locale, names.toArray(String[]::new));
+    }
+
     @Override
     public String text(String key, Object... arguments) {
         for (ResourceBundle bundle : bundles) {

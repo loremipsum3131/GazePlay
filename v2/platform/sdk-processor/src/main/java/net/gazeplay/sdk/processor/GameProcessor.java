@@ -32,20 +32,25 @@ import java.util.regex.Pattern;
  * {@code META-INF/services/net.gazeplay.sdk.Game}, so that adding a game never requires editing another
  * file, and checks the declaration: {@code public final} class implementing {@code Game}, public
  * no-argument constructor, valid id, id equal to the module name (or starting with it and a dash) when
- * the build passes {@code -Agazeplay.gameId=<module>}.
+ * the build passes {@code -Agazeplay.gameId=<module>}, and {@code sharesResourcesWith} naming the module's
+ * main game (the module name).
  */
 public final class GameProcessor extends AbstractProcessor {
 
     static final String ANNOTATION = "net.gazeplay.sdk.GazePlayGame";
     static final String GAME = "net.gazeplay.sdk.Game";
     static final String SERVICE_FILE = "META-INF/services/" + GAME;
-    /** Ids of the games of the module, one per line: read by the build to check each game's resources. */
+    /**
+     * Games of the module, one per line: {@code <id>} or {@code <id> <sharesResourcesWith>}. Read by the build
+     * to check each game's resources.
+     */
     static final String IDS_FILE = "META-INF/gazeplay/games.list";
     static final String GAME_ID_OPTION = "gazeplay.gameId";
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9]+(-[a-z0-9]+)*");
 
     private final Set<String> registered = new TreeSet<>();
     private final Set<String> ids = new TreeSet<>();
+    private final Map<String, String> idLines = new java.util.TreeMap<>();
     private Messager messager;
     private Filer filer;
     private Types types;
@@ -87,7 +92,10 @@ public final class GameProcessor extends AbstractProcessor {
         for (Element element : roundEnv.getElementsAnnotatedWith(annotation)) {
             if (check(element, game)) {
                 registered.add(((TypeElement) element).getQualifiedName().toString());
-                ids.add(annotationId((TypeElement) element));
+                String id = annotationId((TypeElement) element);
+                String shared = annotationString((TypeElement) element, "sharesResourcesWith");
+                ids.add(id);
+                idLines.put(id, shared == null || shared.isEmpty() ? id : id + " " + shared);
             }
         }
         // Never claim the annotation: other processors may need it too.
@@ -126,6 +134,12 @@ public final class GameProcessor extends AbstractProcessor {
             if (module != null && !id.equals(module) && !id.startsWith(module + "-")) {
                 ok = error(type, "Game id \"" + id + "\" must be the module directory name \"" + module
                     + "\" or start with \"" + module + "-\"");
+            }
+            String shared = annotationString(type, "sharesResourcesWith");
+            if (shared != null && !shared.isEmpty() && (!id.startsWith(shared + "-")
+                || (module != null && !shared.equals(module)))) {
+                ok = error(type, "sharesResourcesWith = \"" + shared + "\" must be the module name"
+                    + (module == null ? "" : " \"" + module + "\"") + ", which the id \"" + id + "\" extends");
             }
             if (!ids.add(id)) {
                 ok = error(type, "Duplicate game id \"" + id + "\"");
@@ -173,11 +187,15 @@ public final class GameProcessor extends AbstractProcessor {
     }
 
     private static String annotationId(TypeElement type) {
+        return annotationString(type, "id");
+    }
+
+    private static String annotationString(TypeElement type, String name) {
         for (AnnotationMirror mirror : type.getAnnotationMirrors()) {
             if (((TypeElement) mirror.getAnnotationType().asElement()).getQualifiedName().contentEquals(ANNOTATION)) {
                 for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry
                     : mirror.getElementValues().entrySet()) {
-                    if (entry.getKey().getSimpleName().contentEquals("id")) {
+                    if (entry.getKey().getSimpleName().contentEquals(name)) {
                         return String.valueOf(entry.getValue().getValue());
                     }
                 }
@@ -196,7 +214,7 @@ public final class GameProcessor extends AbstractProcessor {
             return;
         }
         write(SERVICE_FILE, registered);
-        write(IDS_FILE, ids);
+        write(IDS_FILE, new java.util.LinkedHashSet<>(idLines.values()));
     }
 
     private void write(String path, Set<String> lines) {
