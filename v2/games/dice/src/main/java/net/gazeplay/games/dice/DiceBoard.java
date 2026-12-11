@@ -40,8 +40,6 @@ final class DiceBoard {
     static final String TOTAL_STYLE_CLASS = "dice-total";
     static final String GAUGE_STYLE_CLASS = "dice-gauge";
     private static final String BUTTON_IMAGE = "images/roll.png";
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_STYLE = " -fx-progress-color: YELLOW";
     /** v1: opacity of the gauge while the button is looked at. */
     private static final double GAUGE_OPACITY = 0.5;
     private static final Duration TOTAL_FADE_IN = Duration.seconds(2);
@@ -99,7 +97,7 @@ final class DiceBoard {
         picture.setMouseTransparent(true);
         gauge.setMouseTransparent(true);
         gauge.setOpacity(0);
-        gauge.setStyle(GAUGE_STYLE);
+        gauge.setStyle(context.settings().progressBarStyle());
         // v1 sizeProgressIndicator: radius x PROGRESS_BAR_SIZE / 50, with a radius of 0.
         gauge.setMinSize(0, 0);
         gauge.getStyleClass().add(GAUGE_STYLE_CLASS);

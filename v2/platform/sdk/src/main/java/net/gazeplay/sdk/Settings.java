@@ -16,6 +16,9 @@ import java.util.Objects;
  * @param elementSize         {@code ELEMENT_SIZE}, default 100
  * @param locale              {@code LANGUAGE} / {@code COUNTRY}
  * @param rewardSoundEnabled  {@code REWARD_SOUND_ENABLED}, default true: applause of {@link GameContext#celebrate}
+ * @param progressBarColor    {@code PROGRESS_BAR_COLOR}, a CSS colour, default {@code YELLOW}: colour of the v1
+ *                            fixation gauges ({@code ProgressIndicator}), chosen by users with low vision
+ * @param progressBarSize     {@code PROGRESS_BAR_SIZE}, default 100: size of the gauges, in % of the v1 size
  */
 public record Settings(
     Duration fixationLength,
@@ -26,9 +29,21 @@ public record Settings(
     BackgroundStyle backgroundStyle,
     int elementSize,
     Locale locale,
-    boolean rewardSoundEnabled) {
+    boolean rewardSoundEnabled,
+    String progressBarColor,
+    int progressBarSize) {
+
+    /** v1 default gauge colour. */
+    public static final String DEFAULT_PROGRESS_BAR_COLOR = "YELLOW";
 
     public Settings {
+        Objects.requireNonNull(progressBarColor, "progressBarColor");
+        if (!progressBarColor.matches("#?[A-Za-z0-9]{1,32}")) {
+            throw new IllegalArgumentException("progressBarColor must be a CSS colour name or #hex: " + progressBarColor);
+        }
+        if (progressBarSize <= 0) {
+            throw new IllegalArgumentException("progressBarSize must be positive: " + progressBarSize);
+        }
         Objects.requireNonNull(fixationLength, "fixationLength");
         Objects.requireNonNull(backgroundStyle, "backgroundStyle");
         Objects.requireNonNull(locale, "locale");
@@ -40,11 +55,19 @@ public record Settings(
         }
     }
 
-    /** Settings with the reward sound enabled (v1 default). */
+    /** Settings with the reward sound enabled and the v1 gauge (yellow, 100 %). */
     public Settings(Duration fixationLength, double animationSpeedRatio, double effectsVolume, double musicVolume,
                     boolean backgroundEnabled, BackgroundStyle backgroundStyle, int elementSize, Locale locale) {
         this(fixationLength, animationSpeedRatio, effectsVolume, musicVolume, backgroundEnabled, backgroundStyle,
-            elementSize, locale, true);
+            elementSize, locale, true, DEFAULT_PROGRESS_BAR_COLOR, 100);
+    }
+
+    /**
+     * CSS style giving a v1 gauge ({@code ProgressIndicator}) the user's colour, as v1
+     * {@code setStyle(" -fx-progress-color: " + getProgressBarColor())}.
+     */
+    public String progressBarStyle() {
+        return " -fx-progress-color: " + progressBarColor;
     }
 
     /** v1 defaults. */

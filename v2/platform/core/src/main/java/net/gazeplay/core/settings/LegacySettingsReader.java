@@ -83,7 +83,9 @@ public final class LegacySettingsReader {
             backgroundStyle(p.getProperty("BACKGROUND_STYLE")),
             positiveInt(p.getProperty("ELEMENT_SIZE"), 100),
             locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale),
-            bool(p.getProperty("REWARD_SOUND_ENABLED"), true));
+            bool(p.getProperty("REWARD_SOUND_ENABLED"), true),
+            cssColour(p.getProperty("PROGRESS_BAR_COLOR")),
+            positiveInt(p.getProperty("PROGRESS_BAR_SIZE"), 100));
         String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
         String quitKey = p.getProperty("QUIT_KEY");
         // Pre-2022 files use FILEDIR; the current key is FILE_DIR.
@@ -162,6 +164,19 @@ public final class LegacySettingsReader {
             return parsed >= 0 && parsed <= 1 ? parsed : defaultValue;
         } catch (NumberFormatException e) {
             return defaultValue;
+        }
+    }
+
+    /** v1 stores a JavaFX CSS colour ("YELLOW", "#ff0000"...); anything else falls back to yellow. */
+    static String cssColour(String value) {
+        if (value == null || !value.trim().matches("#?[A-Za-z0-9]{1,32}")) {
+            return Settings.DEFAULT_PROGRESS_BAR_COLOR;
+        }
+        try {
+            javafx.scene.paint.Color.web(value.trim());
+            return value.trim();
+        } catch (IllegalArgumentException e) {
+            return Settings.DEFAULT_PROGRESS_BAR_COLOR;
         }
     }
 

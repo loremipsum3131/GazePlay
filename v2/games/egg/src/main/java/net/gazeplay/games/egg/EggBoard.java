@@ -22,8 +22,6 @@ import java.time.Duration;
  */
 final class EggBoard {
 
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_STYLE = " -fx-progress-color: YELLOW";
     private static final String CRACK_SOUND = "sounds/1.mp3";
     private static final String HATCH_SOUND = "sounds/2.mp3";
     /** v1: pause between the hatching and the win transition. */
@@ -78,7 +76,7 @@ final class EggBoard {
 
         gauge.setOpacity(0.5);
         gauge.setMouseTransparent(true);
-        gauge.setStyle(GAUGE_STYLE);
+        gauge.setStyle(context.settings().progressBarStyle());
         gauge.getStyleClass().add("egg-gauge");
 
         context.root().getChildren().add(new Group(cards, gauge));

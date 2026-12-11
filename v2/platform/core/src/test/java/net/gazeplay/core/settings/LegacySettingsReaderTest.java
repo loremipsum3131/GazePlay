@@ -40,6 +40,18 @@ class LegacySettingsReaderTest {
     }
 
     @Test
+    void readsTheGaugeSettingsOfUsersWithLowVision() throws IOException {
+        assertThat(read("PROGRESS_BAR_COLOR=#ff0000\nPROGRESS_BAR_SIZE=200\n").game())
+            .returns("#ff0000", net.gazeplay.sdk.Settings::progressBarColor)
+            .returns(200, net.gazeplay.sdk.Settings::progressBarSize);
+        assertThat(read("PROGRESS_BAR_COLOR=RED\n").game().progressBarStyle()).isEqualTo(" -fx-progress-color: RED");
+        // Not a colour, or something that is not a simple CSS value: the v1 default.
+        assertThat(read("PROGRESS_BAR_COLOR=notacolour\n").game().progressBarColor()).isEqualTo("YELLOW");
+        assertThat(read("PROGRESS_BAR_COLOR=red; -fx-scale-x: 9\n").game().progressBarColor()).isEqualTo("YELLOW");
+        assertThat(read("").game().progressBarSize()).isEqualTo(100);
+    }
+
+    @Test
     void readsTheFilesDirectoryWithItsPre2022Key() throws IOException {
         assertThat(read("FILEDIR=/data/old\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/old"));
         assertThat(read("FILEDIR=/data/old\nFILE_DIR=/data/new\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/new"));

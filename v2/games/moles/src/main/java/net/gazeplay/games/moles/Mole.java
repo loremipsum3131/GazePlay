@@ -31,8 +31,6 @@ final class Mole {
 
     /** Style class of the gaze target. */
     static final String TARGET_STYLE = "mole-target";
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_STYLE = " -fx-progress-color: YELLOW";
     /** v1 opacity of the moving mole. */
     private static final double MOVING_OPACITY = 0.5;
 
@@ -78,7 +76,7 @@ final class Mole {
         gauge.setTranslateX(x + rise / 3);
         gauge.setTranslateY(y - rise);
         gauge.setMouseTransparent(true);
-        gauge.setStyle(GAUGE_STYLE);
+        gauge.setStyle(context.settings().progressBarStyle());
         gauge.getStyleClass().add("mole-gauge");
         gauge.setId("mole-gauge-" + hole);
         // v1: the gauge is added to the game area when the mole is created, under the moles.

@@ -38,8 +38,6 @@ final class MagicCardsBoard {
     static final String GAUGE_STYLE = "magic-card-gauge";
     /** v1 user folder of the pictures ({@code Utils.getImagesSubdirectory("magiccards")}). */
     static final String IMAGES_FOLDER = "magiccards";
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_COLOR = " -fx-progress-color: YELLOW";
 
     private final GameContext context;
     private final int lines;
@@ -148,7 +146,7 @@ final class MagicCardsBoard {
             rectangle.setId(CARD_STYLE + "-" + index);
             gauge.getStyleClass().add(GAUGE_STYLE);
             gauge.setId(GAUGE_STYLE + "-" + index);
-            gauge.setStyle(GAUGE_COLOR);
+            gauge.setStyle(context.settings().progressBarStyle());
             // v1 listened on the card's group; the gauge lies inside the card and lets the gaze through to it.
             gauge.setMouseTransparent(true);
             this.animation = context.scope().animate(new Timeline());

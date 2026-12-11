@@ -37,8 +37,6 @@ final class CupsBoard {
     static final String BALL_STYLE = "cup-ball";
     /** Style class of the gauges; their ids are {@code cup-gauge-<index>}. */
     static final String GAUGE_STYLE = "cup-gauge";
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    private static final String GAUGE_COLOR = " -fx-progress-color: YELLOW";
     /** v1 minimum size of the gauge: {@code PROGRESS_BAR_SIZE} default (100) / 100. */
     private static final double GAUGE_MIN_SIZE = 1;
 
@@ -87,7 +85,7 @@ final class CupsBoard {
 
             ProgressIndicator gauge = new ProgressIndicator(0);
             gauge.setMinSize(GAUGE_MIN_SIZE, GAUGE_MIN_SIZE);
-            gauge.setStyle(GAUGE_COLOR);
+            gauge.setStyle(context.settings().progressBarStyle());
             // v1 also listened on the gauge, over the cup; here it lets the gaze through to the cup below.
             gauge.setMouseTransparent(true);
             gauge.getStyleClass().add(GAUGE_STYLE);
