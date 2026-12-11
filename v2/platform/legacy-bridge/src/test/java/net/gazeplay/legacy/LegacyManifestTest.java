@@ -100,6 +100,39 @@ class LegacyManifestTest {
         assertThat(installation.verify()).as("restored").isEmpty();
     }
 
+    /** POSIX: the status change time, which no process can set back, reveals a same-size rewrite. */
+    @Test
+    void aRewriteThatKeepsTheSizeAndTheModificationTimeIsFound() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+            home.getFileSystem().supportedFileAttributeViews().contains("unix"), "unix:ctime");
+        writeManifest();
+        LegacyInstallation installation = LegacyInstallation.at(home).orElseThrow();
+        assertThat(installation.verify()).isEmpty();
+        Path games = home.resolve("lib/gazeplay-games-1.11.9.jar");
+        var modified = Files.getLastModifiedTime(games);
+        Thread.sleep(20);
+
+        Files.writeString(games, "gamez");
+        Files.setLastModifiedTime(games, modified);
+
+        assertThat(installation.verify()).containsExactly("modified: lib/gazeplay-games-1.11.9.jar");
+    }
+
+    @Test
+    void theApplicationFolderHoldingTheManifestMustNotBeWritableByOthers() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+            home.getFileSystem().supportedFileAttributeViews().contains("posix"), "POSIX permissions");
+        writeManifest();
+        var permissions = Files.getPosixFilePermissions(directory);
+        try {
+            Files.setPosixFilePermissions(directory, java.nio.file.attribute.PosixFilePermissions.fromString("rwxrwxrwx"));
+
+            assertThat(LegacyInstallation.at(home)).isEmpty();
+        } finally {
+            Files.setPosixFilePermissions(directory, permissions);
+        }
+    }
+
     @Test
     void theRuntimeAndTheCoreJarAreVerified() throws IOException {
         writeManifest();

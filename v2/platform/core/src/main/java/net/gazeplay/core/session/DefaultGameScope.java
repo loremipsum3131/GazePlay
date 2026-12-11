@@ -1,10 +1,10 @@
 package net.gazeplay.core.session;
 
 import javafx.animation.Animation;
-import javafx.animation.AnimationTimer;
 import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
+import net.gazeplay.sdk.FrameLoop;
 import net.gazeplay.sdk.GameScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.LongConsumer;
 
 /**
@@ -56,18 +57,18 @@ public final class DefaultGameScope implements GameScope, AutoCloseable {
     }
 
     @Override
-    public AnimationTimer everyFrame(LongConsumer frame) {
+    public FrameLoop everyFrame(LongConsumer frame) {
+        return everyFrame(frame, ScopedFrameLoop::animationTimer);
+    }
+
+    /** {@link #everyFrame(LongConsumer)} with another source of frames (tests). */
+    FrameLoop everyFrame(LongConsumer frame, Function<LongConsumer, ScopedFrameLoop.Ticker> tickers) {
         Objects.requireNonNull(frame, "frame");
         ensureOpen();
-        AnimationTimer timer = new AnimationTimer() {
-            @Override
-            public void handle(long now) {
-                frame.accept(now);
-            }
-        };
-        add(timer::stop);
-        timer.start();
-        return timer;
+        ScopedFrameLoop loop = new ScopedFrameLoop(frame, tickers);
+        add(loop::finish);
+        loop.resume();
+        return loop;
     }
 
     @Override

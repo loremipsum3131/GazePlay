@@ -19,8 +19,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LegacyInstallationTest {
 
+    /** The application folder, private like an installed one (the temporary root is writable by everyone). */
     @TempDir
+    Path application;
     Path home;
+
+    @org.junit.jupiter.api.BeforeEach
+    void distributionFolder() throws IOException {
+        home = Files.createDirectory(application.resolve("legacy"));
+    }
 
     @Test
     void aDirectoryWithoutTheV1CoreJarOrItsRuntimeIsNotAnInstallation() throws IOException {
@@ -104,6 +111,12 @@ class LegacyInstallationTest {
         assertThat(LegacyLaunch.isValidUser("Léa Martin")).isTrue();
         assertThat(LegacyLaunch.isValidUser("../../etc")).isFalse();
         assertThat(LegacyLaunch.isValidUser("--game")).isFalse();
+        // Same rules as the profiles of the core: no superscript digit, no Windows device, no trailing dot.
+        assertThat(LegacyLaunch.isValidUser("Zoé 2")).isTrue();
+        assertThat(LegacyLaunch.isValidUser("COM¹")).isFalse();
+        assertThat(LegacyLaunch.isValidUser("LPT²")).isFalse();
+        assertThat(LegacyLaunch.isValidUser("con.txt")).isFalse();
+        assertThat(LegacyLaunch.isValidUser("Léa.")).isFalse();
         assertThatThrownBy(() -> LegacyLaunch.command(installation, game, null, "a/b", Path.of("/h"), 0, 0))
             .isInstanceOf(IllegalArgumentException.class);
     }

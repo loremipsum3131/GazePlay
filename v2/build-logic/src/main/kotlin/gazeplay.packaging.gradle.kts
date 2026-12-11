@@ -185,7 +185,7 @@ if (platform != null) {
                 "--linux-shortcut",
             )
             target.isWindows -> {
-                options.addAll("--win-menu", "--win-menu-group", "GazePlay", "--win-shortcut", "--win-dir-chooser")
+                options.addAll("--win-menu", "--win-menu-group", "GazePlay", "--win-shortcut")
                 options.addAll(gazeplayPackaging.windowsUpgradeUuid.map { listOf("--win-upgrade-uuid", it) })
             }
         }

@@ -24,8 +24,15 @@ public final class LegacyLaunch {
         "EnumGameVariant:net\\.gazeplay\\.games\\.[A-Za-z0-9_.$]+:[A-Za-z0-9_]+"
             + "|(StringGameVariant|IntGameVariant|IntStringGameVariant|DimensionGameVariant|MathGameVariant"
             + "|DimensionDifficultyGameVariant)(:[\\p{L}\\p{N} _.-]+)+");
-    /** A profile is a folder of {@code profiles/}: a simple name (v1 does not check it). */
-    private static final Pattern USER = Pattern.compile("[\\p{L}\\p{N}_][\\p{L}\\p{N} _'().-]{0,63}");
+    /**
+     * A profile is a folder of {@code profiles/}: a simple name (v1 does not check it). Same rule as
+     * {@code Profiles.isValidName} in the core: decimal digits only (no {@code COM¹}).
+     */
+    private static final Pattern USER = Pattern.compile("[\\p{L}\\p{Nd}_][\\p{L}\\p{Nd} _'().-]{0,63}");
+    /** Names Windows reserves for devices, whatever the extension. */
+    private static final java.util.Set<String> WINDOWS_DEVICES = java.util.Set.of("CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9");
     /** Variables that would change how the 1.x Java runtime starts (agents, options). */
     static final List<String> REMOVED_VARIABLES = List.of("_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS");
 
@@ -86,9 +93,18 @@ public final class LegacyLaunch {
         return VARIANT.matcher(variant).matches();
     }
 
-    /** Whether {@code user} is a simple profile name (no path, no option). */
+    /**
+     * Whether {@code user} is a simple profile name (no path, no option), with the rules of the profiles of the
+     * core ({@code Profiles.isValidName}): no trailing dot or space, no Windows device name.
+     */
     public static boolean isValidUser(String user) {
-        return USER.matcher(user).matches() && !user.contains("..");
+        if (user == null || !USER.matcher(user).matches() || user.contains("..")
+            || user.endsWith(".") || user.endsWith(" ")) {
+            return false;
+        }
+        int dot = user.indexOf('.');
+        String base = (dot < 0 ? user : user.substring(0, dot)).trim().toUpperCase(java.util.Locale.ROOT);
+        return !WINDOWS_DEVICES.contains(base);
     }
 
     /**

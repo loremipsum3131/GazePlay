@@ -177,4 +177,21 @@ class SettingsWriterTest {
             Map.of("A", "b"))).isInstanceOf(IOException.class);
         assertThat(elsewhere.resolve("GazePlay.properties")).doesNotExist();
     }
+
+    /** The folders of a new profile are never created through a link (checked before creating them). */
+    @Test
+    void noFolderIsCreatedThroughALinkLeadingOutside() throws IOException {
+        Path folder = Profiles.gazePlayFolder(home);
+        Path elsewhere = Files.createDirectories(home.resolve("elsewhere"));
+        Files.createDirectories(folder);
+        try {
+            Files.createSymbolicLink(folder.resolve("profiles"), elsewhere);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system (Windows without the privilege)
+        }
+
+        assertThatThrownBy(() -> SettingsWriter.write(folder, folder.resolve("profiles/new/GazePlay.properties"),
+            Map.of("A", "b"))).isInstanceOf(IOException.class);
+        assertThat(elsewhere.resolve("new")).doesNotExist();
+    }
 }

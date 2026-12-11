@@ -29,7 +29,6 @@ import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.legacy.LegacyCatalog;
 import net.gazeplay.legacy.LegacyGame;
 import net.gazeplay.legacy.LegacyLaunch;
-import net.gazeplay.legacy.LegacyProcessTree;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameCategory;
@@ -37,17 +36,13 @@ import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
 import java.net.URL;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -85,16 +80,8 @@ final class Navigator {
     private final StatsService statistics;
     /** Decoded once per run, at tile size: the menu is shown again after every game. */
     private final Map<String, Image> thumbnails = new HashMap<>();
-    private LegacyProcessTree legacyGame;
-    /** Checks the 1.x distribution and starts its games, off the JavaFX thread (released by {@link #close}). */
-    private final ExecutorService legacyStarter = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "gazeplay-legacy-start");
-        thread.setDaemon(true);
-        return thread;
-    });
-    private boolean legacyStarting;
-    /** Set on the JavaFX thread by {@link #close}, read by {@link #legacyStarter}. */
-    private volatile boolean closed;
+    /** Runs the 1.x games (empty without a 1.x distribution). */
+    private final Optional<LegacyRunner> legacyRunner;
     private final HomeConfirmation homeConfirmation = new HomeConfirmation();
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
@@ -104,6 +91,13 @@ final class Navigator {
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
               Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
+        this(root, settings, texts, catalog, legacy, gaze, statistics, LegacyRunner::launch);
+    }
+
+    /** With another way to start the 1.x games (tests). */
+    Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
+              Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics,
+              LegacyRunner.Starter legacyStarter) {
         this.root = root;
         this.statistics = statistics;
         this.settings = settings;
@@ -115,9 +109,7 @@ final class Navigator {
         notices.setPadding(new Insets(16));
         notices.setMouseTransparent(true);
         root.getChildren().setAll(content, notices);
-        // First check of the 1.x distribution while the menu is shown (a few seconds): the launch of a 1.x game
-        // then reads again only the files that changed since.
-        legacy.ifPresent(games -> legacyStarter.execute(() -> games.installation().verify()));
+        legacyRunner = legacy.map(games -> new LegacyRunner(games, gaze, new LegacyScreens(), legacyStarter));
     }
 
     void showMenu() {
@@ -158,14 +150,15 @@ final class Navigator {
         Label hint = new Label(texts.text("menu.quitHint", settings.quitKey()));
         hint.getStyleClass().add("hint");
         // Caregiver screens, click only like the in-game home button: a gaze must never open them by accident.
-        Node statisticsTile = tile(texts.text("menu.statistics"), null, this::showStatistics, false);
+        // With a gaze-driven cursor, whose program clicks wherever the user looks, through a confirmation.
+        Node statisticsTile = caregiverTile(texts.text("menu.statistics"), this::showStatistics);
         statisticsTile.setId("menu-statistics");
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
         javafx.scene.layout.HBox heading = new javafx.scene.layout.HBox(16, new VBox(4, title, hint), spacer,
             statisticsTile);
         if (settingsService != null) {
-            Node open = tile(texts.text("settings.open"), null, this::showSettings, false);
+            Node open = caregiverTile(texts.text("settings.open"), this::showSettings);
             open.getStyleClass().add("settings-button");
             heading.getChildren().add(open);
         }
@@ -180,7 +173,7 @@ final class Navigator {
     void showStatistics() {
         resetScreen();
         StatisticsScreen screen = new StatisticsScreen(statistics, texts, catalog, settings.game().locale(),
-            this::showMenu, StatisticsScreen.fileChooser(texts));
+            this::showMenu, StatisticsScreen.fileChooser(texts), settings.gazeDrivenCursor());
         screenScope.add(screen::close);
         content.getChildren().setAll(screen.view());
     }
@@ -283,7 +276,8 @@ final class Navigator {
         StackPane screen = new StackPane(area);
         if (settings.gazeCursor() != AppSettings.GazeCursor.KEYBOARD) {
             Node home = tile(texts.text("game.home"), null,
-                settings.gazeDrivenCursor() ? () -> askToLeave(screen) : this::leaveGame, false);
+                settings.gazeDrivenCursor() ? () -> askToConfirm(screen, texts.text("game.leaveConfirm"), this::leaveGame)
+                    : this::leaveGame, false);
             home.getStyleClass().add("home-button");
             StackPane.setAlignment(home, Pos.TOP_RIGHT);
             StackPane.setMargin(home, new Insets(12));
@@ -319,12 +313,11 @@ final class Navigator {
      * @param variant v1 variant, or null: the 1.x game asks for it
      */
     void startLegacyGame(LegacyGame game, String variant) {
-        if (legacyStarting || legacyGame != null) {
+        LegacyRunner runner = legacyRunner.orElseThrow();
+        if (runner.isStarting() || runner.isRunning()) {
             return;
         }
-        LegacyGames games = legacy.orElseThrow();
         resetScreen();
-        String name = LegacyCatalog.name(game, settings.game().locale());
         String checkedVariant = variant;
         if (variant != null && !LegacyLaunch.isValidVariant(variant)) {
             log.warn("Ignored variant {} for the GazePlay 1.x game {}: the game asks for it", variant, game.nameCode());
@@ -332,102 +325,53 @@ final class Navigator {
         }
         // The distribution is checked against its manifest before every launch (reads every file): off the
         // JavaFX thread, with a screen without gaze targets meanwhile.
-        legacyStarting = true;
-        ProgressIndicator starting = new ProgressIndicator();
-        starting.setMaxSize(96, 96);
-        content.getChildren().setAll(new StackPane(starting));
-        Path userHome = Path.of(System.getProperty("user.home"));
-        String launchVariant = checkedVariant;
-        legacyStarter.execute(() -> {
-            Process process = null;
-            Exception failure = null;
-            try {
-                // Full screen (no --width/--height): the 1.x variant dialog is cut in a reduced window.
-                List<String> command = LegacyLaunch.command(games.installation(), game, launchVariant, games.user(),
-                    userHome, 0, 0);
-                if (closed) {
-                    return;
-                }
-                process = LegacyLaunch.start(games.installation(), command, userHome);
-                if (closed) {
-                    // Exit during the start: the JavaFX thread may already be gone.
-                    process.destroy();
-                    return;
-                }
-            } catch (IOException | RuntimeException e) {
-                failure = e;
-            }
-            Process started = process;
-            Exception error = failure;
-            Platform.runLater(() -> legacyGameStarted(games, game, name, started, error));
-        });
+        runner.start(game, checkedVariant, LegacyCatalog.name(game, settings.game().locale()));
     }
 
-    private void legacyGameStarted(LegacyGames games, LegacyGame game, String name, Process started,
-                                   Exception failure) {
-        legacyStarting = false;
-        if (closed) {
-            if (started != null) {
-                started.destroy();
-            }
-            return;
+    /** The screens around a GazePlay 1.x game, all without gaze targets. */
+    private final class LegacyScreens implements LegacyRunner.Screens {
+
+        @Override
+        public void starting(String name) {
+            ProgressIndicator starting = new ProgressIndicator();
+            starting.setMaxSize(96, 96);
+            content.getChildren().setAll(new StackPane(starting));
         }
-        if (started == null) {
-            log.error("Cannot start the GazePlay 1.x game {}", game.nameCode(), failure);
+
+        @Override
+        public void running(String name) {
+            resetScreen();
+            Label running = new Label(texts.text("legacy.running", name));
+            running.getStyleClass().add("screen-title");
+            running.setWrapText(true);
+            // Click only, like the in-game home button.
+            Node stop = tile(texts.text("legacy.stop"), null, Navigator.this::stopLegacyGame, false);
+            VBox screen = new VBox(32, running, stop);
+            screen.setAlignment(Pos.CENTER);
+            screen.setPadding(new Insets(48));
+            content.getChildren().setAll(screen);
+        }
+
+        @Override
+        public void ended(String name, boolean failed) {
             showMenu();
-            showNotice(texts.text("legacy.failed", name));
-            return;
+            if (root.getScene() != null && root.getScene().getWindow() instanceof javafx.stage.Stage stage) {
+                stage.toFront();
+            }
+            if (failed) {
+                showNotice(texts.text("legacy.failed", name));
+            }
         }
-        log.info("GazePlay 1.x game {} started (pid {})", game.nameCode(), started.pid());
-        // The 1.x variant dialog starts the game in another process: the whole tree is followed.
-        LegacyProcessTree tree = new LegacyProcessTree(started, games.installation().java(),
-            code -> Platform.runLater(() -> legacyGameEnded(game, name, code)));
-        legacyGame = tree;
-        // In v1 only the game's process read the eye tracker: GazePlay 2 lets it go until the game ends.
-        gaze.setTrackerSuspended(true);
-        Label running = new Label(texts.text("legacy.running", name));
-        running.getStyleClass().add("screen-title");
-        running.setWrapText(true);
-        // Click only, like the in-game home button.
-        Node stop = tile(texts.text("legacy.stop"), null, this::stopLegacyGame, false);
-        VBox screen = new VBox(32, running, stop);
-        screen.setAlignment(Pos.CENTER);
-        screen.setPadding(new Insets(48));
-        content.getChildren().setAll(screen);
     }
 
     /** Application exit: ends the running GazePlay 1.x game and releases the thread that starts them. */
     void close() {
-        closed = true;
-        stopLegacyGame();
-        legacyStarter.shutdownNow();
+        legacyRunner.ifPresent(LegacyRunner::close);
     }
 
     /** Ends the running GazePlay 1.x game, if any (the menu comes back when its process has ended). */
     void stopLegacyGame() {
-        if (legacyGame != null) {
-            log.info("Stopping the GazePlay 1.x game");
-            legacyGame.destroy();
-        }
-    }
-
-    private void legacyGameEnded(LegacyGame game, String name, int code) {
-        if (legacyGame == null) {
-            return;
-        }
-        boolean stoppedHere = legacyGame.destroyRequested();
-        legacyGame.close();
-        legacyGame = null;
-        gaze.setTrackerSuspended(false);
-        log.info("GazePlay 1.x game {} ended with code {}", game.nameCode(), code);
-        showMenu();
-        if (root.getScene() != null && root.getScene().getWindow() instanceof javafx.stage.Stage stage) {
-            stage.toFront();
-        }
-        // Exit code of the first 1.x process (the variant dialog when the game asked for a variant).
-        if (code != 0 && !stoppedHere) {
-            showNotice(texts.text("legacy.failed", name));
-        }
+        legacyRunner.ifPresent(LegacyRunner::stop);
     }
 
     /**
@@ -453,10 +397,22 @@ final class Navigator {
     }
 
     /**
-     * Gaze-driven cursor (TD Control, Eye Control): the home button only offers to leave, with a confirmation at
-     * the bottom of the screen, far from its corner, available for {@link HomeConfirmation#WINDOW}.
+     * A caregiver tile of the menu (statistics, settings): click only; with a gaze-driven cursor, the click only
+     * offers to open it, with a confirmation ({@link #askToConfirm}).
      */
-    private void askToLeave(StackPane screen) {
+    private Node caregiverTile(String label, Runnable open) {
+        if (!settings.gazeDrivenCursor()) {
+            return tile(label, null, open, false);
+        }
+        return tile(label, null, () -> askToConfirm(content, texts.text("menu.openConfirm", label), open), false);
+    }
+
+    /**
+     * Gaze-driven cursor (TD Control, Eye Control): the home button, or a caregiver tile of the menu, only offers
+     * to act, with a confirmation at the bottom of {@code layer}, far from the button, available for
+     * {@link HomeConfirmation#WINDOW}.
+     */
+    private void askToConfirm(StackPane layer, String question, Runnable action) {
         long now = System.nanoTime();
         if (homeConfirmation.offered(now)) {
             return;
@@ -465,9 +421,9 @@ final class Navigator {
         // Counted only once the pointer has come onto it: it appears far from the pointer, so a click of the
         // gaze-driving program needs a gaze that went there on purpose.
         boolean[] reached = {false};
-        Node confirm = tile(texts.text("game.leaveConfirm"), null, () -> {
+        Node confirm = tile(question, null, () -> {
             if (reached[0] && homeConfirmation.confirm(System.nanoTime())) {
-                leaveGame();
+                action.run();
             }
         }, false);
         confirm.addEventHandler(MouseEvent.MOUSE_ENTERED, event -> reached[0] = true);
@@ -478,21 +434,34 @@ final class Navigator {
         }
         StackPane.setAlignment(confirm, Pos.BOTTOM_CENTER);
         StackPane.setMargin(confirm, new Insets(24));
-        screen.getChildren().add(confirm);
+        layer.getChildren().add(confirm);
         PauseTransition hide = new PauseTransition(Duration.millis((double) HomeConfirmation.WINDOW.toMillis()));
         Runnable dismiss = () -> {
             hide.stop();
-            screen.getChildren().remove(confirm);
+            layer.getChildren().remove(confirm);
             homeConfirmation.reset();
         };
         hide.setOnFinished(event -> dismiss.run());
-        // Owned by the game screen: leaving it stops the timer, which can never dismiss a later confirmation.
+        // Owned by the screen: leaving it stops the timer, which can never dismiss a later confirmation.
         screenScope.add(dismiss);
         hide.play();
     }
 
-    /** Leaves the current game or variant screen and shows the menu. */
+    /**
+     * The quit key: leaves the current game or variant screen and shows the menu. While a GazePlay 1.x game
+     * starts, cancels its start (the menu comes back at once); while one runs, stops it like the stop button
+     * (the menu comes back when its processes have ended).
+     */
     void leaveGame() {
+        if (legacyRunner.map(LegacyRunner::isStarting).orElse(false)) {
+            legacyRunner.get().cancelStart();
+            showMenu();
+            return;
+        }
+        if (legacyRunner.map(LegacyRunner::isRunning).orElse(false)) {
+            stopLegacyGame();
+            return;
+        }
         if (session != null) {
             session.close();
             session = null;
@@ -600,7 +569,17 @@ final class Navigator {
         return bar;
     }
 
+    /** Whether a v2 game session is open (tests). */
+    boolean inGame() {
+        return session != null;
+    }
+
+    /** Leaves the current screen: closes its scope and, whatever the screen, any v2 game session still open. */
     private void resetScreen() {
+        if (session != null) {
+            session.close();
+            session = null;
+        }
         screenScope.close();
         screenScope = new DefaultGameScope();
         screenShownAt = System.nanoTime();

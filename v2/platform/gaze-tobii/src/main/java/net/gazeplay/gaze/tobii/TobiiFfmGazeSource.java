@@ -103,7 +103,7 @@ public final class TobiiFfmGazeSource implements GazeSource {
         return () -> {
             StreamEngineLibrary library = StreamEngineLibrary.forPlatform(osName, osArch).orElseThrow(
                 () -> new StreamEngineException("No Tobii Stream Engine for " + osName + " " + osArch, -1));
-            Path file = library.extract(StreamEngineLibrary.defaultDirectory(osName, userHome),
+            Path file = library.extract(StreamEngineLibrary.defaultDirectory(osName, userHome), userHome,
                 TobiiFfmGazeSource.class.getClassLoader());
             return FfmStreamEngine.load(file);
         };

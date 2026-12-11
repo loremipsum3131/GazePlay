@@ -1,5 +1,6 @@
 package net.gazeplay.core.settings;
 
+import net.gazeplay.core.files.ConfinedPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,10 +33,11 @@ public final class Profiles {
 
     private static final Logger log = LoggerFactory.getLogger(Profiles.class);
     /**
-     * A simple name: letters, digits, space and {@code _'().-}, starting with a letter, a digit or {@code _}
-     * (same rule as the GazePlay 1.x bridge, {@code LegacyLaunch.isValidUser}).
+     * A simple name: letters, decimal digits, space and {@code _'().-}, starting with a letter, a digit or
+     * {@code _} (same rule as the GazePlay 1.x bridge, {@code LegacyLaunch.isValidUser}). Decimal digits only:
+     * superscript digits would let through {@code COM¹} or {@code LPT²}, which Windows reserves too.
      */
-    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_][\\p{L}\\p{N} _'().-]{0,63}");
+    private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{Nd}_][\\p{L}\\p{Nd} _'().-]{0,63}");
     /** Names Windows reserves for devices, whatever the extension. */
     private static final Set<String> WINDOWS_DEVICES = Set.of("CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -78,6 +80,7 @@ public final class Profiles {
 
     /**
      * The profile named {@code name}, whether its folder exists or not (v1 creates it on first use), or empty
+     * when its folder (or {@code profiles/}) is a link, which could lead out of {@code ~/GazePlay}, or
      * when the name is not valid.
      */
     public static Optional<Profile> named(Path home, String name) {
@@ -92,6 +95,13 @@ public final class Profiles {
             return Optional.empty();
         }
         if (!profiles.equals(directory.getParent())) {
+            return Optional.empty();
+        }
+        // profiles/ or profiles/<name> as a link would lead the settings and statistics out of ~/GazePlay.
+        try {
+            ConfinedPaths.requireNoLinkBelow(gazePlayFolder(home), directory);
+        } catch (IOException e) {
+            log.warn("Profile {} ignored: {}", name, e.getMessage());
             return Optional.empty();
         }
         return Optional.of(new Profile(name, gazePlayFolder(home), directory));

@@ -1,6 +1,7 @@
 package net.gazeplay.app;
 
 import javafx.animation.AnimationTimer;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -16,6 +17,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelWriter;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -69,6 +71,8 @@ final class StatisticsScreen implements AutoCloseable {
     private static final double MAP_MAX_HEIGHT = 450;
     private static final int HEAT_COLUMNS = 160;
     private static final long REPLAY_TRAIL_MS = 800;
+    /** Gaze-driven cursor: delay before the deletion can be confirmed. */
+    static final java.time.Duration CONFIRM_DELAY = java.time.Duration.ofSeconds(3);
 
     /** Asks the user where to write the export ({@link #fileChooser} in the application, a fixed path in tests). */
     @FunctionalInterface
@@ -109,10 +113,28 @@ final class StatisticsScreen implements AutoCloseable {
     private long replayStart = -1;
     private int replayFrom;
     private boolean closed;
+    private final boolean gazeDrivenCursor;
+    private final Button deleteYes;
+    /** Gaze-driven cursor: the pointer came onto the enabled "Yes" button. */
+    private boolean deleteReached;
+    /** Gaze-driven cursor: "Yes" is enabled only after this delay. */
+    private final PauseTransition confirmDelay = new PauseTransition(
+        javafx.util.Duration.millis((double) CONFIRM_DELAY.toMillis()));
 
     StatisticsScreen(StatsService statistics, BundleTranslations texts, GameCatalog catalog, Locale locale,
                      Runnable onBack, ExportTarget exportTarget) {
+        this(statistics, texts, catalog, locale, onBack, exportTarget, false);
+    }
+
+    /**
+     * @param gazeDrivenCursor the pointer is moved by the gaze through a program that clicks wherever the user
+     *                         looks: confirming the deletion then needs {@link #CONFIRM_DELAY} and a pointer that
+     *                         came onto the button on purpose
+     */
+    StatisticsScreen(StatsService statistics, BundleTranslations texts, GameCatalog catalog, Locale locale,
+                     Runnable onBack, ExportTarget exportTarget, boolean gazeDrivenCursor) {
         this.statistics = statistics;
+        this.gazeDrivenCursor = gazeDrivenCursor;
         this.texts = texts;
         this.catalog = catalog;
         this.locale = locale;
@@ -132,8 +154,11 @@ final class StatisticsScreen implements AutoCloseable {
         Label question = new Label(texts.text("stats.deleteConfirm"));
         question.setWrapText(true);
         HBox.setHgrow(question, Priority.ALWAYS);
-        confirmation.getChildren().addAll(question,
-            button("stats-delete-confirm", texts.text("stats.deleteYes"), this::delete),
+        deleteYes = button("stats-delete-confirm", texts.text("stats.deleteYes"), this::confirmDelete);
+        // Armed by a pointer that comes onto the button once it is enabled (one resting there does not count).
+        deleteYes.addEventHandler(MouseEvent.MOUSE_ENTERED, event -> deleteReached = !deleteYes.isDisabled());
+        confirmDelay.setOnFinished(event -> deleteYes.setDisable(false));
+        confirmation.getChildren().addAll(question, deleteYes,
             button("stats-delete-cancel", texts.text("stats.cancel"), () -> showConfirmation(false)));
         confirmation.setAlignment(Pos.CENTER_LEFT);
         confirmation.getStyleClass().add("stats-confirmation");
@@ -217,6 +242,22 @@ final class StatisticsScreen implements AutoCloseable {
     private void showConfirmation(boolean visible) {
         confirmation.setVisible(visible);
         confirmation.setManaged(visible);
+        confirmDelay.stop();
+        deleteReached = false;
+        if (visible && gazeDrivenCursor) {
+            // A click of the gaze-driving program on "Delete" must not also press "Yes" just below it.
+            deleteYes.setDisable(true);
+            confirmDelay.playFromStart();
+        } else {
+            deleteYes.setDisable(false);
+        }
+    }
+
+    private void confirmDelete() {
+        if (gazeDrivenCursor && (deleteYes.isDisabled() || !deleteReached)) {
+            return;
+        }
+        delete();
     }
 
     /** Reads the list of games in the background, then shows {@code message} (or says that there is none). */
@@ -465,10 +506,15 @@ final class StatisticsScreen implements AutoCloseable {
         });
     }
 
-    /** Stops the replay; late background results are ignored. */
+    /**
+     * Stops the replay and cancels the reads in progress (list, game, heat map); late background results are
+     * ignored. An export or a deletion already asked for still completes.
+     */
     @Override
     public void close() {
         closed = true;
+        statistics.cancelReads();
+        confirmDelay.stop();
         replayTimer.stop();
         heat.setImage(null);
         shown = null;

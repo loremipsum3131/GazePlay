@@ -31,9 +31,11 @@ public interface GameScope {
     /**
      * Calls {@code frame} at every JavaFX frame (an {@link AnimationTimer}, as the v1 game loops) with the time of the
      * frame in nanoseconds ({@link AnimationTimer#handle(long)}, the {@link System#nanoTime()} base), until the scope
-     * closes. Returns the timer, already started: {@code stop()} and {@code start()} pause and resume it.
+     * closes. Returns the loop, already running: {@link FrameLoop#pause()} and {@link FrameLoop#resume()} suspend
+     * and resume it; once the scope has closed, {@code resume()} does nothing. If {@code frame} throws, the
+     * exception is logged once and the loop stops for good.
      */
-    AnimationTimer everyFrame(LongConsumer frame);
+    FrameLoop everyFrame(LongConsumer frame);
 
     /** Runs {@code action} when the scope closes, after the resources registered later. */
     void onClose(Runnable action);

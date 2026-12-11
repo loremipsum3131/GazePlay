@@ -1,5 +1,6 @@
 package net.gazeplay.app;
 
+import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -8,11 +9,15 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.settings.ProfileSettings;
+import net.gazeplay.gaze.GazeSourceStatus;
 
 import java.net.URL;
 import java.nio.file.Path;
@@ -40,6 +45,7 @@ final class ProfileScreen implements AutoCloseable {
     private final DefaultGameScope scope = new DefaultGameScope();
     private final long shownAt = System.nanoTime();
     private boolean chosen;
+    private final VBox notices = new VBox(8);
 
     ProfileScreen(FxGazeService gaze, AppSettings settings, BundleTranslations texts) {
         this.gaze = gaze;
@@ -68,7 +74,40 @@ final class ProfileScreen implements AutoCloseable {
         title.getStyleClass().add("screen-title");
         BorderPane screen = new BorderPane(scroll, title, null, null, null);
         BorderPane.setMargin(title, new Insets(24));
-        return screen;
+        notices.setAlignment(Pos.TOP_CENTER);
+        notices.setPadding(new Insets(16));
+        notices.setMouseTransparent(true);
+        return new StackPane(screen, notices);
+    }
+
+    /**
+     * GAZE-COMPAT invariant 5 on this screen too: one non-blocking warning when the eye tracker is, or becomes,
+     * unavailable (the player can still choose with the mouse). The watch ends with the screen.
+     */
+    void warnOnceIfTrackerUnavailable() {
+        if (gaze.trackerStatusProperty().get() == GazeSourceStatus.UNAVAILABLE) {
+            showNotice(texts.text("tracker.unavailable"));
+            return;
+        }
+        boolean[] warned = {false};
+        scope.listen(gaze.trackerStatusProperty(), (observable, before, status) -> {
+            if (status == GazeSourceStatus.UNAVAILABLE && !warned[0]) {
+                warned[0] = true;
+                showNotice(texts.text("tracker.unavailable"));
+            }
+        });
+    }
+
+    /** Shows a message for a few seconds, above the tiles, without blocking anything. */
+    void showNotice(String message) {
+        Label notice = new Label(message);
+        notice.getStyleClass().add("notice");
+        notice.setWrapText(true);
+        notices.getChildren().add(notice);
+        // Owned by the screen: closing it stops the timer.
+        PauseTransition hide = scope.animate(new PauseTransition(Duration.seconds(8)));
+        hide.setOnFinished(event -> notices.getChildren().remove(notice));
+        hide.play();
     }
 
     private Node tile(String name, Image picture, ProfileSettings profile, Consumer<ProfileSettings> onChosen) {

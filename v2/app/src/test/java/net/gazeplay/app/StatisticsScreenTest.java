@@ -71,6 +71,10 @@ class StatisticsScreenTest {
     }
 
     private void open(Path statisticsDirectory, Path exportTo) throws Exception {
+        open(statisticsDirectory, exportTo, false);
+    }
+
+    private void open(Path statisticsDirectory, Path exportTo, boolean gazeDrivenCursor) throws Exception {
         StatsDirectory directory = new StatsDirectory(statisticsDirectory);
         directory.save(game(0, 3));
         directory.save(game(5, 7));
@@ -80,7 +84,7 @@ class StatisticsScreenTest {
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         FxToolkit.run(() -> {
             screen = new StatisticsScreen(statistics, texts, catalog, Locale.ENGLISH, () -> { },
-                owner -> Optional.of(exportTo));
+                owner -> Optional.of(exportTo), gazeDrivenCursor);
             stage = new Stage();
             stage.setScene(new Scene(new StackPane(screen.view()), 1400, 900));
             stage.show();
@@ -153,5 +157,42 @@ class StatisticsScreenTest {
         try (Stream<Path> files = Files.list(directory)) {
             assertThat(files).isEmpty();
         }
+    }
+
+    /**
+     * Gaze-driven cursor: the program that moves the pointer clicks wherever the user looks. "Yes" is enabled
+     * only after a delay, and pressed only by a pointer that came onto it once enabled.
+     */
+    @Test
+    void withAGazeDrivenCursorTheDeletionNeedsADelayAndAPointerThatComesOntoYes() throws Exception {
+        Path directory = temp.resolve("statistics");
+        open(directory, temp.resolve("export.zip"), true);
+        @SuppressWarnings("unchecked")
+        ListView<StatsDirectory.StoredSession> list = lookup("stats-sessions", ListView.class);
+        waitFor("the list", () -> list.getItems().size() == 2);
+        Button confirm = lookup("stats-delete-confirm", Button.class);
+
+        FxToolkit.run(lookup("stats-delete", Button.class)::fire);
+        assertThat(FxToolkit.call(confirm::isDisabled)).as("not at once").isTrue();
+        FxToolkit.run(confirm::fire);
+        enter(confirm);
+        FxToolkit.run(confirm::fire);
+
+        waitFor("the delay", () -> !confirm.isDisabled());
+        FxToolkit.run(confirm::fire);
+        assertThat(FxToolkit.call(() -> list.getItems().size())).as("a pointer already resting there").isEqualTo(2);
+
+        enter(confirm);
+        FxToolkit.run(confirm::fire);
+        waitFor("the deletion", () -> list.getItems().isEmpty());
+        try (Stream<Path> files = Files.list(directory)) {
+            assertThat(files).isEmpty();
+        }
+    }
+
+    private static void enter(Node node) {
+        FxToolkit.run(() -> javafx.event.Event.fireEvent(node, new javafx.scene.input.MouseEvent(
+            javafx.scene.input.MouseEvent.MOUSE_ENTERED, 1, 1, 1, 1, javafx.scene.input.MouseButton.NONE, 0,
+            false, false, false, false, false, false, false, false, false, false, null)));
     }
 }

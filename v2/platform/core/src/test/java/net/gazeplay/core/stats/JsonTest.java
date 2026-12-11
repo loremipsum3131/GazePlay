@@ -67,6 +67,30 @@ class JsonTest {
     }
 
     @Test
+    void tooManyValuesAreRejected() {
+        String json = "[" + "0,".repeat(JsonReader.MAX_VALUES) + "0]";
+        assertThatThrownBy(() -> JsonReader.parse(new StringReader(json), json.length()))
+            .isInstanceOf(MalformedJsonException.class).hasMessageContaining("values");
+    }
+
+    @Test
+    void streamedElementsDoNotCountOnceConsumed() throws IOException {
+        String json = "{\"stream\":[" + "[1,2],".repeat(JsonReader.MAX_VALUES) + "[1,2]]}";
+        long[] count = {0};
+        JsonReader.parse(new StringReader(json), json.length(), Set.of(), Map.of("stream", element -> count[0]++));
+        assertThat(count[0]).isEqualTo(JsonReader.MAX_VALUES + 1L);
+    }
+
+    @Test
+    void onlyTheKeptMembersAreBuilt() throws IOException {
+        Object value = JsonReader.parseKeeping(new StringReader(
+            "{\"keep\":{\"a\":1},\"other\":[1,2,3],\"inner\":{\"x\":1}}"), 1000, Set.of("keep"));
+        assertThat(value).isEqualTo(Map.of("keep", Map.of("a", 1L)));
+        assertThatThrownBy(() -> JsonReader.parseKeeping(new StringReader("{\"other\":[1,}"), 100, Set.of("keep")))
+            .as("left out, but still checked").isInstanceOf(MalformedJsonException.class);
+    }
+
+    @Test
     void skippedMembersAreStillChecked() {
         assertThatThrownBy(() -> JsonReader.parse(new StringReader("{\"skip\":[1,}"), 100, Set.of("skip")))
             .isInstanceOf(MalformedJsonException.class);

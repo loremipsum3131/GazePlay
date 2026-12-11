@@ -7,8 +7,10 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.EnumSet;
@@ -86,11 +88,32 @@ record StreamEngineLibrary(String resource, String fileName, String sha256, Stri
      *                               written to a private folder
      */
     Path extract(Path baseDirectory, ClassLoader loader) throws StreamEngineException {
+        return extract(baseDirectory, null, loader);
+    }
+
+    /**
+     * {@link #extract(Path, ClassLoader)}, and on POSIX systems also checks every folder from {@code userHome}
+     * (included) down to {@code baseDirectory}: none may be a symbolic link (except {@code userHome} itself),
+     * nor be writable by other accounts (group write is accepted for the owner's private group, the default
+     * on Debian and Ubuntu). An account that could rename one of them could put another binary in its place.
+     *
+     * @param userHome {@code user.home}, which must contain {@code baseDirectory}; null: no folder above
+     *                 {@code baseDirectory} is checked
+     */
+    Path extract(Path baseDirectory, Path userHome, ClassLoader loader) throws StreamEngineException {
         try {
-            Path directory = baseDirectory.toAbsolutePath().normalize().resolve(sha256.substring(0, 16));
+            Path base = baseDirectory.toAbsolutePath().normalize();
+            Path directory = base.resolve(sha256.substring(0, 16));
+            Path home = userHome == null ? null : userHome.toAbsolutePath().normalize();
+            if (home != null && (!base.startsWith(home) || base.equals(home))) {
+                throw new IOException(base + " is not inside " + home);
+            }
+            // Before creating anything: never create folders through a link or a folder others can change.
+            checkAncestors(home, base);
             createPrivateDirectories(directory);
-            checkNotWritableByOthers(baseDirectory.toAbsolutePath().normalize());
-            checkNotWritableByOthers(directory);
+            checkAncestors(home, base);
+            checkPrivate(base);
+            checkPrivate(directory);
             Path target = directory.resolve(fileName);
             if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) || !sha256.equals(sha256(target))) {
                 byte[] content = read(loader);
@@ -99,7 +122,7 @@ record StreamEngineLibrary(String resource, String fileName, String sha256, Stri
                 }
                 write(directory, target, content);
             }
-            checkNotWritableByOthers(target);
+            checkPrivate(target);
             if (!sha256.equals(sha256(target))) {
                 throw new StreamEngineException(target + " does not match its SHA-256", -1);
             }
@@ -139,6 +162,55 @@ record StreamEngineLibrary(String resource, String fileName, String sha256, Stri
         } else {
             Files.createDirectories(directory);
         }
+    }
+
+    /**
+     * POSIX: the existing folders from {@code home} down to {@code base} are neither symbolic links (except
+     * {@code home}) nor writable by other accounts. Nothing is changed. Other systems: nothing is checked (the
+     * folders are under the user profile, private by default).
+     */
+    static void checkAncestors(Path home, Path base) throws IOException {
+        if (home == null || !base.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            return;
+        }
+        for (Path folder = base; folder != null && folder.startsWith(home); folder = folder.getParent()) {
+            if (!Files.exists(folder, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            PosixFileAttributes attributes = Files.readAttributes(folder, PosixFileAttributes.class,
+                LinkOption.NOFOLLOW_LINKS);
+            if (!folder.equals(home) && (attributes.isSymbolicLink() || !attributes.isDirectory())) {
+                throw new IOException(folder + " is a symbolic link or not a folder");
+            }
+            if (folder.equals(home) && attributes.isSymbolicLink()) {
+                // The home folder may be a link (/home on another disk): its target is checked instead.
+                attributes = Files.readAttributes(folder, PosixFileAttributes.class);
+            }
+            Set<PosixFilePermission> permissions = attributes.permissions();
+            boolean privateGroup = attributes.group().getName().equals(attributes.owner().getName());
+            if (permissions.contains(PosixFilePermission.OTHERS_WRITE)
+                || (permissions.contains(PosixFilePermission.GROUP_WRITE) && !privateGroup)) {
+                throw new IOException(folder + " is writable by other accounts");
+            }
+        }
+    }
+
+    /**
+     * POSIX: {@code path} must belong to the current user ({@code user.name}), then
+     * {@link #checkNotWritableByOthers}.
+     */
+    static void checkPrivate(Path path) throws IOException {
+        PosixFileAttributeView view = Files.getFileAttributeView(path, PosixFileAttributeView.class,
+            LinkOption.NOFOLLOW_LINKS);
+        if (view != null) {
+            UserPrincipal owner = view.getOwner();
+            UserPrincipal user = path.getFileSystem().getUserPrincipalLookupService()
+                .lookupPrincipalByName(System.getProperty("user.name"));
+            if (!owner.equals(user)) {
+                throw new IOException(path + " belongs to " + owner.getName() + ", not to " + user.getName());
+            }
+        }
+        checkNotWritableByOthers(path);
     }
 
     /**
