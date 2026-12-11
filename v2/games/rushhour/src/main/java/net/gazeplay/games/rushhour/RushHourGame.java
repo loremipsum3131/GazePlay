@@ -11,7 +11,7 @@ import net.gazeplay.sdk.GazePlayGame;
  * cell that way. Gameplay identical to v1 ({@code rushhour.RushHour}, {@code rushhour.Car}). The v1 categories
  * were selection, logic and maths; the menu shows the first one.
  */
-@GazePlayGame(id = "rushhour", legacyName = "RushHour", category = GameCategory.SELECTION,
+@GazePlayGame(id = "rushhour", legacyName = "RushHour", category = {GameCategory.SELECTION, GameCategory.LOGIC_MATHS},
     variants = RushHourVariant.class)
 public final class RushHourGame implements Game<RushHourVariant> {
 
