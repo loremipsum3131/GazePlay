@@ -133,6 +133,52 @@ class StreamEngineLibraryTest {
         assertThat(elsewhere).isEmptyDirectory();
     }
 
+    @Test
+    void extractsUnderTheHomeFolderWhenEveryFolderIsPrivate() throws Exception {
+        Path home = Files.createDirectory(base.resolve("home"));
+        Path folder = StreamEngineLibrary.defaultDirectory("Linux", home);
+
+        Path file = StreamEngineLibrary.LINUX_X64.extract(folder, home, LOADER);
+
+        assertThat(file).startsWith(folder);
+        StreamEngineLibrary.checkPrivate(file);
+    }
+
+    @Test
+    void refusesASymbolicLinkBetweenTheHomeFolderAndTheBinary() throws Exception {
+        assumeTrue(isPosix(), "symbolic links");
+        Path home = Files.createDirectory(base.resolve("home"));
+        Path elsewhere = Files.createDirectory(base.resolve("elsewhere"));
+        Files.createDirectories(home.resolve(".local"));
+        Files.createSymbolicLink(home.resolve(".local/share"), elsewhere);
+
+        assertThatThrownBy(() -> StreamEngineLibrary.LINUX_X64.extract(
+            StreamEngineLibrary.defaultDirectory("Linux", home), home, LOADER))
+            .isInstanceOf(StreamEngineException.class);
+        assertThat(elsewhere).isEmptyDirectory();
+    }
+
+    @Test
+    void refusesAFolderAboveTheBinaryThatOtherAccountsCanModify() throws Exception {
+        assumeTrue(isPosix(), "POSIX permissions");
+        Path home = Files.createDirectory(base.resolve("home"));
+        Path local = Files.createDirectories(home.resolve(".local"));
+        Files.setPosixFilePermissions(local, PosixFilePermissions.fromString("rwxrwxrwx"));
+
+        assertThatThrownBy(() -> StreamEngineLibrary.LINUX_X64.extract(
+            StreamEngineLibrary.defaultDirectory("Linux", home), home, LOADER))
+            .isInstanceOf(StreamEngineException.class);
+        assertThat(Files.getPosixFilePermissions(local)).as("an ancestor is never changed")
+            .contains(PosixFilePermission.OTHERS_WRITE);
+        assertThat(local).isEmptyDirectory();
+    }
+
+    @Test
+    void refusesAFolderOutsideTheHomeFolder() {
+        assertThatThrownBy(() -> StreamEngineLibrary.LINUX_X64.extract(base.resolve("a"), base.resolve("b"), LOADER))
+            .isInstanceOf(StreamEngineException.class);
+    }
+
     private boolean isPosix() {
         return base.getFileSystem().supportedFileAttributeViews().contains("posix");
     }

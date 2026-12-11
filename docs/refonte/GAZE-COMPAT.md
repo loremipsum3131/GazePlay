@@ -122,7 +122,7 @@ Pour chaque couple (OS, tracker) disponible :
   - Linux : `<user.home>/.local/share/GazePlay/v2/native/tobii-stream-engine/<16 premiers chiffres de la somme>/` ;
   - Windows : `<user.home>\AppData\Local\GazePlay\v2\native\tobii-stream-engine\<…>\`.
 
-  Jamais le dossier courant, jamais `%LocalAppData%\.tobiiStreamEngineForJava`, que la bibliothèque JNI de la v1 réécrit à chaque JVM (ADR-0010). Sous POSIX, les dossiers sont créés en `rwx------` ; un dossier ou un fichier modifiable par un autre compte est corrigé s'il nous appartient, refusé sinon. Un lien symbolique à la place du dossier est refusé. La somme est vérifiée dans le jar, puis sur disque juste avant le chargement ; un fichier existant différent est remplacé (écriture dans un fichier temporaire puis déplacement atomique).
+  Jamais le dossier courant, jamais `%LocalAppData%\.tobiiStreamEngineForJava`, que la bibliothèque JNI de la v1 réécrit à chaque JVM (ADR-0010). Sous POSIX, les dossiers sont créés en `rwx------` ; un dossier ou un fichier modifiable par un autre compte est corrigé s'il nous appartient, refusé sinon. Un lien symbolique à la place du dossier est refusé. Sous POSIX, la base, le sous-dossier et le fichier doivent appartenir à l'utilisateur courant, et chaque dossier existant de `user.home` (inclus) jusqu'à la base ne doit être ni un lien (sauf `user.home` lui-même), ni modifiable par un autre compte (écriture de groupe tolérée pour le groupe privé du propriétaire) ; ces ancêtres ne sont jamais modifiés. Pas de contrôle d'ACL sous Windows pour l'instant. La somme est vérifiée dans le jar, puis sur disque juste avant le chargement ; un fichier existant différent est remplacé (écriture dans un fichier temporaire puis déplacement atomique).
 - Chargement par chemin absolu (`SymbolLookup.libraryLookup`, `Arena.global()`) : la bibliothèque reste chargée jusqu'à la fin de la JVM, car la décharger pendant qu'un thread interne Tobii tourne ferait planter le processus. Tout le reste (handles API et device, souches de callback, mémoire) appartient à des `Arena` confinées fermées à l'arrêt.
 - Toute version autre que 2.x ou 3.x est refusée : `tobii_device_create` prend un paramètre `field_of_use` de plus depuis la 4.0.
 - Le `.so` Linux garde sa **pile exécutable** (§4 bis) : même avertissement de la JVM qu'avec la v1. On ne le corrige pas : le binaire est figé par sa somme. À régler en passant à une bibliothèque Tobii officielle à jour (ADR-0003, redistribution).
@@ -187,6 +187,7 @@ typedef struct { int64_t timestamp_us; tobii_validity_t validity; float position
   - réutilisation d'un fichier identique, remplacement d'un fichier modifié ;
   - refus d'une somme fausse, d'une ressource absente, d'un lien symbolique ;
   - correction d'un dossier modifiable par tous.
+  - refus d'un lien ou d'un dossier modifiable par tous entre `user.home` et le binaire (ancêtre laissé intact).
 
 ### À vérifier sur matériel avant de basculer le défaut (protocole §4 avec `--tobii-backend ffm`)
 
