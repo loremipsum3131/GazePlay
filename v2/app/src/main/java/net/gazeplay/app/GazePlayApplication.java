@@ -13,6 +13,8 @@ import net.gazeplay.core.gaze.ScreenGeometryTracker;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.settings.LegacySettingsReader;
+import net.gazeplay.core.stats.StatsDirectory;
+import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.gaze.GazeSourceStatus;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
@@ -34,6 +36,7 @@ public final class GazePlayApplication extends Application {
     static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
 
     private FxGazeService gaze;
+    private StatsService statistics;
     private Navigator navigator;
 
     @Override
@@ -63,7 +66,10 @@ public final class GazePlayApplication extends Application {
 
         ScreenGeometryTracker screen = new ScreenGeometryTracker();
         gaze = new FxGazeService(GazeSources.forSetting(trackerSetting, screen));
-        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
+        // Statistics of the default profile, as v1 (~/GazePlay/statistics); per profile once profiles exist.
+        statistics = new StatsService(new StatsDirectory(
+            StatsDirectory.defaultDirectory(Path.of(System.getProperty("user.home")))));
+        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
 
         KeyCode quitKey = parseKey(settings.quitKey());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -164,6 +170,10 @@ public final class GazePlayApplication extends Application {
         }
         if (gaze != null) {
             gaze.close();
+        }
+        if (statistics != null) {
+            // After leaveGame(): the last game's statistics are written before the application exits.
+            statistics.close();
         }
     }
 }
