@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
@@ -24,6 +25,10 @@ import java.util.Set;
  * written. On POSIX systems, a distribution that another account could modify (writable by the group or by
  * others, owned by someone else than the user or root) is refused: its programs would run in the user's
  * session.
+ * <p>
+ * A distribution shipped with the installer comes with a SHA-256 manifest ({@link LegacyManifest}, written at
+ * packaging time): it is then required, and {@link #verify()} checks every file against it before each launch.
+ * A missing or modified file makes the distribution unusable (logged), never a crash.
  *
  * @param home      root of the v1 distribution (the working directory of the v1 games)
  * @param lib       its jar directory
@@ -31,15 +36,36 @@ import java.util.Set;
  * @param java      Java runtime of the distribution, {@code <home>/lib/jre/bin/java} (v1 installers ship it); a
  *                  distribution without it is refused (its libraries need the Java 17 runtime it was built for),
  *                  except in development where {@value #JAVA_PROPERTY} names one
+ * @param manifest  SHA-256 manifest of the distribution, empty for an unverified development distribution
  */
-public record LegacyInstallation(Path home, Path lib, Path coreJar, Path java) {
+public record LegacyInstallation(Path home, Path lib, Path coreJar, Path java, Optional<LegacyManifest> manifest) {
+
+    /** A distribution without manifest (not verified). */
+    public LegacyInstallation(Path home, Path lib, Path coreJar, Path java) {
+        this(home, lib, coreJar, java, Optional.empty());
+    }
 
     /** Development only: Java runtime for a 1.x distribution built without {@code lib/jre}. */
     public static final String JAVA_PROPERTY = "gazeplay.legacy.java";
     private static final Logger log = LoggerFactory.getLogger(LegacyInstallation.class);
 
-    /** The v1 distribution at {@code home} (an absolute path), if it is one that can be trusted. */
+    /**
+     * The v1 distribution at {@code home} (an absolute path), if it is one that can be trusted, with its
+     * manifest required: the distribution shipped next to the application jars.
+     */
     public static Optional<LegacyInstallation> at(Path home) {
+        return at(home, true);
+    }
+
+    /**
+     * The v1 distribution at {@code home} (an absolute path), if it is one that can be trusted. Its manifest
+     * ({@link LegacyManifest#fileFor}) is checked when present: it must list the core jar, the Java runtime and
+     * every file of {@code lib/}; the digests themselves are checked by {@link #verify()}.
+     *
+     * @param manifestRequired whether a distribution without manifest is refused (true for the distribution
+     *                         shipped with the installer; false for a location given explicitly, in development)
+     */
+    public static Optional<LegacyInstallation> at(Path home, boolean manifestRequired) {
         if (!home.isAbsolute()) {
             log.warn("Ignored GazePlay 1.x location {}: not an absolute path", home);
             return Optional.empty();
@@ -65,14 +91,66 @@ public record LegacyInstallation(Path home, Path lib, Path coreJar, Path java) {
             log.warn("Ignored GazePlay 1.x distribution {}: no Java runtime in lib/jre", root);
             return Optional.empty();
         }
-        LegacyInstallation installation = new LegacyInstallation(root, lib, cores.get(0), java.get());
-        for (Path path : List.of(root, lib, installation.java(), installation.coreJar())) {
+        Path manifestFile = LegacyManifest.fileFor(root);
+        Optional<LegacyManifest> manifest = LegacyManifest.read(manifestFile);
+        if (manifest.isEmpty() && Files.exists(manifestFile, LinkOption.NOFOLLOW_LINKS)) {
+            log.warn("Ignored GazePlay 1.x distribution {}: unusable manifest {}", root, manifestFile);
+            return Optional.empty();
+        }
+        if (manifest.isEmpty() && manifestRequired) {
+            log.warn("Ignored GazePlay 1.x distribution {}: no valid manifest {}", root, manifestFile);
+            return Optional.empty();
+        }
+        if (manifest.isEmpty()) {
+            log.warn("GazePlay 1.x distribution {} has no manifest: its files are not verified", root);
+        }
+        LegacyInstallation installation = new LegacyInstallation(root, lib, cores.get(0), java.get(), manifest);
+        List<Path> checked = new ArrayList<>(List.of(root, lib, installation.java(), installation.coreJar()));
+        if (manifest.isPresent()) {
+            checked.add(manifestFile);
+        }
+        for (Path path : checked) {
             if (!safelyOwned(path)) {
                 log.warn("Ignored GazePlay 1.x distribution {}: {} can be modified by other accounts", root, path);
                 return Optional.empty();
             }
         }
+        if (manifest.isPresent()) {
+            List<String> problems = new ArrayList<>();
+            for (Path required : List.of(installation.coreJar(), installation.java())) {
+                if (!manifest.get().covers(root, required)) {
+                    problems.add("not in the manifest: " + required);
+                }
+            }
+            problems.addAll(manifest.get().unlistedFiles(root));
+            if (!problems.isEmpty()) {
+                LegacyManifest.logProblems(root, problems);
+                return Optional.empty();
+            }
+        }
         return Optional.of(installation);
+    }
+
+    /**
+     * Checks every file of the distribution against its manifest (the first call reads about 700 MB: never on
+     * the JavaFX thread; see {@link LegacyManifest#verify}). A distribution without manifest has nothing to
+     * check.
+     *
+     * @return the problems found, already logged; empty when the distribution can be used
+     */
+    public List<String> verify() {
+        if (manifest.isEmpty()) {
+            return List.of();
+        }
+        long start = System.nanoTime();
+        List<String> problems = manifest.get().verify(home);
+        if (problems.isEmpty()) {
+            log.info("GazePlay 1.x distribution {} verified ({} files, {} ms)", home, manifest.get().paths().size(),
+                (System.nanoTime() - start) / 1_000_000);
+        } else {
+            LegacyManifest.logProblems(home, problems);
+        }
+        return problems;
     }
 
     /**

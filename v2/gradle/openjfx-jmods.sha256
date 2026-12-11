@@ -1,0 +1,8 @@
+# SHA-256 of the OpenJFX jmods bundles linked into the runtime image (gazeplay.packaging, ADR-0006).
+# Source: https://download2.gluonhq.com/openjfx/<version>/<file> and its published <file>.sha256, compared with a
+# local download on 2026-12-11. The bundle of the JavaFX version of gradle/libs.versions.toml must be listed here:
+# upgrading JavaFX means adding its four lines (sha256sum format) after the same check.
+7eb1384bbb5ac09eb9903b075751d7e41cf0625219883e032134af5d3768d404  openjfx-25.0.5.1_linux-x64_bin-jmods.zip
+760434bc6de50bd465d05bf9b06f96498f9ce030ba5699911e6447753010cff0  openjfx-25.0.5.1_windows-x64_bin-jmods.zip
+f406abd222e847a3f5e9842939d5f9189ebf351b0cc01453ba7427b3ca5a6700  openjfx-25.0.5.1_osx-aarch64_bin-jmods.zip
+8e4e33e11abddf43ad929280a6c9dbead51091dd1d660ed69238cc1c40613b14  openjfx-25.0.5.1_osx-x64_bin-jmods.zip

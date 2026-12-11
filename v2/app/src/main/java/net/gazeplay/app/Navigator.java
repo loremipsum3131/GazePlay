@@ -7,6 +7,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -45,6 +46,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -83,6 +86,15 @@ final class Navigator {
     /** Decoded once per run, at tile size: the menu is shown again after every game. */
     private final Map<String, Image> thumbnails = new HashMap<>();
     private LegacyProcessTree legacyGame;
+    /** Checks the 1.x distribution and starts its games, off the JavaFX thread (released by {@link #close}). */
+    private final ExecutorService legacyStarter = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "gazeplay-legacy-start");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private boolean legacyStarting;
+    /** Set on the JavaFX thread by {@link #close}, read by {@link #legacyStarter}. */
+    private volatile boolean closed;
     private final HomeConfirmation homeConfirmation = new HomeConfirmation();
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
@@ -103,6 +115,9 @@ final class Navigator {
         notices.setPadding(new Insets(16));
         notices.setMouseTransparent(true);
         root.getChildren().setAll(content, notices);
+        // First check of the 1.x distribution while the menu is shown (a few seconds): the launch of a 1.x game
+        // then reads again only the files that changed since.
+        legacy.ifPresent(games -> legacyStarter.execute(() -> games.installation().verify()));
     }
 
     void showMenu() {
@@ -304,6 +319,9 @@ final class Navigator {
      * @param variant v1 variant, or null: the 1.x game asks for it
      */
     void startLegacyGame(LegacyGame game, String variant) {
+        if (legacyStarting || legacyGame != null) {
+            return;
+        }
         LegacyGames games = legacy.orElseThrow();
         resetScreen();
         String name = LegacyCatalog.name(game, settings.game().locale());
@@ -312,15 +330,50 @@ final class Navigator {
             log.warn("Ignored variant {} for the GazePlay 1.x game {}: the game asks for it", variant, game.nameCode());
             checkedVariant = null;
         }
-        Process started;
-        try {
-            Path userHome = Path.of(System.getProperty("user.home"));
-            // Full screen (no --width/--height): the 1.x variant dialog is cut in a reduced window.
-            List<String> command = LegacyLaunch.command(games.installation(), game, checkedVariant, games.user(),
-                userHome, 0, 0);
-            started = LegacyLaunch.start(games.installation(), command, userHome);
-        } catch (IOException | RuntimeException e) {
-            log.error("Cannot start the GazePlay 1.x game {}", game.nameCode(), e);
+        // The distribution is checked against its manifest before every launch (reads every file): off the
+        // JavaFX thread, with a screen without gaze targets meanwhile.
+        legacyStarting = true;
+        ProgressIndicator starting = new ProgressIndicator();
+        starting.setMaxSize(96, 96);
+        content.getChildren().setAll(new StackPane(starting));
+        Path userHome = Path.of(System.getProperty("user.home"));
+        String launchVariant = checkedVariant;
+        legacyStarter.execute(() -> {
+            Process process = null;
+            Exception failure = null;
+            try {
+                // Full screen (no --width/--height): the 1.x variant dialog is cut in a reduced window.
+                List<String> command = LegacyLaunch.command(games.installation(), game, launchVariant, games.user(),
+                    userHome, 0, 0);
+                if (closed) {
+                    return;
+                }
+                process = LegacyLaunch.start(games.installation(), command, userHome);
+                if (closed) {
+                    // Exit during the start: the JavaFX thread may already be gone.
+                    process.destroy();
+                    return;
+                }
+            } catch (IOException | RuntimeException e) {
+                failure = e;
+            }
+            Process started = process;
+            Exception error = failure;
+            Platform.runLater(() -> legacyGameStarted(games, game, name, started, error));
+        });
+    }
+
+    private void legacyGameStarted(LegacyGames games, LegacyGame game, String name, Process started,
+                                   Exception failure) {
+        legacyStarting = false;
+        if (closed) {
+            if (started != null) {
+                started.destroy();
+            }
+            return;
+        }
+        if (started == null) {
+            log.error("Cannot start the GazePlay 1.x game {}", game.nameCode(), failure);
             showMenu();
             showNotice(texts.text("legacy.failed", name));
             return;
@@ -341,6 +394,13 @@ final class Navigator {
         screen.setAlignment(Pos.CENTER);
         screen.setPadding(new Insets(48));
         content.getChildren().setAll(screen);
+    }
+
+    /** Application exit: ends the running GazePlay 1.x game and releases the thread that starts them. */
+    void close() {
+        closed = true;
+        stopLegacyGame();
+        legacyStarter.shutdownNow();
     }
 
     /** Ends the running GazePlay 1.x game, if any (the menu comes back when its process has ended). */
