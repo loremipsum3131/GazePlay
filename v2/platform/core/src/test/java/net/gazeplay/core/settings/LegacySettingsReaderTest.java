@@ -60,6 +60,24 @@ class LegacySettingsReaderTest {
     }
 
     @Test
+    void readsTheQuestionSettingsAndTheUserName() throws IOException {
+        net.gazeplay.sdk.Settings defaults = read("").game();
+        assertThat(defaults.questionLength()).as("v1 default").isEqualTo(Duration.ofSeconds(5));
+        assertThat(defaults.questionReaskedOnFail()).isTrue();
+        assertThat(defaults.userName()).isEmpty();
+
+        net.gazeplay.sdk.Settings set = read("QUESTION_LENGTH=2500\nQUESTION_REASKED_ON_FAIL=false\nUSER_NAME= Lea \n")
+            .game();
+        assertThat(set.questionLength()).isEqualTo(Duration.ofMillis(2500));
+        assertThat(set.questionReaskedOnFail()).isFalse();
+        assertThat(set.userName()).isEqualTo("Lea");
+
+        assertThat(read("QUESTION_LENGTH=0\n").game().questionLength()).isZero();
+        assertThat(read("QUESTION_LENGTH=-1\n").game().questionLength()).isEqualTo(Duration.ofSeconds(5));
+        assertThat(read("QUESTION_LENGTH=soon\n").game().questionLength()).isEqualTo(Duration.ofSeconds(5));
+    }
+
+    @Test
     void readsTheFilesDirectoryWithItsPre2022Key() throws IOException {
         assertThat(read("FILEDIR=/data/old\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/old"));
         assertThat(read("FILEDIR=/data/old\nFILE_DIR=/data/new\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/new"));
