@@ -40,11 +40,11 @@ class LegacyInstallationTest {
         Files.writeString(lib.resolve("gazeplay-core-1.jar"), "");
         Path java = Files.createDirectories(lib.resolve("jre/bin")).resolve("java");
         Files.writeString(java, "");
-        assertThat(LegacyInstallation.at(home)).isPresent();
+        assertThat(LegacyInstallation.at(home, false)).isPresent();
 
         Files.setPosixFilePermissions(lib, PosixFilePermissions.fromString("rwxrwxrwx"));
 
-        assertThat(LegacyInstallation.at(home)).isEmpty();
+        assertThat(LegacyInstallation.at(home, false)).isEmpty();
     }
 
     @Test
@@ -60,9 +60,12 @@ class LegacyInstallationTest {
             System.getProperty("os.name").startsWith("Windows") ? "java.exe" : "java");
         Files.writeString(java, "");
 
-        LegacyInstallation installation = LegacyInstallation.at(home).orElseThrow();
+        LegacyInstallation installation = LegacyInstallation.at(home, false).orElseThrow();
 
         assertThat(installation.java()).isEqualTo(java);
+        assertThat(installation.manifest()).as("development distribution: not verified").isEmpty();
+        assertThat(installation.verify()).isEmpty();
+        assertThat(LegacyInstallation.at(home)).as("the shipped distribution needs its manifest").isEmpty();
         try (var in = installation.resource("data/common/Thumbnails/ninja.png").openStream()) {
             assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("png");
         }

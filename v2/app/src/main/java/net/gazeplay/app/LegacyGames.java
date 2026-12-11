@@ -20,9 +20,14 @@ record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, Strin
 
     private static final Logger log = LoggerFactory.getLogger(LegacyGames.class);
 
-    /** The 1.x games of the distribution at {@code home} (if any), minus those {@code ported} provides. */
-    static Optional<LegacyGames> locate(Optional<Path> home, GameCatalog ported, String user) {
-        Optional<LegacyInstallation> installation = home.flatMap(LegacyInstallation::at);
+    /**
+     * The 1.x games of the distribution at {@code home} (if any), minus those {@code ported} provides.
+     *
+     * @param manifestRequired whether the distribution must come with its SHA-256 manifest (shipped one)
+     */
+    static Optional<LegacyGames> locate(Optional<Path> home, boolean manifestRequired, GameCatalog ported,
+                                        String user) {
+        Optional<LegacyInstallation> installation = home.flatMap(path -> LegacyInstallation.at(path, manifestRequired));
         if (installation.isEmpty()) {
             log.info("No GazePlay 1.x distribution in {}: only the ported games are available", home);
             return Optional.empty();

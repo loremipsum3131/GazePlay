@@ -52,7 +52,9 @@ public final class GazePlayApplication extends Application {
             BundleTranslations.COMMON_BUNDLE);
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         log.info("{} games found", catalog.games().size());
-        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), catalog, launch.user());
+        // A location given explicitly (development) may have no manifest; the shipped legacy/ must have one.
+        boolean manifestRequired = isBlank(System.getProperty(LEGACY_HOME_PROPERTY));
+        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(), manifestRequired, catalog, launch.user());
 
         StackPane root = new StackPane();
         root.getStyleClass().add("gazeplay-root");
@@ -133,6 +135,10 @@ public final class GazePlayApplication extends Application {
         }
     }
 
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
     /** GAZE-COMPAT invariant 5: one non-blocking warning, never a dialog in the middle of a game. */
     private void warnOnceIfTrackerUnavailable(BundleTranslations texts) {
         gaze.trackerStatusProperty().addListener(new javafx.beans.value.ChangeListener<>() {
@@ -160,7 +166,7 @@ public final class GazePlayApplication extends Application {
     public void stop() {
         if (navigator != null) {
             navigator.leaveGame();
-            navigator.stopLegacyGame();
+            navigator.close();
         }
         if (gaze != null) {
             gaze.close();

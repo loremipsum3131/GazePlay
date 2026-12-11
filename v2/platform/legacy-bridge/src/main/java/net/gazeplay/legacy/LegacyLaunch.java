@@ -91,9 +91,21 @@ public final class LegacyLaunch {
         return USER.matcher(user).matches() && !user.contains("..");
     }
 
-    /** Starts the command in the 1.x distribution, with {@link #environment} applied. */
+    /**
+     * Starts the command in the 1.x distribution, with {@link #environment} applied, once the distribution has
+     * been checked against its manifest ({@link LegacyInstallation#verify()}: reads every file, so never call
+     * this on the JavaFX thread).
+     *
+     * @throws java.io.IOException when the distribution differs from its manifest (details logged) or the
+     *                             process cannot start
+     */
     public static Process start(LegacyInstallation installation, List<String> command, Path userHome)
         throws java.io.IOException {
+        List<String> problems = installation.verify();
+        if (!problems.isEmpty()) {
+            throw new java.io.IOException("GazePlay 1.x distribution " + installation.home()
+                + " differs from its manifest (" + problems.size() + " problem(s)): not started");
+        }
         ProcessBuilder builder = new ProcessBuilder(command).directory(installation.home().toFile()).inheritIO();
         environment(builder.environment(), userHome, isWindows());
         return builder.start();
