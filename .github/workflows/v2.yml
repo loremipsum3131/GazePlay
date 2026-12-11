@@ -1,0 +1,144 @@
+name: GazePlay v2
+
+# Build, tests and installers of GazePlay v2 (v2/, ADR-0006, ADR-0009). The v1 CI (ci.yml, cd.yml,
+# release.yml) is unchanged. No secret is used here: installers are unsigned artifacts (signing is an open
+# point of ADR-0006) and nothing is published.
+
+on:
+  push:
+    branches: [developMain, master, 'refonte/**']
+    paths: ['v2/**', '.github/workflows/v2.yml']
+  pull_request:
+    paths: ['v2/**', '.github/workflows/v2.yml']
+  workflow_dispatch:
+
+# Least privilege: every job only reads the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: v2-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: v2
+    shell: bash
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      # Third-party actions are pinned to a full commit SHA (tag in comment), as in ci.yml.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The toolchain of v2/gradle/libs.versions.toml, installed up front so that Gradle does not provision it.
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle (validates the wrapper checksum)
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+
+      # check = compilation (-Werror, Error Prone), test, fxTest, Spotless, game resources. Dependencies are
+      # checked against gradle/verification-metadata.xml. JavaFX 25 has no headless platform: fxTest needs a
+      # display, virtual on Linux (xvfb). The hosted Windows and macOS runners run in an interactive desktop
+      # session, where JavaFX opens its windows: check (fxTest included) runs there as well. If that ever stops
+      # being true, replace check by "test spotlessCheck" on those two systems and say so here.
+      - name: Check (Linux, virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --stacktrace check
+
+      - name: Check
+        if: runner.os != 'Linux'
+        run: ./gradlew --stacktrace check
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: v2-reports-${{ matrix.os }}
+          path: |
+            v2/**/build/reports/tests/
+            v2/**/build/reports/jacoco/
+          retention-days: 7
+
+  package:
+    name: Installer (${{ matrix.platform }})
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each installer is built on the system it targets: jpackage does not cross-compile.
+          # ubuntu-22.04: the .deb dependencies computed by jpackage are those of the oldest supported Ubuntu.
+          - platform: linux-x64
+            os: ubuntu-22.04
+          # windows-2022 ships WiX Toolset 3.14, which jpackage needs for the .msi (found in Program Files).
+          - platform: windows-x64
+            os: windows-2022
+          - platform: macos-aarch64
+            os: macos-15
+          # Last Intel macOS image of GitHub (macos-13 is retired).
+          - platform: macos-x64
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle (validates the wrapper checksum)
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+
+      # jlink runtime (modules checked with jdeps), JavaFX jmods downloaded over HTTPS with their SHA-256
+      # checked (gradle/openjfx-jmods.sha256), jpackage image and installer, SHA256SUMS. No 1.x distribution
+      # (-PlegacyDistribution): it is not part of the CI artifacts.
+      - name: Build the installer
+        run: ./gradlew --stacktrace :app:packageDistribution
+
+      # GAZE-COMPAT rule 1: the Tobii natives ship with Windows x64 and Linux x64, never with macOS.
+      - name: Check the Tobii bridge of the image
+        run: |
+          set -euo pipefail
+          tobii=$(find app/build/packaging/image -iname 'TobiiStreamEngineForJava*.jar' -o -iname '*tobii*.dll' \
+            -o -iname '*tobii*.so*' -o -iname '*tobii*.dylib' | wc -l | tr -d ' ')
+          echo "Tobii files in the image: $tobii"
+          case "${{ matrix.platform }}" in
+            macos-*) test "$tobii" -eq 0 ;;
+            *) test "$tobii" -ge 1 ;;
+          esac
+
+      - name: List the artifacts
+        run: ls -l app/build/packaging/dist && cat app/build/packaging/dist/SHA256SUMS-*
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gazeplay-v2-${{ matrix.platform }}
+          path: v2/app/build/packaging/dist/
+          if-no-files-found: error
+          retention-days: 14
