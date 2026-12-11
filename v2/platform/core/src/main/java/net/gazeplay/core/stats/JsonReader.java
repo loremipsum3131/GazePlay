@@ -14,7 +14,8 @@ import java.util.Set;
  * else {@link Double}, plus {@link String}, {@link Boolean} and {@code null}.
  * <p>
  * Defensive by design, since statistics files may be truncated or edited by hand: input longer than
- * {@code maxChars} or nested deeper than {@link #MAX_DEPTH} is rejected with a {@link MalformedJsonException},
+ * {@code maxChars}, nested deeper than {@link #MAX_DEPTH} or building more than {@link #MAX_VALUES} values is
+ * rejected with a {@link MalformedJsonException},
  * as is any syntax error or trailing content. Members of the top-level object named in {@code skippedKeys} are
  * checked but not built, so that a summary of a large file does not keep its gaze samples in memory.
  */
@@ -29,21 +30,32 @@ public final class JsonReader {
 
     /** Maximum nesting of objects and arrays. */
     public static final int MAX_DEPTH = 32;
+    /**
+     * Most values built in one document (elements of a streamed array are counted only while their consumer
+     * runs): a 64 MB file of tiny values must not fill the memory with maps and lists.
+     */
+    public static final int MAX_VALUES = 1_000_000;
 
     private final Reader in;
     private final long maxChars;
     private final Set<String> skippedKeys;
     private final Map<String, ElementConsumer> streamedKeys;
+    /** Members of the top-level object that are built, or null: all but the skipped and streamed ones. */
+    private final Set<String> keptKeys;
+    /** Values built and still held by the result (streamed elements are released after their consumer). */
+    private long built;
     private final StringBuilder text = new StringBuilder();
     private long read;
     private int peeked = -2;
     private int depth;
 
-    private JsonReader(Reader in, long maxChars, Set<String> skippedKeys, Map<String, ElementConsumer> streamedKeys) {
+    private JsonReader(Reader in, long maxChars, Set<String> skippedKeys, Map<String, ElementConsumer> streamedKeys,
+                       Set<String> keptKeys) {
         this.in = in;
         this.maxChars = maxChars;
         this.skippedKeys = skippedKeys;
         this.streamedKeys = streamedKeys;
+        this.keptKeys = keptKeys;
     }
 
     /** Parses one JSON document from {@code in}, reading at most {@code maxChars} characters. */
@@ -67,7 +79,19 @@ public final class JsonReader {
      */
     public static Object parse(Reader in, long maxChars, Set<String> skippedKeys,
                                Map<String, ElementConsumer> streamedKeys) throws IOException {
-        JsonReader reader = new JsonReader(in, maxChars, skippedKeys, streamedKeys);
+        return parse(new JsonReader(in, maxChars, skippedKeys, streamedKeys, null));
+    }
+
+    /**
+     * Parses one JSON document, building only the members of the top-level object named in {@code keptKeys}:
+     * every other member is validated but left out of the result, whatever its name (a summary of a file that
+     * may hold anything).
+     */
+    public static Object parseKeeping(Reader in, long maxChars, Set<String> keptKeys) throws IOException {
+        return parse(new JsonReader(in, maxChars, Set.of(), Map.of(), Set.copyOf(keptKeys)));
+    }
+
+    private static Object parse(JsonReader reader) throws IOException {
         Object value = reader.value(true);
         reader.skipWhitespace();
         if (reader.peek() != -1) {
@@ -121,6 +145,9 @@ public final class JsonReader {
 
     private Object value(boolean build) throws IOException {
         skipWhitespace();
+        if (build && ++built > MAX_VALUES) {
+            throw error("more than " + MAX_VALUES + " values");
+        }
         int c = peek();
         return switch (c) {
             case '{' -> object(build);
@@ -180,7 +207,8 @@ public final class JsonReader {
             if (stream != null && peek() == '[') {
                 streamArray(stream);
             } else {
-                boolean keep = build && stream == null && !(topLevel && skippedKeys.contains(key));
+                boolean keep = build && stream == null && !(topLevel && skippedKeys.contains(key))
+                    && !(topLevel && keptKeys != null && !keptKeys.contains(key));
                 Object value = value(keep);
                 if (keep) {
                     members.put(key, value);
@@ -208,7 +236,10 @@ public final class JsonReader {
             return;
         }
         while (true) {
+            long before = built;
             consumer.accept(value(true));
+            // The consumer keeps what it needs in its own form: the element itself is released.
+            built = before;
             skipWhitespace();
             int c = next();
             if (c == ']') {

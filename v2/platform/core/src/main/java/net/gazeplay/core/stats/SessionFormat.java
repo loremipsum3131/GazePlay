@@ -44,6 +44,10 @@ public final class SessionFormat {
     private static final String POINTS = "points";
     private static final String V1_POINTS = "coordinatesAndTimeStamp";
     private static final String V1_FIXATIONS = "fixationSequence";
+    /** Top-level members a summary reads (v2, then v1): no other member of a file is built. */
+    private static final Set<String> SUMMARY_KEYS = Set.of("format", "version", "game", "start", "end", "area",
+        "results", "samples", "gameName", "lifeCycle", "gameStartedTime", "sceneAspectRatio", "roundsDurationReport",
+        "gameVariant", "gameSeed", "statsNbGoalsReached", "statsNbGoalsToReach", "statsNbMistakes");
 
     private SessionFormat() {
     }
@@ -111,7 +115,7 @@ public final class SessionFormat {
                 POINTS, element -> v2Point(element, v2Points),
                 V1_POINTS, element -> v1Point(element, v1Points)));
         } else {
-            document = JsonReader.parse(in, maxChars, Set.of(POINTS, V1_POINTS, V1_FIXATIONS));
+            document = JsonReader.parseKeeping(in, maxChars, SUMMARY_KEYS);
         }
         v2Points.sortByTime();
         v1Points.trace().sortByTime();
