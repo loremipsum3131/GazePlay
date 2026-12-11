@@ -150,14 +150,15 @@ final class Navigator {
         Label hint = new Label(texts.text("menu.quitHint", settings.quitKey()));
         hint.getStyleClass().add("hint");
         // Caregiver screens, click only like the in-game home button: a gaze must never open them by accident.
-        Node statisticsTile = tile(texts.text("menu.statistics"), null, this::showStatistics, false);
+        // With a gaze-driven cursor, whose program clicks wherever the user looks, through a confirmation.
+        Node statisticsTile = caregiverTile(texts.text("menu.statistics"), this::showStatistics);
         statisticsTile.setId("menu-statistics");
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
         javafx.scene.layout.HBox heading = new javafx.scene.layout.HBox(16, new VBox(4, title, hint), spacer,
             statisticsTile);
         if (settingsService != null) {
-            Node open = tile(texts.text("settings.open"), null, this::showSettings, false);
+            Node open = caregiverTile(texts.text("settings.open"), this::showSettings);
             open.getStyleClass().add("settings-button");
             heading.getChildren().add(open);
         }
@@ -172,7 +173,7 @@ final class Navigator {
     void showStatistics() {
         resetScreen();
         StatisticsScreen screen = new StatisticsScreen(statistics, texts, catalog, settings.game().locale(),
-            this::showMenu, StatisticsScreen.fileChooser(texts));
+            this::showMenu, StatisticsScreen.fileChooser(texts), settings.gazeDrivenCursor());
         screenScope.add(screen::close);
         content.getChildren().setAll(screen.view());
     }
@@ -393,6 +394,17 @@ final class Navigator {
         screen.setAlignment(Pos.CENTER);
         screen.setPadding(new Insets(48));
         content.getChildren().setAll(screen);
+    }
+
+    /**
+     * A caregiver tile of the menu (statistics, settings): click only; with a gaze-driven cursor, the click only
+     * offers to open it, with a confirmation ({@link #askToConfirm}).
+     */
+    private Node caregiverTile(String label, Runnable open) {
+        if (!settings.gazeDrivenCursor()) {
+            return tile(label, null, open, false);
+        }
+        return tile(label, null, () -> askToConfirm(content, texts.text("menu.openConfirm", label), open), false);
     }
 
     /**
