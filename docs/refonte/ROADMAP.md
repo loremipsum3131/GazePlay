@@ -76,7 +76,7 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
 - ☐ `gaze-eyetribe` (si conservé)
 - ◐ Suite de contrat `GazeSourceContract` (test fixtures de `gaze-api`), appliquée à la source Tobii ; `GazeSimulator` à venir
 - ◐ Tests unitaires des invariants GAZE-COMPAT §2 : invariants 1, 2, 3, 4, 6 couverts ; 5 (absence de tracker) et 7 (configuration) avec les sources et `core`
-- ☐ `gaze-tobii` backend **FFM** derrière `--tracker tobii --tobii-backend ffm`
+- ◐ `gaze-tobii` backend **FFM** derrière `--tracker tobii --tobii-backend ffm` : `TobiiFfmGazeSource` implémentée, désactivée par défaut. Même binaire Stream Engine que la v1, extrait avec vérification SHA-256 dans un dossier privé de la v2. Validité Tobii et reconnexion gérées. Testé sans matériel (contrat, vraie bibliothèque sous Linux x64, absence de tracker, aucune fuite) ; reste la validation matérielle (GAZE-COMPAT §4 ter) avant toute bascule du défaut
 - ☐ Validation matérielle Windows + Linux (protocole GAZE-COMPAT §4)
 
 **Sortie** : invariants couverts par tests ; validation matérielle consignée ; agent `gaze-compat-guardian` : OK.
