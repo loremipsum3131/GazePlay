@@ -71,6 +71,8 @@ public final class BubblesGame implements Game<BubblesVariant> {
 | `stats()` | `addGoalsToReach(n)`, `goalReached()`, `goalsReachedProperty()` |
 | `scope()` | `animate`, `listen`, `after(delay, action)`, `onClose` — tout est libéré à la sortie, en ordre inverse |
 | `random()` | générateur initialisé par une graine (rejouabilité) |
+| `celebrate(then)`, `celebrate(delay, then)` | transition de victoire v1 (`playWinTransition`) : confettis, « Bravo » qui grossit, applaudissements si `REWARD_SOUND_ENABLED`, ≈ 7 s puis `then` ; un 2ᵉ appel pendant la transition est ignoré, comme en v1 |
+| `endRound()` | fin de manche (v1 `showRoundStats`) : l'application propose « Rejouer » (nouvelle partie, comme le bouton « continuer » v1) ou « Menu », au regard ou au clic — en attendant l'écran de statistiques (phase 5) |
 | `endGame()` | retour au menu (différé) |
 
 **Piège v1** : `assignIndicator(handler, 0)` (fixation 0) déclenche **immédiatement** à l'entrée (la timeline JavaFX de durée nulle ignore son délai) ; se porte avec `ctx.gaze().onGaze(node, …)` sur `ENTERED`.

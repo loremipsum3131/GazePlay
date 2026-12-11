@@ -55,6 +55,8 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final java.nio.file.Path filesDirectory;
     private final java.util.Map<String, net.gazeplay.core.media.UserImageLibrary> userImages = new java.util.HashMap<>();
     private WeakReference<Game<?>> game = new WeakReference<>(null);
+    private Celebration celebration;
+    private Runnable onRoundEnd;
     private boolean closed;
 
     /**
@@ -177,6 +179,39 @@ public final class GameSession implements GameContext, AutoCloseable {
     @Override
     public RandomGenerator random() {
         return random;
+    }
+
+    @Override
+    public void celebrate(java.time.Duration delay, Runnable then) {
+        java.util.Objects.requireNonNull(then, "then");
+        scope.ensureOpen();
+        if (celebration == null) {
+            celebration = new Celebration(root, scope, settings.effectsVolume(), settings.rewardSoundEnabled());
+        }
+        celebration.play(delay, () -> {
+            if (!closed) {
+                then.run();
+            }
+        });
+    }
+
+    /**
+     * What {@link #endRound()} does once deferred: by default the same as {@link #endGame()}; the application
+     * shows its "play again / menu" screen instead.
+     */
+    public void setOnRoundEnd(Runnable onRoundEnd) {
+        this.onRoundEnd = onRoundEnd;
+    }
+
+    @Override
+    public void endRound() {
+        if (!closed) {
+            Platform.runLater(() -> {
+                if (!closed) {
+                    (onRoundEnd != null ? onRoundEnd : onEnd).run();
+                }
+            });
+        }
     }
 
     @Override

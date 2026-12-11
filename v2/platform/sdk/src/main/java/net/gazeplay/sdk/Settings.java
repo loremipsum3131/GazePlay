@@ -15,6 +15,7 @@ import java.util.Objects;
  * @param backgroundStyle     {@code BACKGROUND_STYLE}, default {@link BackgroundStyle#DARK}
  * @param elementSize         {@code ELEMENT_SIZE}, default 100
  * @param locale              {@code LANGUAGE} / {@code COUNTRY}
+ * @param rewardSoundEnabled  {@code REWARD_SOUND_ENABLED}, default true: applause of {@link GameContext#celebrate}
  */
 public record Settings(
     Duration fixationLength,
@@ -24,7 +25,8 @@ public record Settings(
     boolean backgroundEnabled,
     BackgroundStyle backgroundStyle,
     int elementSize,
-    Locale locale) {
+    Locale locale,
+    boolean rewardSoundEnabled) {
 
     public Settings {
         Objects.requireNonNull(fixationLength, "fixationLength");
@@ -36,6 +38,13 @@ public record Settings(
         if (!(animationSpeedRatio > 0)) {
             throw new IllegalArgumentException("animationSpeedRatio must be positive: " + animationSpeedRatio);
         }
+    }
+
+    /** Settings with the reward sound enabled (v1 default). */
+    public Settings(Duration fixationLength, double animationSpeedRatio, double effectsVolume, double musicVolume,
+                    boolean backgroundEnabled, BackgroundStyle backgroundStyle, int elementSize, Locale locale) {
+        this(fixationLength, animationSpeedRatio, effectsVolume, musicVolume, backgroundEnabled, backgroundStyle,
+            elementSize, locale, true);
     }
 
     /** v1 defaults. */

@@ -173,6 +173,7 @@ final class Navigator {
         root.layout();
         session = new GameSession(game, variant, settings.game(), settings.filesDirectory(), gaze, area, this::leaveGame,
             System.nanoTime());
+        session.setOnRoundEnd(() -> roundEnded(game, variant));
         try {
             session.start();
             home.toFront();
@@ -255,6 +256,28 @@ final class Navigator {
         if (code != 0 && !stoppedHere) {
             showNotice(texts.text("legacy.failed", name));
         }
+    }
+
+    /**
+     * End of a round (v1 {@code showRoundStats}): until the statistics screen exists (phase 5), the player
+     * chooses to play again (v1 "continue": a new round) or to return to the menu, by gaze or click.
+     */
+    private void roundEnded(GameDescriptor game, Enum<?> variant) {
+        if (session != null) {
+            session.close();
+            session = null;
+        }
+        resetScreen();
+        Label title = new Label(texts.text("round.title"));
+        title.getStyleClass().add("screen-title");
+        FlowPane choices = new FlowPane(16, 16,
+            tile(texts.text("round.again"), null, () -> startGame(game, variant), true),
+            tile(texts.text("round.menu"), null, this::showMenu, true));
+        choices.setAlignment(Pos.CENTER);
+        VBox screen = new VBox(32, title, choices);
+        screen.setAlignment(Pos.CENTER);
+        screen.setPadding(new Insets(48));
+        content.getChildren().setAll(screen);
     }
 
     /** Leaves the current game or variant screen and shows the menu. */

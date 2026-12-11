@@ -53,6 +53,25 @@ public interface GameContext {
     /** Random numbers for the game; seeded so that a session can be replayed. */
     RandomGenerator random();
 
+    /**
+     * The v1 win transition ({@code playWinTransition}): after {@code delay}, confetti fall and a "Bravo" picture
+     * zooms in and out to applause (if {@link Settings#rewardSoundEnabled()}) for about 7 s; {@code then} runs
+     * at the end, unless the game has ended meanwhile. A call while a transition is playing is ignored, as in
+     * v1. The game's targets stay active, as in v1.
+     */
+    void celebrate(java.time.Duration delay, Runnable then);
+
+    /** {@link #celebrate(java.time.Duration, Runnable)} without delay. */
+    default void celebrate(Runnable then) {
+        celebrate(java.time.Duration.ZERO, then);
+    }
+
+    /**
+     * Ends the round (v1 {@code showRoundStats}): the game ends and the application offers to play again (a
+     * new game, as the v1 "continue" button) or to return to the menu.
+     */
+    void endRound();
+
     /** Ends the game and returns to the menu (also triggered by the quit key). */
     void endGame();
 }

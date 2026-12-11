@@ -82,7 +82,8 @@ public final class LegacySettingsReader {
             bool(p.getProperty("BACKGROUND_ENABLED"), true),
             backgroundStyle(p.getProperty("BACKGROUND_STYLE")),
             positiveInt(p.getProperty("ELEMENT_SIZE"), 100),
-            locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale));
+            locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale),
+            bool(p.getProperty("REWARD_SOUND_ENABLED"), true));
         String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
         String quitKey = p.getProperty("QUIT_KEY");
         // Pre-2022 files use FILEDIR; the current key is FILE_DIR.
