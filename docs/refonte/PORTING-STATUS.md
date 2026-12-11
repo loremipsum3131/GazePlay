@@ -23,7 +23,7 @@
 | `dottodot` | DotToDot | 7 | 502 | 0.0 |  | legacy |
 | `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
 | `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté, variantes en 8 tuiles au lieu des 2 onglets v1 ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
-| `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | legacy |
+| `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | **porté** (`v2/games/flowerofnumbers`) ; bug v1 corrigé : un tour pouvait compter deux buts (copies en vol, fixation < 700 ms) ; texte rendu par JavaFX au lieu d'AWT (glyphes possiblement un peu différents) ; ressources 568 → 257 Ko |
 | `follow` | Follow | 7 | 685 | 0.1 |  | legacy |
 | `gazeRace` | GazeRace | 8 | 1015 | 0.1 |  | legacy |
 | `gazeplayEval` | GazePlayEval | 9 | 1407 | 4.2 |  | legacy |
