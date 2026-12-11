@@ -8,7 +8,7 @@
 | Dispositif | Windows x64 | Linux x64 | macOS | Mécanisme v1 | v2 |
 |---|---|---|---|---|---|
 | Souris / curseur piloté (Tobii Dynavox Computer Control, Windows Eye Control, Smartbox, etc.) | ✅ | ✅ | ✅ | événements souris JavaFX | `gaze-mouse` — **identique** |
-| Tobii Stream Engine (4C, Eye Tracker 5, EyeX, IS4/IS5…) | ✅ | ✅ (pilotes Tobii Linux) | ❌ | JNI `TobiiStreamEngineForJava:5.0`, polling 10 ms | `gaze-tobii` backend **JNI hérité par défaut**, backend FFM derrière option jusqu'à validation matérielle |
+| Tobii Stream Engine (4C, Eye Tracker 5, EyeX, IS4/IS5…) | ✅ | ✅ (pilotes Tobii Linux) | ❌ | JNI `TobiiStreamEngineForJava:5.0`, polling 10 ms | `gaze-tobii` backend **JNI hérité par défaut** ; backend FFM derrière `--tobii-backend ffm` jusqu'à validation matérielle (§4 ter) |
 | Windows x86 (32 bits) + Tobii | ✅ | — | — | natifs x86 du jar | à décider (ADR-0005) |
 | EyeTribe | ✅ | ✅ | ✅ | `eyetribe-java` (serveur local) | `gaze-eyetribe` optionnel, déprécié (ADR) |
 
@@ -99,8 +99,105 @@ Pour chaque couple (OS, tracker) disponible :
 - v2 (`TobiiJniGazeSource`) : la valeur initiale exacte `(0.5, 0.5)` est invalide **immédiatement** (statut `UNAVAILABLE`) ; une autre position figée au bit près pendant 2 s devient invalide (regard perdu, statut inchangé). Vérifié par des tests unitaires, un test de bout en bout source → répartiteur → fixation, et un test d'intégration qui exécute la vraie bibliothèque.
 - **Correctif** : une première version de ce document affirmait qu'aucune fixation ne pouvait aboutir au centre sans tracker ; c'était faux pendant les 2 premières secondes (le gel n'était détecté qu'au bout de 2 s). Corrigé le jour même suite à la revue du gardien.
 
+## 4 ter. Backend FFM optionnel (`TobiiFfmGazeSource`, 2026-12-11)
+
+**Désactivé par défaut.** Activation : `--tobii-backend ffm` (ou `-Dgazeplay.tobii.backend=ffm`). Sans cette option, rien ne change : `EYE_TRACKER=tobii` crée toujours `TobiiJniGazeSource`. Une valeur inconnue garde `jni`.
+
+### Bibliothèque
+
+- **Même binaire que la v1**, lu dans le jar JNI (`lib/tobii/x64/`), avec une somme SHA-256 figée dans `StreamEngineLibrary` :
+
+  | OS | Fichier | Version Stream Engine | SHA-256 |
+  |---|---|---|---|
+  | Linux x64 | `libtobii_stream_engine.so` | 3.0.4.6031 (`tobii_get_api_version`) | `f801a804…3011c1` |
+  | Windows x64 | `tobii_stream_engine.dll` | 2.0.2.2335 (ressource de version de la DLL) | `4b7f6590…35c018` |
+
+- **Emplacement** : extraite dans un dossier propre à la v2, un sous-dossier par somme :
+  - Linux : `<user.home>/.local/share/GazePlay/v2/native/tobii-stream-engine/<16 premiers chiffres de la somme>/` ;
+  - Windows : `<user.home>\AppData\Local\GazePlay\v2\native\tobii-stream-engine\<…>\`.
+
+  Jamais le dossier courant, jamais `%LocalAppData%\.tobiiStreamEngineForJava`, que la bibliothèque JNI de la v1 réécrit à chaque JVM (ADR-0010). Sous POSIX, les dossiers sont créés en `rwx------` ; un dossier ou un fichier modifiable par un autre compte est corrigé s'il nous appartient, refusé sinon. Un lien symbolique à la place du dossier est refusé. La somme est vérifiée dans le jar, puis sur disque juste avant le chargement ; un fichier existant différent est remplacé (écriture dans un fichier temporaire puis déplacement atomique).
+- Chargement par chemin absolu (`SymbolLookup.libraryLookup`, `Arena.global()`) : la bibliothèque reste chargée jusqu'à la fin de la JVM, car la décharger pendant qu'un thread interne Tobii tourne ferait planter le processus. Tout le reste (handles API et device, souches de callback, mémoire) appartient à des `Arena` confinées fermées à l'arrêt.
+- Toute version autre que 2.x ou 3.x est refusée : `tobii_device_create` prend un paramètre `field_of_use` de plus depuis la 4.0.
+- Le `.so` Linux garde sa **pile exécutable** (§4 bis) : même avertissement de la JVM qu'avec la v1. On ne le corrige pas : le binaire est figé par sa somme. À régler en passant à une bibliothèque Tobii officielle à jour (ADR-0003, redistribution).
+
+### Signatures C utilisées
+
+Elles sont vérifiées par désassemblage des appels faits par `tobii_jni_stream_engine`, sous Linux comme sous Windows : nombre d'arguments, `NULL` pour l'allocateur et le journal, et décalages 12 et 16 de la position dans `tobii_gaze_point_t`.
+
+```c
+tobii_error_t tobii_get_api_version(tobii_version_t* version);              // {int major, minor, revision, build}
+tobii_error_t tobii_api_create(tobii_api_t** api, tobii_custom_alloc_t const* alloc, tobii_custom_log_t const* log);
+tobii_error_t tobii_api_destroy(tobii_api_t* api);
+tobii_error_t tobii_enumerate_local_device_urls(tobii_api_t* api, tobii_device_url_receiver_t receiver, void* user_data);
+tobii_error_t tobii_device_create(tobii_api_t* api, char const* url, tobii_device_t** device);
+tobii_error_t tobii_device_destroy(tobii_device_t* device);
+tobii_error_t tobii_device_process_callbacks(tobii_device_t* device);
+tobii_error_t tobii_device_reconnect(tobii_device_t* device);
+tobii_error_t tobii_gaze_point_subscribe(tobii_device_t* device, tobii_gaze_point_callback_t cb, void* user_data);
+tobii_error_t tobii_gaze_point_unsubscribe(tobii_device_t* device);
+char const*   tobii_error_message(tobii_error_t error);
+typedef struct { int64_t timestamp_us; tobii_validity_t validity; float position_xy[2]; } tobii_gaze_point_t; // 24 octets
+```
+
+`tobii_wait_for_callbacks` n'est pas utilisé : le thread lit l'appareil toutes les 5 ms avec `tobii_device_process_callbacks`, qui n'attend pas. Ainsi, aucun appel ne bloque sans limite, et l'arrêt reste rapide.
+
+### Comportement, comparé au backend JNI
+
+| Point | JNI (défaut) | FFM |
+|---|---|---|
+| Échantillons | dernière position relue toutes les 10 ms | chaque point du tracker (33 à 90 Hz), appareil lu toutes les 5 ms |
+| Conversion | ratios × écran courant (`ScreenGeometry`) | identique, même `sourceId` `tobii` |
+| Validité | devinée : `(0,5 ; 0,5)` exact ⇒ absent, position figée 2 s ⇒ regard perdu | drapeau `validity` de Tobii : invalide ⇒ échantillon invalide ; le centre de l'écran est une position comme une autre |
+| Tracker absent | `UNAVAILABLE` au premier appel | `UNAVAILABLE` (aucune URL) ; recherche toutes les 2 s ; un échantillon invalide toutes les 100 ms |
+| Débranchement | jamais détecté (dernière position figée ⇒ regard perdu) | `CONNECTION_FAILED` ⇒ `UNAVAILABLE`, échantillons invalides (le dwell s'arrête après la grâce de 300 ms), `tobii_device_reconnect` toutes les 2 s, puis `RUNNING` |
+| Tracker muet (aucun point pendant 100 ms) | — | échantillon invalide toutes les 100 ms, statut `RUNNING` |
+| Bibliothèque introuvable, somme fausse, plateforme non supportée | `UNAVAILABLE` | `UNAVAILABLE`, sans exception ; macOS et ARM : immédiat, sans thread ni chargement |
+| Threads | `gazeplay-tobii-poller` + thread natif de la lib | un seul thread démon `gazeplay-tobii-ffm` (chargement, appels, callbacks) |
+| `stop()` | connexion Stream Engine jamais fermée | désabonnement, `tobii_device_destroy`, `tobii_api_destroy`, arènes fermées ; rien n'est livré après le retour de `stop()` |
+| Jeu 1.x lancé depuis la v2 (ADR-0010) | connexion v2 ouverte mais non lue | connexion v2 **fermée** pendant le jeu 1.x, rouverte au retour : un seul client Stream Engine |
+
+### Vérifié sans matériel (Linux x64, CI)
+
+- `TobiiFfmGazeSourceTest`, avec un faux Stream Engine :
+  - suite de contrat `GazeSourceContract` ;
+  - conversion multi-écran et validité ;
+  - ratios non finis ;
+  - tracker muet ou absent, tracker branché plus tard, débranchement puis reconnexion, erreur inattendue ;
+  - bibliothèque non chargeable (`StreamEngineException`, `UnsatisfiedLinkError`) ;
+  - plateforme non supportée ;
+  - redémarrage sans rechargement ;
+  - de bout en bout : aucune fixation sans tracker, fixation interrompue par un débranchement ;
+  - aucune ressource ouverte après l'arrêt.
+- `FfmStreamEngineTest`, avec la **vraie bibliothèque** :
+  - extraction, puis chargement depuis le dossier privé (y compris sous le `user.home` redirigé des tests) ;
+  - liaison de toutes les fonctions, version 3.0.4.6031 ;
+  - aucune URL sans tracker ; `tobii_device_create` sur une URL inexistante renvoie `CONNECTION_FAILED` (5) sans fuite ;
+  - source complète sans tracker : `UNAVAILABLE`, échantillons invalides seulement, aucun handle ouvert et thread terminé après `stop()` ;
+  - disposition de `tobii_gaze_point_t`.
+- `StreamEngineLibraryTest` :
+  - sommes des binaires du jar ;
+  - dossier `rwx------` nommé d'après la somme ;
+  - réutilisation d'un fichier identique, remplacement d'un fichier modifié ;
+  - refus d'une somme fausse, d'une ressource absente, d'un lien symbolique ;
+  - correction d'un dossier modifiable par tous.
+
+### À vérifier sur matériel avant de basculer le défaut (protocole §4 avec `--tobii-backend ffm`)
+
+1. **Windows x64** (DLL 2.0.2, jamais exécutée par ces tests) et **Linux x64** : le journal affiche `Tobii Stream Engine <version> loaded (FFM backend)` puis `Tobii eye tracker connected: <url>`. Aucun avertissement de somme ni de dossier.
+2. Le pointeur de regard suit l'œil aux 4 coins et au centre, sur l'écran principal puis sur l'écran secondaire. Il est à la même place qu'avec `--tobii-backend jni` : mêmes ratios, pas d'inversion d'axe, pas de décalage.
+3. **Validité** : yeux fermés ou regard détourné, les points arrivent-ils avec `validity = INVALID` ou cessent-ils d'arriver ? Les deux cas sont gérés ; consigner lequel se produit. Une fixation volontaire de 5 s ne doit déclencher aucun faux « regard perdu ».
+4. Fréquence réelle des points (4C ≈ 90 Hz, ET5 ≈ 33 Hz) et charge CPU du thread `gazeplay-tobii-ffm` : moins de 2 % d'un cœur.
+5. **Débranchement** en cours de partie : alerte, la cible regardée est quittée en moins d'une demi-seconde. **Rebranchement** : reprise sans relancer GazePlay. Faire de même en arrêtant puis redémarrant le service Tobii (`Tobii Service` sous Windows, `tobiiusbservice` sous Linux).
+6. **Démarrage sans tracker**, puis branchement : le tracker est détecté en 2 s environ.
+7. **Jeu 1.x lancé depuis le menu** (ADR-0010) : la v2 se déconnecte, le jeu 1.x lit le tracker avec la JNI, la v2 se reconnecte au retour.
+8. **Deux instances** : GazePlay 1.x lancé à part, puis la v2 en FFM. Les deux reçoivent-elles le regard ? Une erreur `CONFLICTING_API_INSTANCES` ou `TOO_MANY_SUBSCRIBERS` éventuelle doit être consignée.
+9. **Arrêt de l'application** : pas de blocage à la fermeture, pas de plantage natif, pas de fichier `hs_err_pid*.log`.
+10. **Windows** : la DLL est chargée depuis `%USERPROFILE%\AppData\Local\GazePlay\v2\native\…` (Process Explorer), jamais depuis `.tobiiStreamEngineForJava`. Une seconde instance de la v2 lancée en même temps réutilise le fichier verrouillé sans erreur.
+11. Consigner les résultats dans `docs/refonte/validation/<version>.md`, en précisant le backend.
+
 ## 5. Natifs et licences
 
 - Les binaires `tobii_stream_engine` sont distribués par Tobii sous licence propre : vérifier les conditions de redistribution avant de changer de mode de distribution (ADR-0003).
-- Emplacement : `app/lib/native/<os>-<arch>/`, chargés par chemin absolu depuis le dossier d'installation, jamais depuis le répertoire courant ni un dossier inscriptible par tous.
+- Emplacement : `app/lib/native/<os>-<arch>/`, chargés par chemin absolu depuis le dossier d'installation, jamais depuis le répertoire courant ni un dossier inscriptible par tous. En attendant le packaging, le backend FFM extrait le binaire du jar JNI dans un dossier privé de la v2, avec vérification SHA-256 (§4 ter).
 - Linux : installation des pilotes/règles udev par le paquet `.deb`/`.rpm` (post-install) ou documentée ; plus de script interactif au lancement, plus de `chmod 777`.
