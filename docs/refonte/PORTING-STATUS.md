@@ -54,7 +54,7 @@
 | `soundsoflife` | SoundsOfLife | 7 | 344 | 48.0 |  | legacy |
 | `space` | SpaceGame | 8 | 1125 | 1.1 | vide | legacy |
 | `spotthedifferences` | SpotDifference | 5 | 345 | 3.3 |  | **porté** (`v2/games/spotthedifferences`, 7 puzzles) ; écarts : « Rejouer » repart du premier puzzle (la v1 enchaînait le suivant ; le SDK n'a pas d'état conservé entre manches), zones d'intérêt (AOI) et limiteur v1 non portés, catégorie unique ; ressources 3,46 → 1,21 Mo |
-| `sprintFinish` | SprintFinish, SprintFinishMouse | 10 | 2022 | 1.0 |  | legacy |
+| `sprintFinish` | SprintFinish, SprintFinishMouse | 10 | 2022 | 1.0 |  | **porté** (`v2/games/sprintfinish` : SprintFinish → `sprintfinish`, SprintFinishMouse → `sprintfinish-mouse`, 17 niveaux) ; clavier branché sur la scène (le SDK n'a pas encore d'API clavier, filtres retirés à la fin du jeu) ; dans la version pointeur, le chat suit le regard partout (v1 : seulement sur les cibles, bug) ; ressources 1,03 Mo → 185 Ko |
 | `surviveAgainstRobots` | SurviveAgainstRobots, SurviveAgainstRobotsMouse | 16 | 1817 | 0.5 |  | legacy |
 | `ticTacToe` | TicTacToe | 6 | 675 | 0.0 |  | legacy |
 | `trainSwitches` | TrainSwitches | 10 | 1243 | 3.1 |  | legacy |
