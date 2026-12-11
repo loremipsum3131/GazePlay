@@ -32,8 +32,6 @@ import java.util.Objects;
  */
 final class MemoryBoard implements MemoryRound.View {
 
-    /** v1 colour of the gauge: {@code PROGRESS_BAR_COLOR} default (not among the v2 settings). */
-    static final String GAUGE_STYLE = " -fx-progress-color: YELLOW";
     /** Style class of the card rectangles (the gaze targets); their user data is the pair number. */
     static final String CARD_STYLE = "memory-card";
     /** v1 {@code red-card-game.png} of magiccards. */
@@ -275,7 +273,7 @@ final class MemoryBoard implements MemoryRound.View {
             gauge.setMinWidth(width * 0.9);
             gauge.setMinHeight(width * 0.9);
             gauge.setOpacity(0);
-            gauge.setStyle(GAUGE_STYLE);
+            gauge.setStyle(context.settings().progressBarStyle());
             // v1 listened to the mouse on the whole card (picture and gauge, which lies inside the picture).
             gauge.setMouseTransparent(true);
             gauge.getStyleClass().add("memory-gauge");
