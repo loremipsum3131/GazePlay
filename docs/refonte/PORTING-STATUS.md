@@ -33,7 +33,7 @@
 | `labyrinth` | Labyrinth | 16 | 1770 | 4.4 | vide | legacy |
 | `ladder` | Ladder | 5 | 435 | 0.0 |  | legacy |
 | `literacy` | Letters | 6 | 635 | 1.2 |  | legacy |
-| `magiccards` | MagicCards | 6 | 543 | 4.7 |  | legacy |
+| `magiccards` | MagicCards | 6 | 543 | 4.7 |  | **porté** (`v2/games/magiccards`, grilles 2x2 à 3x3, images de `images/magiccards` ou par défaut) ; écarts : couleur de jauge non lue, score affiché et limiteur v1 non portés ; ressources 483 → 144 Ko |
 | `magicpotions` | Potions | 8 | 702 | 6.9 |  | legacy |
 | `math101` | Math101: Addition, Math101: All operations, Math101: Division, Math101: Multiplication, Math101: Substraction | 18 | 1035 | 5.8 |  | legacy |
 | `memory` | Memory, MemoryLetters, MemoryNumbers, OpenMemory, OpenMemoryLetters, OpenMemoryNumbers | 15 | 1095 | 0.5 |  | legacy |
