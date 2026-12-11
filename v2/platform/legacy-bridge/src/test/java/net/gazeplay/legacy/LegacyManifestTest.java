@@ -87,6 +87,20 @@ class LegacyManifestTest {
     }
 
     @Test
+    void aFileModifiedAfterASuccessfulCheckIsFoundAtTheNextOne() throws IOException {
+        writeManifest();
+        LegacyInstallation installation = LegacyInstallation.at(home).orElseThrow();
+        assertThat(installation.verify()).isEmpty();
+        assertThat(installation.verify()).as("unchanged files are not read again").isEmpty();
+
+        Files.writeString(home.resolve("lib/gazeplay-games-1.11.9.jar"), "games, patched");
+
+        assertThat(installation.verify()).containsExactly("modified: lib/gazeplay-games-1.11.9.jar");
+        Files.writeString(home.resolve("lib/gazeplay-games-1.11.9.jar"), "games");
+        assertThat(installation.verify()).as("restored").isEmpty();
+    }
+
+    @Test
     void theRuntimeAndTheCoreJarAreVerified() throws IOException {
         writeManifest();
         LegacyInstallation installation = LegacyInstallation.at(home).orElseThrow();

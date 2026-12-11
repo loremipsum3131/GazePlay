@@ -132,8 +132,9 @@ public record LegacyInstallation(Path home, Path lib, Path coreJar, Path java, O
     }
 
     /**
-     * Checks every file of the distribution against its manifest (reads about 700 MB: never on the JavaFX
-     * thread). A distribution without manifest has nothing to check.
+     * Checks every file of the distribution against its manifest (the first call reads about 700 MB: never on
+     * the JavaFX thread; see {@link LegacyManifest#verify}). A distribution without manifest has nothing to
+     * check.
      *
      * @return the problems found, already logged; empty when the distribution can be used
      */

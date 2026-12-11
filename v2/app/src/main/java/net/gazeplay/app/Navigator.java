@@ -86,7 +86,8 @@ final class Navigator {
         return thread;
     });
     private boolean legacyStarting;
-    private boolean closed;
+    /** Set on the JavaFX thread by {@link #close}, read by {@link #legacyStarter}. */
+    private volatile boolean closed;
     private final HomeConfirmation homeConfirmation = new HomeConfirmation();
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
@@ -106,6 +107,9 @@ final class Navigator {
         notices.setPadding(new Insets(16));
         notices.setMouseTransparent(true);
         root.getChildren().setAll(content, notices);
+        // First check of the 1.x distribution while the menu is shown (a few seconds): the launch of a 1.x game
+        // then reads again only the files that changed since.
+        legacy.ifPresent(games -> legacyStarter.execute(() -> games.installation().verify()));
     }
 
     void showMenu() {
@@ -239,7 +243,15 @@ final class Navigator {
                 // Full screen (no --width/--height): the 1.x variant dialog is cut in a reduced window.
                 List<String> command = LegacyLaunch.command(games.installation(), game, launchVariant, games.user(),
                     userHome, 0, 0);
+                if (closed) {
+                    return;
+                }
                 process = LegacyLaunch.start(games.installation(), command, userHome);
+                if (closed) {
+                    // Exit during the start: the JavaFX thread may already be gone.
+                    process.destroy();
+                    return;
+                }
             } catch (IOException | RuntimeException e) {
                 failure = e;
             }

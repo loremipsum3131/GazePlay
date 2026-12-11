@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -42,6 +45,17 @@ public final class LegacyManifest {
 
     /** Relative path ({@code /} separators) to expected digest, sorted. */
     private final Map<String, String> digests;
+    /**
+     * Files whose digest matched, with their attributes at that time: unchanged since, they are not read again
+     * (hashing 700 MB takes seconds). Any change of size, modification time or file identity reads them again.
+     */
+    private final Map<Path, Stamp> verified = new ConcurrentHashMap<>();
+
+    private record Stamp(long size, FileTime modified, Object fileKey) {
+        static Stamp of(BasicFileAttributes attributes) {
+            return new Stamp(attributes.size(), attributes.lastModifiedTime(), attributes.fileKey());
+        }
+    }
 
     private LegacyManifest(Map<String, String> digests) {
         this.digests = Collections.unmodifiableMap(digests);
@@ -121,8 +135,9 @@ public final class LegacyManifest {
 
     /**
      * Checks the whole distribution: every listed file exists, is a regular file and has its digest, and
-     * {@code lib/} holds no other file. Reads every listed file (about 700 MB for 1.11): call it outside the
-     * JavaFX thread.
+     * {@code lib/} holds no other file. The first call reads every listed file (about 700 MB for 1.11, a few
+     * seconds): call it outside the JavaFX thread. Later calls read again only the files whose size,
+     * modification time or identity changed.
      *
      * @return the problems found (empty: the distribution is the one that was packaged)
      */
@@ -132,16 +147,32 @@ public final class LegacyManifest {
         byte[] buffer = new byte[1 << 16];
         for (Map.Entry<String, String> entry : digests.entrySet()) {
             Path file = home.resolve(entry.getKey());
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            BasicFileAttributes before;
+            try {
+                before = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            } catch (IOException e) {
+                verified.remove(file);
                 problems.add("missing: " + entry.getKey());
                 continue;
             }
+            if (!before.isRegularFile()) {
+                verified.remove(file);
+                problems.add("missing: " + entry.getKey());
+                continue;
+            }
+            Stamp stamp = Stamp.of(before);
+            if (stamp.equals(verified.get(file))) {
+                continue;
+            }
+            verified.remove(file);
             try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
                 sha256.reset();
                 for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
                     sha256.update(buffer, 0, read);
                 }
-                if (!HexFormat.of().formatHex(sha256.digest()).equals(entry.getValue())) {
+                if (HexFormat.of().formatHex(sha256.digest()).equals(entry.getValue())) {
+                    verified.put(file, stamp);
+                } else {
                     problems.add("modified: " + entry.getKey());
                 }
             } catch (IOException e) {
