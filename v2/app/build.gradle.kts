@@ -6,6 +6,7 @@ plugins {
 
 dependencies {
     implementation(project(":platform:core"))
+    implementation(project(":platform:legacy-bridge"))
     implementation(libs.picocli)
     implementation(libs.slf4j.api)
     runtimeOnly(libs.logback.classic)
@@ -36,4 +37,6 @@ tasks.named<JavaExec>("run") {
     // Lets `./gradlew :app:run --args="..."` reach the application; user.home can be redirected with
     // -PgazeplayHome=<dir> to never touch the real ~/GazePlay during development.
     providers.gradleProperty("gazeplayHome").orNull?.let { systemProperty("user.home", it) }
+    // GazePlay 1.x distribution running the games not ported yet (ADR-0010): -PlegacyHome=<dir>.
+    providers.gradleProperty("legacyHome").orNull?.let { systemProperty("gazeplay.legacy.home", it) }
 }

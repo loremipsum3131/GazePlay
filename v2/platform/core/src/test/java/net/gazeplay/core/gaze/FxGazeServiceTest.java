@@ -160,7 +160,12 @@ class FxGazeServiceTest {
         assertThat(fired).as("still gaze on a new screen").hasValue(0);
 
         tracker.lookAt(-5000, -5000);
-        TimeUnit.MILLISECONDS.sleep(100);
+        TimeUnit.MILLISECONDS.sleep(60);
+        lookAtTarget(600);
+        assertThat(fired).as("left too briefly: hover of a window under a still pointer").hasValue(0);
+
+        tracker.lookAt(-5000, -5000);
+        TimeUnit.MILLISECONDS.sleep(FxGazeService.ARM_DELAY.toMillis() + 150);
         lookAtTarget(600);
         assertThat(fired).as("left and came back").hasValue(1);
     }

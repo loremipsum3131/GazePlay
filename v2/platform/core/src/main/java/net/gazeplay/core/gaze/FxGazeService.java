@@ -64,6 +64,9 @@ public final class FxGazeService implements AutoCloseable {
     private int mouseRegistrations;
     private GazeSample lastTrackerSample;
 
+    /** How long the gaze and the pointer must stay off a target before {@link #registerDwellArmedAfterLeave} arms it. */
+    public static final java.time.Duration ARM_DELAY = java.time.Duration.ofMillis(250);
+
     /** Creates the service; {@code tracker} is empty in mouse-only mode. */
     public FxGazeService(Optional<GazeSource> tracker) {
         this.tracker = tracker.orElse(null);
@@ -126,9 +129,11 @@ public final class FxGazeService implements AutoCloseable {
     }
 
     /**
-     * Fixation on {@code node} that is armed only once neither the gaze nor the pointer is on the node: a screen
-     * that appears under a still gaze (the gaze that chose the previous screen, or that followed a target until
-     * the end of a game) is never selected by itself. Position-based, so slow layouts cannot defeat it.
+     * Fixation on {@code node} that is armed only once neither the gaze nor the pointer has been on the node
+     * for {@link #ARM_DELAY}: a screen that appears under a still gaze (the gaze that chose the previous screen,
+     * or that followed a target until the end of a game) is never selected by itself. Position-based, so slow
+     * layouts cannot defeat it; the delay covers a window that appears under a still pointer, whose hover is
+     * only known after a few frames.
      */
     public DwellRegistration registerDwellArmedAfterLeave(Node node, DwellSpec spec, Runnable action) {
         return registerDwell(node, spec, action, false);
@@ -164,8 +169,14 @@ public final class FxGazeService implements AutoCloseable {
         }
         trackerDispatcher.dispatchAll(samples);
         for (DwellBinding binding : new ArrayList<>(dwells)) {
-            if (!binding.closed && !binding.armed && !gazeOrPointerOn(binding.node)) {
-                binding.armed = true;
+            if (!binding.closed && !binding.armed) {
+                if (gazeOrPointerOn(binding.node)) {
+                    binding.offSince = Long.MIN_VALUE;
+                } else if (binding.offSince == Long.MIN_VALUE) {
+                    binding.offSince = now;
+                } else if (now - binding.offSince >= ARM_DELAY.toNanos()) {
+                    binding.armed = true;
+                }
             }
             if (!binding.closed) {
                 binding.detector.tick(now);
@@ -248,6 +259,7 @@ public final class FxGazeService implements AutoCloseable {
         private final ReadOnlyDoubleWrapper progress = new ReadOnlyDoubleWrapper(this, "progress");
         private BothRegistrations registrations;
         private boolean armed;
+        private long offSince = Long.MIN_VALUE;
         private boolean closed;
 
         private DwellBinding(DwellDetector detector, Node node, boolean armed) {

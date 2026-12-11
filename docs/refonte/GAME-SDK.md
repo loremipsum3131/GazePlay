@@ -101,4 +101,4 @@ class BubblesGameSmokeTest {
 
 ## 6. Compatibilité ascendante pendant la migration
 
-`platform/legacy-bridge` implémente l'ancien `IGameContext` au-dessus du nouveau `GameContext` et enveloppe chaque `GameSpecSource` existant en `Game`. Tous les anciens jeux tournent donc dans le nouveau shell dès la v2-alpha ; ils sont ensuite portés un par un (`game-porter`).
+`platform/legacy-bridge` (ADR-0010) liste dans le menu v2 les jeux v1 pas encore portés et les lance avec la distribution 1.x installée, dans leur propre processus, exactement comme la v1 lançait chaque jeu. Le regard de ces jeux est donc celui de la v1. Un jeu porté (même `legacyName`) disparaît automatiquement de cette liste. Les jeux sont ensuite portés un par un (`game-porter`).

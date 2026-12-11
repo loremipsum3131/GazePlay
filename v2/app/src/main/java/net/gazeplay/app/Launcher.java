@@ -32,7 +32,11 @@ public final class Launcher implements Callable<Integer> {
     @Option(names = "--windowed", description = "Start in a window instead of full screen.")
     boolean windowed;
 
-    @Option(names = {"-u", "--user"}, description = "v1 profile name (profiles are not supported yet: ignored).", hidden = true)
+    @Option(names = "--legacy-home", description = "GazePlay 1.x distribution running the games not ported yet "
+        + "(default: the legacy folder of the installation).")
+    java.nio.file.Path legacyHome;
+
+    @Option(names = {"-u", "--user"}, description = "v1 profile name (v2 profiles are not supported yet; passed to GazePlay 1.x games).", hidden = true)
     String user;
 
     @Option(names = "--default-user", description = "v1 default profile.", hidden = true)
@@ -62,9 +66,10 @@ public final class Launcher implements Callable<Integer> {
             log.warn("Ignored command-line arguments: {}", unmatched);
         }
         if (user != null || afsr || bera) {
-            log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: started with the default profile");
+            log.warn("Profiles and AFSR/BERA distributions are not supported yet by v2: default profile (the profile is"
+                + " still passed to GazePlay 1.x games)");
         }
-        GazePlayApplication.options = new LaunchOptions(game, v1Variant(variant), tracker, windowed);
+        GazePlayApplication.options = new LaunchOptions(game, variant, tracker, windowed, user, legacyHome);
         Application.launch(GazePlayApplication.class);
         return 0;
     }
@@ -78,7 +83,17 @@ public final class Launcher implements Callable<Integer> {
         return separator >= 0 ? value.substring(separator + 1) : value;
     }
 
-    /** Parsed command line. */
-    record LaunchOptions(String game, String variant, String tracker, boolean windowed) {
+    /**
+     * Parsed command line.
+     *
+     * @param variant as given: the v1 form ({@code EnumGameVariant:...:TOP}) is kept for GazePlay 1.x games,
+     *                {@link #v2Variant()} gives the variant name for v2 games
+     */
+    record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
+                         java.nio.file.Path legacyHome) {
+
+        String v2Variant() {
+            return v1Variant(variant);
+        }
     }
 }

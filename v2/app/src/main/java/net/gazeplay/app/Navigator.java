@@ -1,6 +1,7 @@
 package net.gazeplay.app;
 
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -22,6 +23,10 @@ import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.session.GameSession;
 import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.legacy.LegacyCatalog;
+import net.gazeplay.legacy.LegacyGame;
+import net.gazeplay.legacy.LegacyLaunch;
+import net.gazeplay.legacy.LegacyProcessTree;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameCategory;
@@ -29,9 +34,14 @@ import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -42,29 +52,41 @@ import java.util.stream.Stream;
  * alone (product decision of 2026-12-11; v1 was click only). The in-game home button stays click only:
  * a gaze following a target into a corner must never leave the game. Every gaze registration of a screen
  * lives in that screen's scope and is released when leaving it.
+ * <p>
+ * GazePlay 1.x games not ported yet are listed with the others and run by the 1.x distribution in their own
+ * process and window (ADR-0010); this window then shows a screen without gaze targets until they end.
  */
 final class Navigator {
 
     private static final Logger log = LoggerFactory.getLogger(Navigator.class);
     private static final double TILE_WIDTH = 280;
+    private static final double THUMBNAIL_WIDTH = TILE_WIDTH - 24;
+    /** Thumbnails are about 2:1; the box keeps every tile the same size, loaded or not. */
+    private static final double THUMBNAIL_HEIGHT = THUMBNAIL_WIDTH / 2;
     private static final long SCREEN_CHANGE_GUARD_NANOS = 400_000_000L;
 
     private final StackPane root;
     private final AppSettings settings;
     private final BundleTranslations texts;
     private final GameCatalog catalog;
+    private final Optional<LegacyGames> legacy;
     private final FxGazeService gaze;
+    /** Decoded once per run, at tile size: the menu is shown again after every game. */
+    private final Map<String, Image> thumbnails = new HashMap<>();
+    private LegacyProcessTree legacyGame;
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
     private long screenShownAt;
     private DefaultGameScope screenScope = new DefaultGameScope();
     private GameSession session;
 
-    Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog, FxGazeService gaze) {
+    Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
+              Optional<LegacyGames> legacy, FxGazeService gaze) {
         this.root = root;
         this.settings = settings;
         this.texts = texts;
         this.catalog = catalog;
+        this.legacy = legacy;
         this.gaze = gaze;
         notices.setAlignment(Pos.TOP_CENTER);
         notices.setPadding(new Insets(16));
@@ -78,7 +100,9 @@ final class Navigator {
         categories.setPadding(new Insets(24));
         for (GameCategory category : GameCategory.values()) {
             List<GameDescriptor> games = catalog.games().stream().filter(g -> g.category() == category).toList();
-            if (games.isEmpty()) {
+            List<LegacyGame> oldGames = legacy.map(l -> l.catalog().games().stream()
+                .filter(g -> g.category() == category).toList()).orElse(List.of());
+            if (games.isEmpty() && oldGames.isEmpty()) {
                 continue;
             }
             FlowPane tiles = new FlowPane(16, 16);
@@ -86,11 +110,15 @@ final class Navigator {
                 tiles.getChildren().add(tile(gameTexts(game).text("game.name"), thumbnail(game),
                     () -> chooseGame(game), true));
             }
+            for (LegacyGame game : oldGames) {
+                tiles.getChildren().add(tile(LegacyCatalog.name(game, settings.game().locale()), thumbnail(game),
+                    () -> startLegacyGame(game, null), true));
+            }
             Label header = new Label(texts.text("category." + category.name()));
             header.getStyleClass().add("category-title");
             categories.getChildren().addAll(header, tiles);
         }
-        if (catalog.games().isEmpty()) {
+        if (catalog.games().isEmpty() && legacy.map(l -> l.catalog().games().isEmpty()).orElse(true)) {
             categories.getChildren().add(new Label(texts.text("menu.noGames")));
         }
         ScrollPane scroll = new ScrollPane(categories);
@@ -155,6 +183,69 @@ final class Navigator {
         }
     }
 
+    /**
+     * Starts a GazePlay 1.x game with the 1.x distribution, as 1.x started each game (its own process and
+     * window, its own eye-tracker support), and waits for it on a screen without gaze targets: the gaze on
+     * the 1.x window must never select anything here.
+     *
+     * @param variant v1 variant, or null: the 1.x game asks for it
+     */
+    void startLegacyGame(LegacyGame game, String variant) {
+        LegacyGames games = legacy.orElseThrow();
+        resetScreen();
+        String name = LegacyCatalog.name(game, settings.game().locale());
+        List<String> command = LegacyLaunch.command(games.installation(), game, variant, games.user(),
+            Path.of(System.getProperty("user.home")));
+        Process started;
+        try {
+            started = new ProcessBuilder(command).directory(games.installation().home().toFile()).inheritIO().start();
+        } catch (IOException | RuntimeException e) {
+            log.error("Cannot start the GazePlay 1.x game {}", game.nameCode(), e);
+            showMenu();
+            showNotice(texts.text("legacy.failed", name));
+            return;
+        }
+        log.info("GazePlay 1.x game {} started (pid {})", game.nameCode(), started.pid());
+        // The 1.x variant dialog starts the game in another process: the whole tree is followed.
+        LegacyProcessTree tree = new LegacyProcessTree(started,
+            code -> Platform.runLater(() -> legacyGameEnded(game, name, code)));
+        legacyGame = tree;
+        Label running = new Label(texts.text("legacy.running", name));
+        running.getStyleClass().add("screen-title");
+        running.setWrapText(true);
+        // Click only, like the in-game home button.
+        Node stop = tile(texts.text("legacy.stop"), null, this::stopLegacyGame, false);
+        VBox screen = new VBox(32, running, stop);
+        screen.setAlignment(Pos.CENTER);
+        screen.setPadding(new Insets(48));
+        content.getChildren().setAll(screen);
+    }
+
+    /** Ends the running GazePlay 1.x game, if any (the menu comes back when its process has ended). */
+    void stopLegacyGame() {
+        if (legacyGame != null) {
+            log.info("Stopping the GazePlay 1.x game");
+            legacyGame.destroy();
+        }
+    }
+
+    private void legacyGameEnded(LegacyGame game, String name, int code) {
+        if (legacyGame == null) {
+            return;
+        }
+        legacyGame.close();
+        legacyGame = null;
+        log.info("GazePlay 1.x game {} ended with code {}", game.nameCode(), code);
+        showMenu();
+        if (root.getScene() != null && root.getScene().getWindow() instanceof javafx.stage.Stage stage) {
+            stage.toFront();
+        }
+        // 0: normal end; 143 (SIGTERM) or 1 on Windows: stopped from here.
+        if (code != 0 && code != 143 && code != 1) {
+            showNotice(texts.text("legacy.failed", name));
+        }
+    }
+
     /** Leaves the current game or variant screen and shows the menu. */
     void leaveGame() {
         if (session != null) {
@@ -188,9 +279,15 @@ final class Navigator {
         tile.setPrefWidth(TILE_WIDTH);
         if (image != null) {
             ImageView view = new ImageView(image);
-            view.setFitWidth(TILE_WIDTH - 24);
+            view.setFitWidth(THUMBNAIL_WIDTH);
+            view.setFitHeight(THUMBNAIL_HEIGHT);
             view.setPreserveRatio(true);
-            tile.getChildren().add(view);
+            // Fixed box: a thumbnail still loading must never resize the tile and slide others under the gaze.
+            StackPane box = new StackPane(view);
+            box.setMinSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+            box.setPrefSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+            box.setMaxSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+            tile.getChildren().add(box);
         }
         Label name = new Label(label);
         name.getStyleClass().add("tile-label");
@@ -263,7 +360,7 @@ final class Navigator {
             game.resourceRoots());
     }
 
-    private static Image thumbnail(GameDescriptor game) {
+    private Image thumbnail(GameDescriptor game) {
         ClassLoader loader = game.type().getClassLoader();
         return game.resourceRoots().stream()
             .flatMap(root -> Stream.of(root + "thumbnail.jpg", root + "thumbnail.png"))
@@ -271,9 +368,21 @@ final class Navigator {
             .filter(java.util.Objects::nonNull)
             .findFirst()
             .map(URL::toExternalForm)
-            // Decoded at tile size, synchronously (small files): tiles never move after the screen appears,
-            // which would slide another tile under a still gaze.
-            .map(url -> new Image(url, TILE_WIDTH, 0, true, true, false))
+            .map(this::thumbnail)
             .orElse(null);
+    }
+
+    private Image thumbnail(LegacyGame game) {
+        try {
+            return thumbnail(legacy.orElseThrow().installation().resource(game.thumbnail()).toExternalForm());
+        } catch (IllegalArgumentException e) {
+            log.warn("No thumbnail for {}", game.nameCode(), e);
+            return null;
+        }
+    }
+
+    /** Decoded at tile size in the background, once per run; the tile's thumbnail box never changes size. */
+    private Image thumbnail(String url) {
+        return thumbnails.computeIfAbsent(url, u -> new Image(u, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, true, true, true));
     }
 }

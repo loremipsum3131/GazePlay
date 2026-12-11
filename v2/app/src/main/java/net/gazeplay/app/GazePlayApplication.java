@@ -28,7 +28,10 @@ public final class GazePlayApplication extends Application {
     private static final Logger log = LoggerFactory.getLogger(GazePlayApplication.class);
 
     /** Set by {@link Launcher} before {@link Application#launch}. */
-    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false);
+    static volatile Launcher.LaunchOptions options = new Launcher.LaunchOptions(null, null, null, false, null, null);
+
+    /** System property naming the GazePlay 1.x distribution (development: {@code -PlegacyHome=<dir>}). */
+    static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
 
     private FxGazeService gaze;
     private Navigator navigator;
@@ -46,6 +49,7 @@ public final class GazePlayApplication extends Application {
             BundleTranslations.COMMON_BUNDLE);
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         log.info("{} games found", catalog.games().size());
+        Optional<LegacyGames> legacy = LegacyGames.locate(legacyHome(launch), catalog, launch.user());
 
         StackPane root = new StackPane();
         root.getStyleClass().add("gazeplay-root");
@@ -56,7 +60,7 @@ public final class GazePlayApplication extends Application {
 
         ScreenGeometryTracker screen = new ScreenGeometryTracker();
         gaze = new FxGazeService(GazeSources.forSetting(trackerSetting, screen));
-        navigator = new Navigator(root, settings, texts, catalog, gaze);
+        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze);
 
         KeyCode quitKey = parseKey(settings.quitKey());
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -76,19 +80,54 @@ public final class GazePlayApplication extends Application {
             navigator.showNotice(texts.text("tracker.notSupported", trackerSetting));
         }
 
-        Optional<GameDescriptor> direct = Optional.ofNullable(launch.game()).flatMap(catalog::find);
-        if (launch.game() != null && direct.isEmpty()) {
-            log.error("Unknown game {}", launch.game());
-            navigator.showNotice(launch.game() + " ?");
+        startDirectly(launch, catalog, legacy);
+    }
+
+    /** {@code --game}: a v2 game, else a GazePlay 1.x game, else the menu. */
+    private void startDirectly(Launcher.LaunchOptions launch, GameCatalog catalog, Optional<LegacyGames> legacy) {
+        if (launch.game() == null) {
+            navigator.showMenu();
+            return;
         }
-        direct.ifPresentOrElse(game -> {
+        Optional<GameDescriptor> direct = catalog.find(launch.game());
+        if (direct.isPresent()) {
+            GameDescriptor game = direct.get();
             try {
-                navigator.startGame(game, launch.variant() == null ? game.variants().get(0) : game.variant(launch.variant()));
+                navigator.startGame(game, launch.variant() == null ? game.variants().get(0)
+                    : game.variant(launch.v2Variant()));
             } catch (IllegalArgumentException unknownVariant) {
                 log.error("Cannot start {} directly", game.id(), unknownVariant);
                 navigator.showMenu();
             }
-        }, navigator::showMenu);
+            return;
+        }
+        Optional<net.gazeplay.legacy.LegacyGame> old = legacy.flatMap(games -> games.catalog().find(launch.game()));
+        if (old.isPresent()) {
+            navigator.showMenu();
+            navigator.startLegacyGame(old.get(), launch.variant());
+            return;
+        }
+        log.error("Unknown game {}", launch.game());
+        navigator.showMenu();
+        navigator.showNotice(launch.game() + " ?");
+    }
+
+    /** {@code --legacy-home}, else {@value #LEGACY_HOME_PROPERTY}, else {@code legacy/} next to the application jars. */
+    private static Path legacyHome(Launcher.LaunchOptions launch) {
+        if (launch.legacyHome() != null) {
+            return launch.legacyHome();
+        }
+        String property = System.getProperty(LEGACY_HOME_PROPERTY);
+        if (property != null && !property.isBlank()) {
+            return Path.of(property);
+        }
+        try {
+            Path code = Path.of(GazePlayApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            return (java.nio.file.Files.isRegularFile(code) ? code.getParent() : code).resolve("legacy");
+        } catch (java.net.URISyntaxException | RuntimeException e) {
+            log.debug("Cannot locate the application directory", e);
+            return Path.of("legacy");
+        }
     }
 
     /** GAZE-COMPAT invariant 5: one non-blocking warning, never a dialog in the middle of a game. */
@@ -118,6 +157,7 @@ public final class GazePlayApplication extends Application {
     public void stop() {
         if (navigator != null) {
             navigator.leaveGame();
+            navigator.stopLegacyGame();
         }
         if (gaze != null) {
             gaze.close();

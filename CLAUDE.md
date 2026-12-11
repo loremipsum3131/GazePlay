@@ -34,6 +34,7 @@ Voir le skill `build` pour le détail par OS. Essentiel :
 ```bash
 cd v2 && ./gradlew check                # v2 : compilation stricte (-Werror, Error Prone), test + fxTest, Spotless, JaCoCo
 cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed --game bubbles"   # jamais le vrai ~/GazePlay
+cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home -PlegacyHome=<distribution 1.x> --args="--windowed"   # + jeux v1 non portés (ADR-0010)
 ./gradlew compileJava -x spotbugsMain   # v1 (racine) ; tests v1 : échecs connus, voir AUDIT §5 bis
 ./gradlew :<module>:test --tests '*Nom*'
 ./gradlew run                           # v1 ; en v2 : ./gradlew :app:run --args="--game <id>"

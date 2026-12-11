@@ -7,7 +7,9 @@ Usage :
         --out v2/games/bubbles/src/main/resources/games/bubbles/i18n \
         --map ColoredBubbles=game.name --map ToTop=variant.TOP
 
-Chaque --map associe une clé v1 (première colonne du CSV) à une clé v2. Le fichier de base
+Chaque --map associe une clé v1 (première colonne du CSV) à une clé v2. --keys-file lit des clés v1
+(une par ligne, ou première colonne d'un TSV ; lignes « # » ignorées) reprises telles quelles comme clés v2,
+pour les clés v1 contenant « = » ou des espaces (noms de jeux v1 : « Math101: Addition »). Le fichier de base
 (messages.properties) reçoit l'anglais ; chaque autre langue ayant au moins une traduction non vide
 reçoit messages_<code ISO 639-1>.properties. Les clés déjà présentes dans les fichiers cibles sont
 conservées (les valeurs extraites les remplacent).
@@ -46,12 +48,20 @@ def escape(text: str, is_key: bool = False) -> str:
 
 
 def read_existing(path: Path) -> dict[str, str]:
+    """Raw (still escaped) values by unescaped key, for the files this script writes."""
     values: dict[str, str] = {}
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
-            if line and not line.startswith(("#", "!")) and "=" in line:
-                key, value = line.split("=", 1)
-                values[key.strip()] = value
+            if not line or line.startswith(("#", "!")):
+                continue
+            key, i = [], 0
+            while i < len(line) and line[i] != "=":
+                if line[i] == "\\" and i + 1 < len(line):
+                    i += 1
+                key.append(line[i])
+                i += 1
+            if i < len(line):
+                values["".join(key).strip()] = line[i + 1:]
     return values
 
 
@@ -59,10 +69,18 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--csv", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--map", action="append", required=True, metavar="V1_KEY=V2_KEY")
+    ap.add_argument("--map", action="append", default=[], metavar="V1_KEY=V2_KEY")
+    ap.add_argument("--keys-file", type=Path)
     args = ap.parse_args()
 
     mapping = dict(item.split("=", 1) for item in args.map)
+    if args.keys_file:
+        for line in args.keys_file.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                key = line.split("\t", 1)[0]
+                mapping[key] = key
+    if not mapping:
+        ap.error("--map or --keys-file is required")
     with args.csv.open(encoding="utf-8", newline="") as f:
         rows = [row for row in csv.reader(f) if row and not row[0].startswith("#")]
     header = rows[0]

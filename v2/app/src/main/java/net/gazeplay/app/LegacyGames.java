@@ -1,0 +1,34 @@
+package net.gazeplay.app;
+
+import net.gazeplay.core.catalog.GameCatalog;
+import net.gazeplay.legacy.LegacyCatalog;
+import net.gazeplay.legacy.LegacyInstallation;
+import net.gazeplay.sdk.GameDescriptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.nio.file.Path;
+import java.util.Optional;
+
+/**
+ * The GazePlay 1.x games not ported yet, run by the installed 1.x distribution (ADR-0010).
+ *
+ * @param user v1 profile given on the command line, passed to the 1.x games (null: default profile)
+ */
+record LegacyGames(LegacyInstallation installation, LegacyCatalog catalog, String user) {
+
+    private static final Logger log = LoggerFactory.getLogger(LegacyGames.class);
+
+    /** The 1.x games of the distribution at {@code home}, minus those {@code ported} provides. */
+    static Optional<LegacyGames> locate(Path home, GameCatalog ported, String user) {
+        Optional<LegacyInstallation> installation = LegacyInstallation.at(home);
+        if (installation.isEmpty()) {
+            log.info("No GazePlay 1.x distribution in {}: only the ported games are available", home);
+            return Optional.empty();
+        }
+        LegacyCatalog remaining = LegacyCatalog.load().without(ported.games().stream()
+            .map(GameDescriptor::legacyName).filter(name -> !name.isEmpty()).toList());
+        log.info("{} GazePlay 1.x games run by {}", remaining.games().size(), installation.get().home());
+        return Optional.of(new LegacyGames(installation.get(), remaining, user));
+    }
+}
