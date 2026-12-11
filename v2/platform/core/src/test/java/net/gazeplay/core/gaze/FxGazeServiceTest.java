@@ -131,6 +131,29 @@ class FxGazeServiceTest {
         assertThat(fired).hasValue(1);
     }
 
+    /**
+     * A screen appearing under a still pointer: the tile under it never fills by itself, however late JavaFX
+     * reports the hover; once the pointer has moved off and come back, it fills normally.
+     */
+    @Test
+    @Tag("pointer")
+    void dwellArmedAfterLeaveIgnoresAStillPointerUntilItMovesOff() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        movePointer(target, 200, 200); // the pointer rests on the target before the screen "appears"
+        TimeUnit.MILLISECONDS.sleep(300);
+        FxToolkit.run(() -> service.registerDwellArmedAfterLeave(target, DwellSpec.of(Duration.ofMillis(200)),
+            fired::incrementAndGet));
+        TimeUnit.MILLISECONDS.sleep(1500);
+        assertThat(fired).as("still pointer on a new screen").hasValue(0);
+
+        movePointer(target.getParent(), 480, 320); // off the target
+        TimeUnit.MILLISECONDS.sleep(100);
+        movePointer(target, 190, 190);
+        movePointer(target, 200, 200);
+        TimeUnit.MILLISECONDS.sleep(600);
+        assertThat(fired).as("left and came back").hasValue(1);
+    }
+
     /** v1 mouse rule (JavaFX picking): a node covered by another one is not entered by the mouse. */
     @Test
     @Tag("pointer")

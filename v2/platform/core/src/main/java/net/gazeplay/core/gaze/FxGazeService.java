@@ -63,6 +63,16 @@ public final class FxGazeService implements AutoCloseable {
     };
     private int mouseRegistrations;
     private GazeSample lastTrackerSample;
+    /** Scenes watched for real pointer moves (weak: a closed window is forgotten). */
+    private final java.util.Map<javafx.scene.Scene, Boolean> watchedScenes = new java.util.WeakHashMap<>();
+    private final EventHandler<MouseEvent> pointerWatcher = event -> {
+        pointerX = event.getScreenX();
+        pointerY = event.getScreenY();
+        pointerMovedAt = System.nanoTime();
+    };
+    private double pointerX;
+    private double pointerY;
+    private long pointerMovedAt = Long.MIN_VALUE;
     private java.util.concurrent.ExecutorService trackerControl;
 
     /** How long the gaze and the pointer must stay off a target before {@link #registerDwellArmedAfterLeave} arms it. */
@@ -156,11 +166,11 @@ public final class FxGazeService implements AutoCloseable {
     }
 
     /**
-     * Fixation on {@code node} that is armed only once neither the gaze nor the pointer has been on the node
-     * for {@link #ARM_DELAY}: a screen that appears under a still gaze (the gaze that chose the previous screen,
-     * or that followed a target until the end of a game) is never selected by itself. Position-based, so slow
-     * layouts cannot defeat it; the delay covers a window that appears under a still pointer, whose hover is
-     * only known after a few frames.
+     * Fixation on {@code node} armed only once the gaze or the pointer is known to be off the node: a screen that
+     * appears under a still gaze (the gaze that chose the previous screen, or that followed a target until the end
+     * of a game) is never selected by itself. Each channel is armed separately: the eye tracker once its samples
+     * have been off the node for {@link #ARM_DELAY}; the pointer once a real pointer move has been seen outside
+     * the node (or a real exit) after the registration. A still pointer under a new screen never arms it.
      */
     public DwellRegistration registerDwellArmedAfterLeave(Node node, DwellSpec spec, Runnable action) {
         return registerDwell(node, spec, action, false);
@@ -169,9 +179,14 @@ public final class FxGazeService implements AutoCloseable {
     private DwellRegistration registerDwell(Node node, DwellSpec spec, Runnable action, boolean armed) {
         DwellDetector detector = new DwellDetector(spec.startDelay(), spec.fixation(), spec.repeat(), isolated(action));
         DwellBinding binding = new DwellBinding(detector, node, armed);
-        // Events reach the detector only once the binding is armed.
+        // Events reach the detector only once their channel is armed.
         binding.registrations = registerBoth(node, (type, sample) -> {
-            if (binding.armed) {
+            boolean mouse = MouseGazeSource.ID.equals(sample.sourceId());
+            if (mouse && !binding.mouseArmed && type == GazeEventType.EXITED) {
+                binding.mouseArmed = true; // a real exit of the pointer: it was on the node and left it
+                return;
+            }
+            if (mouse ? binding.mouseArmed : binding.trackerArmed) {
                 detector.onGaze(type, sample);
             }
         });
@@ -196,14 +211,17 @@ public final class FxGazeService implements AutoCloseable {
         }
         trackerDispatcher.dispatchAll(samples);
         for (DwellBinding binding : new ArrayList<>(dwells)) {
-            if (!binding.closed && !binding.armed) {
-                if (gazeOrPointerOn(binding.node)) {
+            if (!binding.closed && !binding.trackerArmed) {
+                if (gazeOn(binding.node)) {
                     binding.offSince = Long.MIN_VALUE;
                 } else if (binding.offSince == Long.MIN_VALUE) {
                     binding.offSince = now;
                 } else if (now - binding.offSince >= ARM_DELAY.toNanos()) {
-                    binding.armed = true;
+                    binding.trackerArmed = true;
                 }
+            }
+            if (!binding.closed && !binding.mouseArmed) {
+                armMouseIfMovedOff(binding);
             }
             if (!binding.closed) {
                 binding.detector.tick(now);
@@ -215,11 +233,31 @@ public final class FxGazeService implements AutoCloseable {
         }
     }
 
-    private boolean gazeOrPointerOn(Node node) {
+    private boolean gazeOn(Node node) {
         GazeSample gazeSample = lastTrackerSample;
-        boolean gazeOn = gazeSample != null && gazeSample.valid()
+        return gazeSample != null && gazeSample.valid()
             && new NodeGazeTarget(node).contains(gazeSample.screenX(), gazeSample.screenY());
-        return gazeOn || node.isHover();
+    }
+
+    /**
+     * Mouse channel of a binding armed after leave: armed only on evidence that the pointer is off the node,
+     * a real pointer move seen outside it after the binding was created (or a real exit). The hover state of
+     * JavaFX is not enough: for a window or screen appearing under a still pointer, it is known only after a
+     * delay, and the tile would then fill by itself.
+     */
+    private void armMouseIfMovedOff(DwellBinding binding) {
+        javafx.scene.Scene scene = binding.node.getScene();
+        if (scene == null) {
+            return;
+        }
+        if (watchedScenes.putIfAbsent(scene, Boolean.TRUE) == null) {
+            scene.addEventFilter(MouseEvent.MOUSE_MOVED, pointerWatcher);
+            scene.addEventFilter(MouseEvent.MOUSE_DRAGGED, pointerWatcher);
+        }
+        if (pointerMovedAt != Long.MIN_VALUE && pointerMovedAt > binding.createdAt
+            && !new NodeGazeTarget(binding.node).contains(pointerX, pointerY)) {
+            binding.mouseArmed = true;
+        }
     }
 
     @Override
@@ -288,14 +326,17 @@ public final class FxGazeService implements AutoCloseable {
         private final Node node;
         private final ReadOnlyDoubleWrapper progress = new ReadOnlyDoubleWrapper(this, "progress");
         private BothRegistrations registrations;
-        private boolean armed;
+        private boolean trackerArmed;
+        private boolean mouseArmed;
+        private final long createdAt = System.nanoTime();
         private long offSince = Long.MIN_VALUE;
         private boolean closed;
 
         private DwellBinding(DwellDetector detector, Node node, boolean armed) {
             this.detector = detector;
             this.node = node;
-            this.armed = armed;
+            this.trackerArmed = armed;
+            this.mouseArmed = armed;
         }
 
         @Override
