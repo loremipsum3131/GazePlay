@@ -259,16 +259,40 @@ public final class GameSession implements GameContext, AutoCloseable {
         public DwellRegistration onDwell(Node node, DwellSpec spec, Runnable action) {
             scope.ensureOpen();
             DwellRegistration registration = gazeService.registerDwell(node, spec, action);
-            scope.add(registration::close);
-            return registration;
+            Runnable release = scope(registration);
+            return new DwellRegistration() {
+                @Override
+                public javafx.beans.property.ReadOnlyDoubleProperty progressProperty() {
+                    return registration.progressProperty();
+                }
+
+                @Override
+                public void close() {
+                    release.run();
+                }
+            };
         }
 
         @Override
         public GazeRegistration onGaze(Node node, NodeGazeHandler handler) {
             scope.ensureOpen();
             GazeRegistration registration = gazeService.register(node, handler);
-            scope.add(registration::close);
-            return registration;
+            Runnable release = scope(registration);
+            return release::run;
+        }
+
+        /**
+         * Registers the registration in the scope and returns what closing it does: close it and leave the scope,
+         * so that a game registering a new target per round does not make the scope grow for the whole game.
+         */
+        private Runnable scope(GazeRegistration registration) {
+            Runnable[] release = new Runnable[1];
+            release[0] = () -> {
+                scope.remove(release[0]);
+                registration.close();
+            };
+            scope.add(release[0]);
+            return release[0];
         }
     }
 }

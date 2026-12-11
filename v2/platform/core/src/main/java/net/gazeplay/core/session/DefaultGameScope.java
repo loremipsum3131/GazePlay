@@ -64,6 +64,11 @@ public final class DefaultGameScope implements GameScope, AutoCloseable {
         releases.push(release);
     }
 
+    /** Forgets a release that was already run by its owner (a registration closed by the game). */
+    public void remove(Runnable release) {
+        releases.removeFirstOccurrence(release);
+    }
+
     /** Throws if the scope is closed; call it before creating a resource that will be registered. */
     public void ensureOpen() {
         if (closed) {

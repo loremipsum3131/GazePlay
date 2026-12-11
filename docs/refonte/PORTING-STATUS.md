@@ -48,7 +48,7 @@
 | `room` | Room | 6 | 330 | 1.1 | vide | legacy |
 | `rushhour` | RushHour | 6 | 2874 | 0.0 |  | legacy |
 | `scratchcard` | ScratchCard | 3 | 83 | 0.0 |  | **porté** (dans `v2/games/blocs`, id `blocs-scratchcard`, même code que Blocks comme en v1) ; écarts : limiteur v1 non porté ; vignette 139 → 23 Ko |
-| `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | legacy |
+| `shooter` | ShootTheBiboules, ShootTheRobots | 8 | 811 | 1.6 |  | **porté** (`v2/games/shooter` : ShootTheBiboules → `shooter`, ShootTheRobots → `shooter-robots`) ; écarts : limiteur v1 non porté, musique de fond v1 non portée (manque au SDK), main qui suit le regard sur le fond (bug v1 corrigé : elle suivait les coordonnées locales d'une cible) ; ressources 1,66 Mo → 689 Ko |
 | `simon` | Simon | 8 | 702 | 1.3 |  | legacy |
 | `slidingpuzzle` | Puzzle | 6 | 685 | 0.0 |  | legacy |
 | `soundsoflife` | SoundsOfLife | 7 | 344 | 48.0 |  | legacy |
