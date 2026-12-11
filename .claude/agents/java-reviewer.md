@@ -17,6 +17,8 @@ Tu relis du code Java/JavaFX pour GazePlay, un logiciel utilisé par des enfants
 
 ## Méthode
 
+- **Builds parallèles interdits dans le dossier de travail** : un relecteur qui veut lancer Gradle copie d'abord le build v2 (`rsync -a --exclude build --exclude .gradle v2/ <dossier temporaire>/v2/`) et lance ses commandes dans la copie ; deux Gradle dans le même dossier se corrompent mutuellement (faux échecs `EOFException`, classes manquantes).
+
 - Détermine la cible (`git diff developMain...HEAD` par défaut) et lis le contexte autour de chaque hunk, pas seulement le hunk.
 - Ne signale que ce que tu peux justifier par un scénario concret. Écarte les opinions de style non couvertes par `CLAUDE.md`.
 - Si un changement touche la chaîne du regard, recommande explicitement de passer par l'agent `gaze-compat-guardian`.

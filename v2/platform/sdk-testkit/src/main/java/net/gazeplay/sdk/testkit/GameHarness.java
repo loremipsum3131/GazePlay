@@ -184,15 +184,19 @@ public final class GameHarness implements AutoCloseable {
                 session.close();
             });
             session = null;
-            for (int i = 0; i < 50 && watched.stream().anyMatch(ref -> ref.get() != null); i++) {
+            // JavaFX may hold a transient reference until its next pulse (last mouse target, stopped animation
+            // still listed by the timer): let it run between collections, for up to 3 s under load.
+            for (int i = 0; i < 100 && watched.stream().anyMatch(ref -> ref.get() != null); i++) {
+                FxToolkit.run(() -> { });
                 System.gc();
-                sleep(20);
+                sleep(30);
             }
-            long leaked = watched.stream().filter(ref -> ref.get() != null).count();
-            if (leaked > 0) {
-                throw new AssertionError(leaked + " object(s) of the game are still reachable after it ended "
-                    + "(session, nodes or game instance): memory leak. Typical causes: an animation, timer or "
-                    + "listener not registered in context.scope(), or a listener on the scene or the stage.");
+            List<String> leaked = watched.stream().map(WeakReference::get).filter(java.util.Objects::nonNull)
+                .map(object -> object.getClass().getName() + describe(object)).toList();
+            if (!leaked.isEmpty()) {
+                throw new AssertionError(leaked.size() + " object(s) of the game are still reachable after it ended: "
+                    + leaked + ": memory leak. Typical causes: an animation, timer or listener not registered in "
+                    + "context.scope(), or a listener on the scene or the stage.");
             }
             if (FxToolkit.call(gazeService::registeredCount) != 0) {
                 throw new AssertionError("Gaze targets still registered after the game ended");
@@ -205,6 +209,10 @@ public final class GameHarness implements AutoCloseable {
             gazeService = null;
             stage = null;
         }
+    }
+
+    private static String describe(Object object) {
+        return object instanceof Node node && !node.getStyleClass().isEmpty() ? node.getStyleClass().toString() : "";
     }
 
     private static void collectNodes(Node node, List<WeakReference<Object>> watched) {

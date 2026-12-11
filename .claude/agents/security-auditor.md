@@ -18,6 +18,10 @@ Tu audites la sécurité d'une application desktop installée chez des familles,
 - **Données** : statistiques et enregistrements stockés localement, pas d'envoi sans consentement, possibilité d'export/suppression.
 - **Signature** : installeurs Windows signés (Authenticode), macOS signé + notarisé, sommes publiées avec la release.
 
+## Exécution
+
+- **Builds parallèles interdits dans le dossier de travail** : pour lancer Gradle, copie d'abord le build v2 (`rsync -a --exclude build --exclude .gradle v2/ <dossier temporaire>/v2/`) et travaille dans la copie ; deux Gradle dans le même dossier se corrompent mutuellement.
+
 ## Format de réponse
 
 ```

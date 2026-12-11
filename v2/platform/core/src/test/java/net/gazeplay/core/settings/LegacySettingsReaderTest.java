@@ -36,6 +36,21 @@ class LegacySettingsReaderTest {
         assertThat(settings.game().effectsVolume()).isEqualTo(0.25);
         assertThat(settings.game().backgroundStyle()).isEqualTo(BackgroundStyle.DARK);
         assertThat(settings.game().locale()).isEqualTo(Locale.FRANCE);
+        assertThat(settings.filesDirectory()).isEqualTo(home.resolve("absent.properties").getParent().resolve("files"));
+    }
+
+    @Test
+    void readsTheFilesDirectoryWithItsPre2022Key() throws IOException {
+        assertThat(read("FILEDIR=/data/old\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/old"));
+        assertThat(read("FILEDIR=/data/old\nFILE_DIR=/data/new\n").filesDirectory()).isEqualTo(java.nio.file.Path.of("/data/new"));
+        assertThat(read("LANGUAGE=fra\n").filesDirectory()).isEqualTo(home.resolve("GazePlay").resolve("files"));
+    }
+
+    @Test
+    void invalidFilesDirectoryFallsBackToTheDefault() {
+        java.nio.file.Path fallback = home.resolve("files");
+        assertThat(LegacySettingsReader.path("bad\u0000path", fallback)).isEqualTo(fallback);
+        assertThat(LegacySettingsReader.path("  ", fallback)).isEqualTo(fallback);
     }
 
     @Test

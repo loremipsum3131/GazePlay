@@ -50,3 +50,9 @@
     -fx-padding: 12 20;
     -fx-font-size: 22px;
 }
+.scroll-bar {
+    -fx-background-color: #1d2330;
+    -fx-background-radius: 12;
+    -fx-font-size: 32px;
+    -fx-padding: 8;
+}

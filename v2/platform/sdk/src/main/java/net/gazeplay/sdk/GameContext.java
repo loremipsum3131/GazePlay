@@ -29,6 +29,15 @@ public interface GameContext {
     /** Sound effects. */
     Audio audio();
 
+    /**
+     * The user's images of {@code <files directory>/images/<folder>} (e.g. {@code "portraits"}), or the default
+     * images when that folder is missing or empty. Read-only: unlike v1, the folder is never created.
+     *
+     * @param folder a simple name: letters, digits, {@code _} and {@code -}
+     * @throws IllegalArgumentException for any other folder name
+     */
+    UserImages userImages(String folder);
+
     /** Texts of the game in the user's language. */
     Translations translations();
 

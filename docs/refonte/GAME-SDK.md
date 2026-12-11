@@ -65,6 +65,7 @@ public final class BubblesGame implements Game<BubblesVariant> {
 | `gaze()` | `onDwell(node, action)`, `onDwell(node, DwellSpec, action)`, `onGaze(node, handler)` (coordonnées locales) — souris **et** eye-tracker, jamais de `MouseEvent` pour l'interaction |
 | `assets()` | `image(path)`, `image(path, w, h)` (décodage à la taille utile), `url(path)` — cache limité à la session |
 | `audio()` | `play(path)` : `AudioClip` décodé une fois, volume des effets de l'utilisateur |
+| `userImages(dossier)` | images choisies par l'utilisateur dans `FILE_DIR/images/<dossier>` (ex. `portraits`), sinon images par défaut de GazePlay ; `random(w, h)` décode à la taille utile ; lecture seule |
 | `translations()` | `text(key, args…)` : bundle du jeu, puis bundle commun ; repli anglais (jamais la langue système) ; clé manquante affichée `!clé!` |
 | `settings()` | `Settings` : fixation, vitesse d'animation, volumes, fond (activé, style), taille des éléments, langue — mêmes clés et défauts que v1 |
 | `stats()` | `addGoalsToReach(n)`, `goalReached()`, `goalsReachedProperty()` |

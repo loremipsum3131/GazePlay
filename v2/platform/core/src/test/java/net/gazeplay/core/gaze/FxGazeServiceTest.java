@@ -149,6 +149,22 @@ class FxGazeServiceTest {
         assertThat(fired).hasValue(0);
     }
 
+    /** A screen appearing under a still gaze is never selected by itself: the gaze must leave and come back. */
+    @Test
+    void dwellArmedAfterLeaveIgnoresAGazeAlreadyOnTheTarget() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        lookAtTarget(100); // the gaze is already there
+        FxToolkit.run(() -> service.registerDwellArmedAfterLeave(target, DwellSpec.of(Duration.ofMillis(200)),
+            fired::incrementAndGet));
+        lookAtTarget(800);
+        assertThat(fired).as("still gaze on a new screen").hasValue(0);
+
+        tracker.lookAt(-5000, -5000);
+        TimeUnit.MILLISECONDS.sleep(100);
+        lookAtTarget(600);
+        assertThat(fired).as("left and came back").hasValue(1);
+    }
+
     /** v1 rule: the node's own disable flag deactivates it; visibility does not. */
     @Test
     void invisibleNodesStillReceiveTheGazeButDisabledOnesDoNot() throws InterruptedException {

@@ -1,0 +1,26 @@
+package net.gazeplay.sdk;
+
+import javafx.scene.image.Image;
+
+/**
+ * Images chosen by the user for a purpose (for example the portraits shown in bubbles or creampie): the
+ * images of {@code <files directory>/images/<folder>} (v1 {@code FILE_DIR}), or, when that folder is missing
+ * or empty, the default images shipped with GazePlay. Same rule as v1 {@code Portrait.createImageLibrary}.
+ * Read-only: the folder is never created nor modified.
+ */
+public interface UserImages {
+
+    /** Number of images available (at least 1: the default images are never empty). */
+    int count();
+
+    /** Whether the images come from the user's folder (false: default images). */
+    boolean fromUserFolder();
+
+    /**
+     * A random image (drawn with {@link GameContext#random()}), decoded to fill {@code width} x {@code height}
+     * (at the screen's pixel density): a large photo never occupies more memory than what is displayed.
+     * Never fails: an unusable file (corrupted, unsupported, too large) is skipped for the rest of the game
+     * and a default image is used when no user image is usable. Decodes on the calling (JavaFX) thread.
+     */
+    Image random(double width, double height);
+}

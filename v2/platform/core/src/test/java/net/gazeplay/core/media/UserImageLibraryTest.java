@@ -1,0 +1,61 @@
+package net.gazeplay.core.media;
+
+import javafx.scene.image.Image;
+import net.gazeplay.sdk.testkit.FxToolkit;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.SplittableRandom;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** User images never break a game: unusable files are skipped, the defaults always work. */
+@Tag("fx")
+class UserImageLibraryTest {
+
+    @TempDir
+    Path files;
+
+    @Test
+    void corruptedUserImagesFallBackToTheDefaults() throws IOException {
+        Path portraits = Files.createDirectories(files.resolve("images/portraits"));
+        Files.writeString(portraits.resolve("broken.jpg"), "this is not a JPEG");
+        UserImageLibrary library = new UserImageLibrary(UserImageFiles.of(files, "portraits"), new SplittableRandom(1));
+
+        Image image = FxToolkit.call(() -> library.random(100, 100));
+
+        assertThat(library.fromUserFolder()).isTrue();
+        assertThat(image.isError()).isFalse();
+        assertThat(image.getWidth()).isPositive();
+    }
+
+    @Test
+    void validUserImagesAreUsedAndDecodedAtTheRequestedSize() throws IOException {
+        Path portraits = Files.createDirectories(files.resolve("images/portraits"));
+        ImageIO.write(new BufferedImage(2000, 1000, BufferedImage.TYPE_INT_RGB), "png", portraits.resolve("photo.png").toFile());
+        UserImageLibrary library = new UserImageLibrary(UserImageFiles.of(files, "portraits"), new SplittableRandom(1));
+
+        Image image = FxToolkit.call(() -> library.random(100, 100));
+
+        assertThat(image.getWidth()).isLessThanOrEqualTo(400); // never the full 2000 px
+        assertThat(image.getUrl()).contains("photo.png");
+    }
+
+    @Test
+    void imagesWithTooManyPixelsAreDetectedFromTheirHeaderOnly() throws IOException {
+        Path portraits = Files.createDirectories(files.resolve("images/portraits"));
+        // A tiny file declaring 10000 x 6000 pixels (60 Mpx): the header says it all, no decoding needed.
+        BufferedImage huge = new BufferedImage(10_000, 6_000, BufferedImage.TYPE_BYTE_BINARY);
+        Path file = portraits.resolve("scan.png");
+        ImageIO.write(huge, "png", file.toFile());
+
+        assertThat(Files.size(file)).isLessThan(UserImageFiles.MAX_FILE_BYTES);
+        assertThat(UserImageLibrary.tooLarge(file.toUri().toURL())).isTrue();
+    }
+}

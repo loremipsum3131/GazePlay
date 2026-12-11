@@ -45,8 +45,21 @@ public final class LegacySettingsReader {
         return home.resolve("GazePlay").resolve("GazePlay.properties");
     }
 
-    /** Reads {@code file}; a missing or unreadable file gives the v1 defaults. */
+    /**
+     * Reads the default profile file {@code ~/GazePlay/GazePlay.properties}; the default files directory is
+     * {@code ~/GazePlay/files}, as in v1.
+     */
     public static AppSettings read(Path file, Locale systemLocale) {
+        return read(file, systemLocale, file.toAbsolutePath().getParent().resolve("files"));
+    }
+
+    /**
+     * Reads {@code file}; a missing or unreadable file gives the v1 defaults.
+     *
+     * @param defaultFilesDirectory used when {@code FILE_DIR} is not set: v1 always uses {@code ~/GazePlay/files},
+     *                              also for profile files
+     */
+    public static AppSettings read(Path file, Locale systemLocale, Path defaultFilesDirectory) {
         Properties properties = new Properties();
         if (Files.isRegularFile(file)) {
             // v1 writes the file with Properties.store: ISO-8859-1, other characters as \\u escapes.
@@ -57,10 +70,10 @@ public final class LegacySettingsReader {
                 properties.clear();
             }
         }
-        return fromProperties(properties, systemLocale);
+        return fromProperties(properties, systemLocale, defaultFilesDirectory);
     }
 
-    static AppSettings fromProperties(Properties p, Locale systemLocale) {
+    static AppSettings fromProperties(Properties p, Locale systemLocale, Path defaultFilesDirectory) {
         Settings game = new Settings(
             Duration.ofMillis(positiveInt(first(p, "FIXATION_LENGTH", "FIXATIONLENGTH"), 2000)),
             positiveDouble(p.getProperty("ANIMATION_SPEED_RATIO"), 1),
@@ -72,9 +85,25 @@ public final class LegacySettingsReader {
             locale(p.getProperty("LANGUAGE"), p.getProperty("COUNTRY"), systemLocale));
         String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
         String quitKey = p.getProperty("QUIT_KEY");
+        // Pre-2022 files use FILEDIR; the current key is FILE_DIR.
+        String filesDirectory = first(p, "FILE_DIR", "FILEDIR");
         return new AppSettings(game,
             (eyeTracker == null || eyeTracker.isBlank()) ? "tobii" : eyeTracker.trim(),
-            (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim());
+            (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim(),
+            path(filesDirectory, defaultFilesDirectory));
+    }
+
+    /** An invalid path (forbidden characters on Windows...) falls back to the default, never stops start-up. */
+    static Path path(String value, Path defaultValue) {
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Path.of(value.trim());
+        } catch (java.nio.file.InvalidPathException e) {
+            log.warn("Invalid FILE_DIR {}: using {}", value, defaultValue);
+            return defaultValue;
+        }
     }
 
     /** Current key first; a missing or blank current key falls back to the pre-2022 key. */

@@ -62,6 +62,7 @@ public final class FxGazeService implements AutoCloseable {
         }
     };
     private int mouseRegistrations;
+    private GazeSample lastTrackerSample;
 
     /** Creates the service; {@code tracker} is empty in mouse-only mode. */
     public FxGazeService(Optional<GazeSource> tracker) {
@@ -121,9 +122,27 @@ public final class FxGazeService implements AutoCloseable {
 
     /** Fixation on {@code node}; {@code action} runs on the JavaFX thread. */
     public DwellRegistration registerDwell(Node node, DwellSpec spec, Runnable action) {
+        return registerDwell(node, spec, action, true);
+    }
+
+    /**
+     * Fixation on {@code node} that is armed only once neither the gaze nor the pointer is on the node: a screen
+     * that appears under a still gaze (the gaze that chose the previous screen, or that followed a target until
+     * the end of a game) is never selected by itself. Position-based, so slow layouts cannot defeat it.
+     */
+    public DwellRegistration registerDwellArmedAfterLeave(Node node, DwellSpec spec, Runnable action) {
+        return registerDwell(node, spec, action, false);
+    }
+
+    private DwellRegistration registerDwell(Node node, DwellSpec spec, Runnable action, boolean armed) {
         DwellDetector detector = new DwellDetector(spec.startDelay(), spec.fixation(), spec.repeat(), isolated(action));
-        DwellBinding binding = new DwellBinding(detector);
-        binding.registrations = registerBoth(node, detector);
+        DwellBinding binding = new DwellBinding(detector, node, armed);
+        // Events reach the detector only once the binding is armed.
+        binding.registrations = registerBoth(node, (type, sample) -> {
+            if (binding.armed) {
+                detector.onGaze(type, sample);
+            }
+        });
         dwells.add(binding);
         return binding;
     }
@@ -139,8 +158,15 @@ public final class FxGazeService implements AutoCloseable {
     }
 
     void onFrame(long now) {
-        trackerDispatcher.dispatchAll(trackerQueue.drain());
+        List<GazeSample> samples = trackerQueue.drain();
+        for (GazeSample sample : samples) {
+            lastTrackerSample = sample;
+        }
+        trackerDispatcher.dispatchAll(samples);
         for (DwellBinding binding : new ArrayList<>(dwells)) {
+            if (!binding.closed && !binding.armed && !gazeOrPointerOn(binding.node)) {
+                binding.armed = true;
+            }
             if (!binding.closed) {
                 binding.detector.tick(now);
                 binding.progress.set(binding.detector.progress(now));
@@ -149,6 +175,13 @@ public final class FxGazeService implements AutoCloseable {
         if (tracker != null && trackerStatus.get() != tracker.status()) {
             trackerStatus.set(tracker.status());
         }
+    }
+
+    private boolean gazeOrPointerOn(Node node) {
+        GazeSample gazeSample = lastTrackerSample;
+        boolean gazeOn = gazeSample != null && gazeSample.valid()
+            && new NodeGazeTarget(node).contains(gazeSample.screenX(), gazeSample.screenY());
+        return gazeOn || node.isHover();
     }
 
     @Override
@@ -211,12 +244,16 @@ public final class FxGazeService implements AutoCloseable {
 
     private final class DwellBinding implements DwellRegistration {
         private final DwellDetector detector;
+        private final Node node;
         private final ReadOnlyDoubleWrapper progress = new ReadOnlyDoubleWrapper(this, "progress");
         private BothRegistrations registrations;
+        private boolean armed;
         private boolean closed;
 
-        private DwellBinding(DwellDetector detector) {
+        private DwellBinding(DwellDetector detector, Node node, boolean armed) {
             this.detector = detector;
+            this.node = node;
+            this.armed = armed;
         }
 
         @Override

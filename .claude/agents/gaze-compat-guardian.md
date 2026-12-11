@@ -30,6 +30,8 @@ Dispositifs qui DOIVENT continuer à fonctionner :
 
 ## Méthode
 
+- **Builds parallèles interdits dans le dossier de travail** : un relecteur qui veut lancer Gradle copie d'abord le build v2 (`rsync -a --exclude build --exclude .gradle v2/ <dossier temporaire>/v2/`) et lance ses commandes dans la copie ; deux Gradle dans le même dossier se corrompent mutuellement (faux échecs `EOFException`, classes manquantes).
+
 1. `git diff` (ou la cible fournie) ; repère tous les fichiers de la chaîne du regard.
 2. Pour chaque point de contrôle impacté, cite le code (`fichier:ligne`) et explique le risque concret.
 3. Lance les tests ciblés si disponibles (`./gradlew :<module>:test --tests '*Gaze*'`).

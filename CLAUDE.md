@@ -59,6 +59,7 @@ Tests UI JavaFX (v2) : JavaFX 25 n'a **pas** de plateforme headless. Les tests `
 
 - Branches `refonte/<sujet>` depuis `developMain` ; une PR = un sujet ; ne jamais committer directement sur `developMain`/`master`.
 - Commits : `<portée>: <impératif>` — portées : `gaze`, `sdk`, `core`, `app`, `game(<id>)`, `build`, `ci`, `assets`, `docs`, `legacy`.
+- Relectures en parallèle : les agents relecteurs ne lancent jamais Gradle dans le dossier de travail (copie temporaire) — deux builds simultanés dans `v2/` se corrompent.
 - Avant de proposer une PR : skill `revue`. Pour une PR critique ou une release : workflow `.claude/workflows/review-changes.js` (seulement si l'utilisateur demande l'orchestration multi-agents).
 - Portage d'un jeu : skill `port-game` (agent `game-porter`). Nouveau jeu : skill `new-game`. Poids : skill `optimize-assets`.
 - Une décision structurante ou irréversible (historique git, abandon d'une plateforme ou d'un tracker, changement de format de données) = un ADR « Proposée » + **validation explicite de l'utilisateur**. Ne jamais réécrire l'historique git, pousser en force ou publier une release sans accord explicite.

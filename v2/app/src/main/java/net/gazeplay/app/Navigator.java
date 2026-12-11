@@ -5,6 +5,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -18,8 +19,11 @@ import javafx.util.Duration;
 import net.gazeplay.core.catalog.GameCatalog;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.i18n.BundleTranslations;
+import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.session.GameSession;
 import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.sdk.DwellRegistration;
+import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameCategory;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
@@ -33,6 +37,11 @@ import java.util.stream.Stream;
 /**
  * Screens of the application: menu, variant choice, game. Nothing here depends on a particular game
  * (ADR-0004): names, variants and thumbnails come from each game's descriptor and resources.
+ * <p>
+ * Choosing a game (menu, variants, back) works by click or by gaze fixation, so that a player can choose
+ * alone (product decision of 2026-12-11; v1 was click only). The in-game home button stays click only:
+ * a gaze following a target into a corner must never leave the game. Every gaze registration of a screen
+ * lives in that screen's scope and is released when leaving it.
  */
 final class Navigator {
 
@@ -48,6 +57,7 @@ final class Navigator {
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
     private long screenShownAt;
+    private DefaultGameScope screenScope = new DefaultGameScope();
     private GameSession session;
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog, FxGazeService gaze) {
@@ -74,7 +84,7 @@ final class Navigator {
             FlowPane tiles = new FlowPane(16, 16);
             for (GameDescriptor game : games) {
                 tiles.getChildren().add(tile(gameTexts(game).text("game.name"), thumbnail(game),
-                    () -> chooseGame(game)));
+                    () -> chooseGame(game), true));
             }
             Label header = new Label(texts.text("category." + category.name()));
             header.getStyleClass().add("category-title");
@@ -90,9 +100,9 @@ final class Navigator {
         title.getStyleClass().add("screen-title");
         Label hint = new Label(texts.text("menu.quitHint", settings.quitKey()));
         hint.getStyleClass().add("hint");
-        VBox top = new VBox(4, title, hint);
+        VBox top = new VBox(4, title, hint, scrollBar(scroll, -1));
         top.setPadding(new Insets(24, 24, 0, 24));
-        BorderPane menu = new BorderPane(scroll, top, null, null, null);
+        BorderPane menu = new BorderPane(scroll, top, null, scrollBar(scroll, +1), null);
         content.getChildren().setAll(menu);
     }
 
@@ -109,9 +119,9 @@ final class Navigator {
         for (Enum<?> variant : game.variants()) {
             String key = "variant." + variant.name();
             String label = gameTexts.has(key) ? gameTexts.text(key) : variant.name().toLowerCase(Locale.ROOT);
-            choices.getChildren().add(tile(label, null, () -> startGame(game, variant)));
+            choices.getChildren().add(tile(label, null, () -> startGame(game, variant), true));
         }
-        choices.getChildren().add(tile(texts.text("variant.back"), null, this::showMenu));
+        choices.getChildren().add(tile(texts.text("variant.back"), null, this::showMenu, true));
         Label title = new Label(gameTexts.text("game.name") + " — " + texts.text("variant.title"));
         title.getStyleClass().add("screen-title");
         BorderPane screen = new BorderPane(choices, title, null, null, null);
@@ -123,7 +133,8 @@ final class Navigator {
         resetScreen();
         Pane area = new Pane();
         area.getStyleClass().add("game-area");
-        Node home = tile(texts.text("game.home"), null, this::leaveGame);
+        // Click only: a gaze following a target into this corner must never leave the game.
+        Node home = tile(texts.text("game.home"), null, this::leaveGame, false);
         home.getStyleClass().add("home-button");
         StackPane.setAlignment(home, Pos.TOP_RIGHT);
         StackPane.setMargin(home, new Insets(12));
@@ -132,7 +143,8 @@ final class Navigator {
         // The game area must have its final size before the game builds itself.
         root.applyCss();
         root.layout();
-        session = new GameSession(game, variant, settings.game(), gaze, area, this::leaveGame, System.nanoTime());
+        session = new GameSession(game, variant, settings.game(), settings.filesDirectory(), gaze, area, this::leaveGame,
+            System.nanoTime());
         try {
             session.start();
             home.toFront();
@@ -168,11 +180,8 @@ final class Navigator {
         hide.play();
     }
 
-    /**
-     * A selectable tile. Like v1 (menu, variants, home button), selection is by click / press only: selecting
-     * by fixation is a product decision still to take (risk of leaving a game while following a target).
-     */
-    private Node tile(String label, Image image, Runnable action) {
+    /** A selectable tile: click, and gaze fixation with the v1 button timing and a gauge when {@code byGaze}. */
+    private Node tile(String label, Image image, Runnable action, boolean byGaze) {
         VBox tile = new VBox(8);
         tile.getStyleClass().add("tile");
         tile.setAlignment(Pos.CENTER);
@@ -187,6 +196,21 @@ final class Navigator {
         name.getStyleClass().add("tile-label");
         name.setWrapText(true);
         tile.getChildren().add(name);
+        if (byGaze) {
+            ProgressBar progress = new ProgressBar(0);
+            progress.setMaxWidth(Double.MAX_VALUE);
+            progress.setMouseTransparent(true);
+            tile.getChildren().add(progress);
+            // A gaze already on the tile when the screen appears (it chose the previous screen, or followed a
+            // target until the end of the game) must leave and come back: screens never chain by themselves.
+            DwellRegistration dwell = gaze.registerDwellArmedAfterLeave(tile,
+                DwellSpec.button(settings.game().fixationLength()), action);
+            progress.progressProperty().bind(dwell.progressProperty());
+            progress.visibleProperty().bind(dwell.progressProperty().greaterThan(0));
+            screenScope.add(dwell::close);
+            screenScope.add(progress.progressProperty()::unbind);
+            screenScope.add(progress.visibleProperty()::unbind);
+        }
         tile.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
             // A double press must not also select what appears under the pointer on the next screen.
             if (System.nanoTime() - screenShownAt > SCREEN_CHANGE_GUARD_NANOS) {
@@ -196,7 +220,41 @@ final class Navigator {
         return tile;
     }
 
+    /**
+     * A bar that scrolls the menu while looked at (v1 had scroll arrows reacting to hover), shown only when
+     * the menu does not fit. {@code direction} is -1 (up) or +1 (down).
+     */
+    private Node scrollBar(ScrollPane scroll, int direction) {
+        Label bar = new Label(direction < 0 ? "▲" : "▼");
+        bar.getStyleClass().add("scroll-bar");
+        bar.setMaxWidth(Double.MAX_VALUE);
+        bar.setAlignment(Pos.CENTER);
+        bar.visibleProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+            () -> scroll.getContent().getLayoutBounds().getHeight() > scroll.getViewportBounds().getHeight(),
+            scroll.getContent().layoutBoundsProperty(), scroll.viewportBoundsProperty()));
+        bar.managedProperty().bind(bar.visibleProperty());
+        // Half a screen per step, whatever the menu length (a fixed fraction would skip rows on long menus).
+        Runnable step = () -> {
+            double hidden = scroll.getContent().getLayoutBounds().getHeight() - scroll.getViewportBounds().getHeight();
+            if (hidden > 0) {
+                double delta = 0.5 * scroll.getViewportBounds().getHeight() / hidden;
+                scroll.setVvalue(Math.clamp(scroll.getVvalue() + direction * delta, 0, 1));
+            }
+        };
+        // Repeats while the gaze stays on the bar: one step per 400 ms after a 300 ms start delay.
+        DwellRegistration dwell = gaze.registerDwell(bar,
+            new DwellSpec(DwellSpec.V1_BUTTON_START_DELAY, java.time.Duration.ofMillis(400), true), step);
+        screenScope.add(dwell::close);
+        // A hidden bar keeps its bounds: disabled so that it does not react to the gaze.
+        bar.disableProperty().bind(bar.visibleProperty().not());
+        screenScope.add(bar.disableProperty()::unbind);
+        bar.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> step.run());
+        return bar;
+    }
+
     private void resetScreen() {
+        screenScope.close();
+        screenScope = new DefaultGameScope();
         screenShownAt = System.nanoTime();
     }
 
@@ -212,8 +270,9 @@ final class Navigator {
             .filter(java.util.Objects::nonNull)
             .findFirst()
             .map(URL::toExternalForm)
-            // Decoded at tile size, in the background: the menu shows at once.
-            .map(url -> new Image(url, TILE_WIDTH, 0, true, true, true))
+            // Decoded at tile size, synchronously (small files): tiles never move after the screen appears,
+            // which would slide another tile under a still gaze.
+            .map(url -> new Image(url, TILE_WIDTH, 0, true, true, false))
             .orElse(null);
     }
 }

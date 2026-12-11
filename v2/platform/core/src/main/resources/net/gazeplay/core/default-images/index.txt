@@ -1,0 +1,20 @@
+# Default images (v1 data/common/default/images), used when the user's folder is empty.
+bear.jpg
+chouette.png
+crabe.png
+dog.jpg
+ecureuil.png
+elephant.jpg
+elephant2.jpg
+fox.jpg
+giraffe.jpg
+herisson.png
+hippo.jpg
+lapin.png
+lion.jpg
+meduse.png
+poulpe.png
+renard.png
+snake.jpg
+tortue.png
+turtle.jpg

@@ -41,7 +41,14 @@
 | Souris en mode Tobii | les jeux réagissent aussi à la souris (aidant) ; même dwell pour les deux canaux : une entrée de l'un relance, une sortie de l'un annule | identique (deux canaux, un seul `DwellDetector`) | Parité |
 | `ProgressButton`/`ProgressPortrait` avec fixation **0** (`assignIndicator(e, 0)`) | une timeline JavaFX de durée nulle **ignore son délai de 300 ms** : action **immédiate** à l'entrée (vérifié en JavaFX 25) | à porter avec `onGaze` + `ENTERED`, pas avec un `DwellSpec` | Parité — piège de portage |
 | Bubbles `FIX` : grossissement | seulement au survol souris (filtres `MOUSE_*` sur le cercle) | au regard et à la souris, centré | Écart assumé (retour visuel ; éclatement au même instant) |
-| Menu, variantes, bouton Accueil | clic seul (`MOUSE_PRESSED`/`MOUSE_CLICKED`) | clic seul (`MOUSE_PRESSED`, garde de 400 ms contre le double clic) ; sélection au regard = décision produit à prendre | Parité |
+| Choix du jeu (menu, variantes) | clic seul ; flèches de défilement au survol | clic **ou fixation** (minutage bouton v1 : 300 ms + `FIXATION_LENGTH`, jauge), y compris au survol de la souris (conséquence assumée pour l'aidant) | Évolution validée par le porteur du projet le 2026-12-11 |
+| Écran qui apparaît sous un regard ou un pointeur immobile | sans objet (clic seul) | une tuile n'est armée qu'après avoir constaté que ni le regard ni le pointeur ne sont dessus (garde **de position**, pas de délai) ; vignettes chargées de façon synchrone pour qu'aucune tuile ne glisse sous le regard | Évolution |
+| Défilement du menu | continu (0,002 `vvalue` par image) dès l'entrée sur les flèches | barres ▲/▼ : un demi-écran toutes les 400 ms après 300 ms, quelle que soit la longueur du menu | Écart assumé (toutes les rangées restent atteignables) |
+| Bouton Accueil en jeu | clic seul | clic seul (un regard qui suit une cible dans le coin ne quitte jamais la partie) | Parité |
+| Point masqué par un *clip* (ex. tuile sortie d'un `ScrollPane`) | clip du nœud lui-même respecté (`Node.contains`), clip des **ancêtres** ignoré par le canal regard ; tous respectés par la souris | clips du nœud et des ancêtres respectés par les deux canaux (aucun jeu v1 n'a de cible clippée ni dans un `ScrollPane`) | Écart assumé |
+| Zone de détection de `ProgressPortrait` | bornes carrées du `StackPane` (`pickOnBounds`) : 2r × 2r | à reproduire au portage avec une zone carrée transparente (fait pour creampie) | Parité — piège de portage |
+| Cible pendant son animation de sortie (`inuse = false`) | entrées ignorées, rien ne se cumule | cible désactivée pendant l'animation : réarmée seulement après sortie puis retour (règle §2) | Parité |
+| `assignIndicatorUpdatable` (minutage) | `FIXATION_LENGTH` sans délai, relu à chaque entrée | `DwellSpec.of(FIXATION_LENGTH)`, lu au lancement du jeu | Parité (sauf changement du réglage en cours de partie) |
 | Touche Échap | sortie du plein écran (JavaFX) | idem ; seule `QUIT_KEY` quitte un jeu | Parité |
 
 ### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)

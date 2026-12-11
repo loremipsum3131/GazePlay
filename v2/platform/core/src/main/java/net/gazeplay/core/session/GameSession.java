@@ -52,6 +52,8 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final SessionStats stats = new SessionStats();
     private final RandomGenerator random;
     private final GazeInteractions gaze = new SessionGaze();
+    private final java.nio.file.Path filesDirectory;
+    private final java.util.Map<String, net.gazeplay.core.media.UserImageLibrary> userImages = new java.util.HashMap<>();
     private WeakReference<Game<?>> game = new WeakReference<>(null);
     private boolean closed;
 
@@ -64,6 +66,16 @@ public final class GameSession implements GameContext, AutoCloseable {
      */
     public GameSession(GameDescriptor descriptor, Enum<?> variant, Settings settings, FxGazeService gazeService,
                        Pane root, Runnable onEnd, long seed) {
+        this(descriptor, variant, settings, null, gazeService, root, onEnd, seed);
+    }
+
+    /**
+     * Prepares a session whose {@link #userImages(String)} read the user's files directory.
+     *
+     * @param filesDirectory the user's files directory (v1 {@code FILE_DIR}); null: default images only
+     */
+    public GameSession(GameDescriptor descriptor, Enum<?> variant, Settings settings, java.nio.file.Path filesDirectory,
+                       FxGazeService gazeService, Pane root, Runnable onEnd, long seed) {
         this.descriptor = Objects.requireNonNull(descriptor, "descriptor");
         this.variant = Objects.requireNonNull(variant, "variant");
         this.settings = Objects.requireNonNull(settings, "settings");
@@ -77,6 +89,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.translations = BundleTranslations.load(loader, settings.locale(),
             BundleTranslations.gameBundle(descriptor.resourceRoot()), BundleTranslations.COMMON_BUNDLE);
         this.random = new SplittableRandom(seed);
+        this.filesDirectory = filesDirectory;
     }
 
     /** Instantiates the game and calls {@link Game#start}. JavaFX thread. */
@@ -137,6 +150,12 @@ public final class GameSession implements GameContext, AutoCloseable {
     }
 
     @Override
+    public net.gazeplay.sdk.UserImages userImages(String folder) {
+        return userImages.computeIfAbsent(folder, f -> new net.gazeplay.core.media.UserImageLibrary(
+            net.gazeplay.core.media.UserImageFiles.of(filesDirectory, f), random));
+    }
+
+    @Override
     public Translations translations() {
         return translations;
     }
@@ -188,6 +207,8 @@ public final class GameSession implements GameContext, AutoCloseable {
         scope.close();
         audio.stopAll();
         assets.clear();
+        userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::clear);
+        userImages.clear();
         root.getChildren().clear();
         log.info("Game {} closed ({} goals reached / {})", descriptor.id(), stats.goalsReachedProperty().get(),
             stats.goalsToReach());

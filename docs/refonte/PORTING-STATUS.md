@@ -16,7 +16,7 @@
 | `colorblend` | colorblend | 4 | 395 | 0.9 | vide | legacy |
 | `colors` | Coloring | 8 | 1743 | 12.4 | vide | legacy |
 | `connect4` | Connect4 | 6 | 463 | 0.1 |  | legacy |
-| `creampie` | Creampie | 6 | 423 | 0.5 |  | legacy |
+| `creampie` | Creampie | 6 | 423 | 0.5 |  | **porté** (`v2/games/creampie`, id `creampie`) ; écarts connus : limiteur v1 non porté, priorité d'affichage v1 (`absolutePriority`) non reprise, zones d'intérêt (AOI) des stats en phase 5 |
 | `cups` | CupsBalls | 10 | 795 | 0.0 |  | legacy |
 | `dice` | Dice | 4 | 292 | 0.1 | vide | legacy |
 | `divisor` | Divisor, Rabbits | 7 | 498 | 1.0 |  | legacy |
