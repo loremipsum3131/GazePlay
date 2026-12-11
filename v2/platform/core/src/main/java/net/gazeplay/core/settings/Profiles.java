@@ -1,5 +1,6 @@
 package net.gazeplay.core.settings;
 
+import net.gazeplay.core.files.ConfinedPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,6 +80,7 @@ public final class Profiles {
 
     /**
      * The profile named {@code name}, whether its folder exists or not (v1 creates it on first use), or empty
+     * when its folder (or {@code profiles/}) is a link, which could lead out of {@code ~/GazePlay}, or
      * when the name is not valid.
      */
     public static Optional<Profile> named(Path home, String name) {
@@ -93,6 +95,13 @@ public final class Profiles {
             return Optional.empty();
         }
         if (!profiles.equals(directory.getParent())) {
+            return Optional.empty();
+        }
+        // profiles/ or profiles/<name> as a link would lead the settings and statistics out of ~/GazePlay.
+        try {
+            ConfinedPaths.requireNoLinkBelow(gazePlayFolder(home), directory);
+        } catch (IOException e) {
+            log.warn("Profile {} ignored: {}", name, e.getMessage());
             return Optional.empty();
         }
         return Optional.of(new Profile(name, gazePlayFolder(home), directory));

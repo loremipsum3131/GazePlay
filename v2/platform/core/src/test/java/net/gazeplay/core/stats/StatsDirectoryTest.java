@@ -135,6 +135,97 @@ class StatsDirectoryTest {
     }
 
     @Test
+    void aStatisticsDirectoryThatIsALinkIsNeitherWrittenNorRead() throws IOException {
+        Path secret = Files.createDirectories(temp.resolve("secret"));
+        Files.createDirectories(statistics().getParent());
+        try {
+            Files.createSymbolicLink(statistics(), secret);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+        StatsDirectory directory = new StatsDirectory(statistics());
+
+        assertThatThrownBy(() -> directory.save(SessionFormatTest.sample())).hasMessageContaining("Link");
+        assertThat(secret).isEmptyDirectory();
+        assertThat(directory.list()).isEmpty();
+        assertThatThrownBy(directory::deleteAll).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> directory.exportZip(temp.resolve("out.zip"))).isInstanceOf(IOException.class);
+    }
+
+    /** A profile folder leading out of ~/GazePlay: its statistics are neither written nor read. */
+    @Test
+    void aLinkedProfileFolderIsRefusedUpToTheGazePlayFolder() throws IOException {
+        Path gazePlay = Files.createDirectories(temp.resolve("GazePlay"));
+        Path secret = Files.createDirectories(temp.resolve("secret"));
+        Files.createDirectories(gazePlay.resolve("profiles"));
+        try {
+            Files.createSymbolicLink(gazePlay.resolve("profiles/Léo"), secret);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+        StatsDirectory directory = new StatsDirectory(gazePlay.resolve("profiles/Léo/statistics"), gazePlay);
+
+        assertThatThrownBy(() -> directory.save(SessionFormatTest.sample())).isInstanceOf(IOException.class);
+        assertThat(secret).isEmptyDirectory();
+        assertThat(directory.list()).isEmpty();
+    }
+
+    @Test
+    void aGazePlayFolderThatIsItselfALinkIsAccepted() throws IOException {
+        Path moved = Files.createDirectories(temp.resolve("other-disk/GazePlay"));
+        Path link = temp.resolve("home/GazePlay");
+        Files.createDirectories(link.getParent());
+        try {
+            Files.createSymbolicLink(link, moved);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+        StatsDirectory directory = new StatsDirectory(link.resolve("statistics"), link);
+
+        Path saved = directory.save(SessionFormatTest.sample());
+
+        assertThat(directory.list()).extracting(StatsDirectory.StoredSession::file).containsExactly(saved);
+    }
+
+    @Test
+    void aHostileFileNeverHidesTheOthers() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        Path saved = directory.save(SessionFormatTest.sample());
+        Path day = Files.createDirectories(statistics().resolve("hostile/2026-12-12"));
+        // Many values outside the points: rejected by the value budget, or simply not a statistics file.
+        Files.writeString(day.resolve("2026-12-12-10-00-00-session.json"),
+            "{\"format\":\"gazeplay-stats\",\"junk\":[" + "[0],".repeat(400_000) + "0]}");
+        Files.writeString(day.resolve("2026-12-12-10-00-01-session.json"), "[".repeat(10_000));
+        Files.writeString(day.resolve("2026-12-12-10-00-02-session.json"), "\u0000");
+
+        assertThat(directory.list()).extracting(StatsDirectory.StoredSession::file).containsExactly(saved);
+    }
+
+    @Test
+    void anExportIntoALinkToTheStatisticsIsRefused() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        directory.save(SessionFormatTest.sample());
+        Path link = temp.resolve("export");
+        try {
+            Files.createSymbolicLink(link, statistics());
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+
+        assertThatThrownBy(() -> directory.exportZip(link.resolve("stats.zip"))).hasMessageContaining("inside");
+    }
+
+    @Test
+    void anExportLeftByACrashIsNotExported() throws IOException {
+        StatsDirectory directory = new StatsDirectory(statistics());
+        directory.save(SessionFormatTest.sample());
+        Files.writeString(statistics().resolve(".gazeplay-export-123.tmp"), "partial zip");
+        Path zip = Files.createDirectories(temp.resolve("export")).resolve("stats.zip");
+
+        assertThat(directory.exportZip(zip)).isEqualTo(1);
+    }
+
+    @Test
     void exportsEveryFileIntoAZip() throws IOException {
         StatsDirectory directory = new StatsDirectory(statistics());
         directory.save(SessionFormatTest.sample());

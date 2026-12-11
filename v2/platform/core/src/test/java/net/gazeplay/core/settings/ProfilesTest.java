@@ -84,6 +84,35 @@ class ProfilesTest {
         }
 
         assertThat(Profiles.list(home)).isEmpty();
+        assertThat(Profiles.named(home, "Linked")).as("named, not only listed").isEmpty();
+    }
+
+    @Test
+    void aLinkedProfilesFolderLeadsToNoProfile() throws IOException {
+        Path elsewhere = Files.createDirectories(home.resolve("elsewhere"));
+        Files.createDirectories(elsewhere.resolve("Léo"));
+        Files.createDirectories(Profiles.gazePlayFolder(home));
+        try {
+            Files.createSymbolicLink(Profiles.profilesFolder(home), elsewhere);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+
+        assertThat(Profiles.named(home, "Léo")).isEmpty();
+        assertThat(Profiles.named(home, "Newcomer")).as("not created yet, but through the link").isEmpty();
+    }
+
+    @Test
+    void aGazePlayFolderThatIsItselfALinkIsAccepted() throws IOException {
+        Path moved = Files.createDirectories(home.resolve("other-disk/GazePlay"));
+        Files.createDirectories(moved.resolve("profiles/Léo"));
+        try {
+            Files.createSymbolicLink(home.resolve("GazePlay"), moved);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+
+        assertThat(Profiles.named(home, "Léo")).isPresent();
     }
 
     @Test

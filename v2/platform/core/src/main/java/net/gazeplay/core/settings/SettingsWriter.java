@@ -66,6 +66,11 @@ public final class SettingsWriter {
             throw new IOException("Settings file outside the GazePlay folder: " + file);
         }
         Path parent = target.getParent();
+        // Before creating anything: a link in the existing part of the path must not lead the folders created
+        // (and the write) outside the GazePlay folder.
+        if (!net.gazeplay.core.files.ConfinedPaths.isInside(folder, parent)) {
+            throw new IOException("Settings file outside the GazePlay folder: " + file);
+        }
         Files.createDirectories(parent);
         // A link in the path must not lead the write outside the GazePlay folder.
         if (!parent.toRealPath().startsWith(folder.toRealPath())) {

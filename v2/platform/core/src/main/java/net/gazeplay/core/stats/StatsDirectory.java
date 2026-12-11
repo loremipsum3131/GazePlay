@@ -1,5 +1,6 @@
 package net.gazeplay.core.stats;
 
+import net.gazeplay.core.files.ConfinedPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,6 +50,7 @@ public final class StatsDirectory {
 
     static final String SESSION_SUFFIX = "-session.json";
     static final String V1_SUFFIX = "-replayData.json";
+    private static final String EXPORT_PREFIX = ".gazeplay-export-";
 
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final Pattern DATE_FOLDER = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
@@ -58,10 +60,35 @@ public final class StatsDirectory {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
 
     private final Path directory;
+    /** Folder {@link #directory} must lie in, links resolved ({@code ~/GazePlay}). */
+    private final Path root;
 
-    /** Statistics in {@code directory}, the profile's statistics directory (it may not exist yet). */
+    /**
+     * Statistics in {@code directory}, the profile's statistics directory (it may not exist yet), which must not
+     * be a link.
+     */
     public StatsDirectory(Path directory) {
+        this(directory, directory.toAbsolutePath().normalize().getParent());
+    }
+
+    /**
+     * Statistics in {@code directory} (it may not exist yet), inside {@code root}, the GazePlay folder: nothing
+     * between them may be a link (a profile folder or {@code statistics} leading out of {@code ~/GazePlay}).
+     */
+    public StatsDirectory(Path directory, Path root) {
         this.directory = directory.toAbsolutePath().normalize();
+        this.root = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
+        if (!this.directory.startsWith(this.root) || this.directory.equals(this.root)) {
+            throw new IllegalArgumentException(directory + " is not inside " + root);
+        }
+    }
+
+    /**
+     * Fails when the directory, or a folder between it and the GazePlay folder, is a link or leads elsewhere
+     * once links are resolved: checked before anything is read, created, written or deleted.
+     */
+    private void checkDirectory() throws IOException {
+        ConfinedPaths.requireNoLinkBelow(root, directory);
     }
 
     /** Statistics directory of the default profile, as in v1: {@code ~/GazePlay/statistics}. */
@@ -89,6 +116,7 @@ public final class StatsDirectory {
      */
     public Path save(SessionRecord record) throws IOException {
         Path folder = directory.resolve(folderName(record)).resolve(DAY.format(record.start()));
+        checkDirectory();
         checkConfined(folder);
         Files.createDirectories(folder);
         Path temporary = Files.createTempFile(folder, ".session-", ".tmp");
@@ -132,44 +160,60 @@ public final class StatsDirectory {
     }
 
     /**
-     * Summaries of every v2 and v1 game of the profile, most recent first. Unreadable, corrupt or too large
-     * files are skipped (and logged).
+     * Summaries of every v2 and v1 game of the profile, most recent first. Unreadable, corrupt, hostile or too
+     * large files and folders are skipped (and logged): one of them never hides the others. Stops early, with
+     * what was read, when the thread is interrupted (screen closed).
      */
     public List<StoredSession> list() {
-        List<Path> files = new ArrayList<>();
         try {
-            for (Path game : children(directory)) {
-                if (!Files.isDirectory(game, LinkOption.NOFOLLOW_LINKS)) {
+            checkDirectory();
+        } catch (IOException e) {
+            log.warn("Statistics not read: {}", e.getMessage());
+            return List.of();
+        }
+        List<Path> files = new ArrayList<>();
+        for (Path game : childrenOrNone(directory)) {
+            if (!Files.isDirectory(game, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            for (Path day : childrenOrNone(game)) {
+                if (!Files.isDirectory(day, LinkOption.NOFOLLOW_LINKS)
+                    || !DATE_FOLDER.matcher(day.getFileName().toString()).matches()) {
                     continue;
                 }
-                for (Path day : children(game)) {
-                    if (!Files.isDirectory(day, LinkOption.NOFOLLOW_LINKS)
-                        || !DATE_FOLDER.matcher(day.getFileName().toString()).matches()) {
-                        continue;
-                    }
-                    for (Path file : children(day)) {
-                        if (FILE_NAME.matcher(file.getFileName().toString()).matches()
-                            && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                            files.add(file);
-                        }
+                for (Path file : childrenOrNone(day)) {
+                    if (FILE_NAME.matcher(file.getFileName().toString()).matches()
+                        && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                        files.add(file);
                     }
                 }
             }
-        } catch (IOException e) {
-            log.warn("Cannot list the statistics in {}", directory, e);
         }
         // File names start with the date and time: the most recent first, before reading anything.
         files.sort(Comparator.comparing((Path file) -> file.getFileName().toString()).reversed());
         List<StoredSession> sessions = new ArrayList<>();
         for (Path file : files.subList(0, Math.min(files.size(), MAX_SESSIONS))) {
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
             try {
                 sessions.add(new StoredSession(file, read(file, false)));
-            } catch (IOException | RuntimeException e) {
+            } catch (IOException | RuntimeException | StackOverflowError e) {
                 log.warn("Ignored statistics file {}: {}", file, e.getMessage());
             }
         }
         sessions.sort(Comparator.comparing((StoredSession s) -> s.summary().start().toInstant()).reversed());
         return sessions;
+    }
+
+    /** The entries of {@code folder}, or none (logged) when it cannot be read. */
+    private static List<Path> childrenOrNone(Path folder) {
+        try {
+            return children(folder);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Cannot list the statistics in {}: {}", folder, e.getMessage());
+            return List.of();
+        }
     }
 
     private static List<Path> children(Path folder) throws IOException {
@@ -196,6 +240,7 @@ public final class StatsDirectory {
     }
 
     private SessionRecord read(Path file, boolean withPoints) throws IOException {
+        checkDirectory();
         Path checked = checkConfined(file);
         if (!Files.isRegularFile(checked, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Not a regular file: " + checked);
@@ -222,12 +267,18 @@ public final class StatsDirectory {
      * @return the number of files exported
      */
     public int exportZip(Path target) throws IOException {
+        checkDirectory();
         Path zip = target.toAbsolutePath().normalize();
         if (zip.startsWith(directory)) {
             throw new IOException("The export cannot be written inside the statistics directory");
         }
         Path parent = Objects.requireNonNull(zip.getParent(), "parent");
-        Path temporary = Files.createTempFile(parent, ".gazeplay-export-", ".tmp");
+        // Also through a link: the zip would be walked while it is written.
+        if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+            && parent.toRealPath().startsWith(directory.toRealPath())) {
+            throw new IOException("The export cannot be written inside the statistics directory");
+        }
+        Path temporary = Files.createTempFile(parent, EXPORT_PREFIX, ".tmp");
         int[] count = {0};
         try {
             try (OutputStream file = Files.newOutputStream(temporary);
@@ -236,7 +287,10 @@ public final class StatsDirectory {
                     Files.walkFileTree(directory, new SimpleFileVisitor<>() {
                         @Override
                         public FileVisitResult visitFile(Path path, BasicFileAttributes attributes) throws IOException {
-                            if (attributes.isRegularFile()) {
+                            String fileName = path.getFileName().toString();
+                            // An export in progress (this one, or one left by a crash) is never exported.
+                            boolean export = fileName.startsWith(EXPORT_PREFIX) && fileName.endsWith(".tmp");
+                            if (attributes.isRegularFile() && !export) {
                                 String name = directory.relativize(path).toString().replace('\\', '/');
                                 out.putNextEntry(new ZipEntry("statistics/" + name));
                                 Files.copy(path, out);
@@ -267,6 +321,7 @@ public final class StatsDirectory {
      * @return the number of files deleted
      */
     public int deleteAll() throws IOException {
+        checkDirectory();
         if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             return 0;
         }

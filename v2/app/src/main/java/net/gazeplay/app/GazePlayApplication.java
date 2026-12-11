@@ -155,7 +155,8 @@ public final class GazePlayApplication extends Application {
         if (statistics != null) {
             statistics.close();
         }
-        statistics = new StatsService(new StatsDirectory(profile.profile().directory().resolve("statistics")));
+        statistics = new StatsService(new StatsDirectory(profile.profile().directory().resolve("statistics"),
+            profile.profile().gazePlayFolder()));
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
         settingsService = new SettingsService(profile,
             launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
