@@ -28,8 +28,8 @@ import java.util.Properties;
  *   <li>before the first write by this version, the file is copied to {@code GazePlay.properties.bak}, which is
  *       never overwritten afterwards: it keeps the settings as v1 left them.</li>
  * </ul>
- * The file must lie inside the GazePlay folder. A file that cannot be read is never replaced (its keys would
- * be lost). I/O: never on the JavaFX thread.
+ * The file must lie inside the GazePlay folder, or the folder of its profile (which may be a link). A file
+ * that cannot be read is never replaced (its keys would be lost). I/O: never on the JavaFX thread.
  */
 public final class SettingsWriter {
 
@@ -49,7 +49,8 @@ public final class SettingsWriter {
     /**
      * Sets {@code changes} in {@code file}, creating it (and its profile folder) if needed.
      *
-     * @param gazePlayFolder {@code ~/GazePlay}: {@code file} must lie inside it
+     * @param gazePlayFolder the folder {@code file} must lie in, links resolved: {@code ~/GazePlay} for the default
+     *                       profile, the profile folder for a named one (which may be a link, followed as in v1)
      * @return whether the file was written (false when every value was already the same)
      * @throws IOException when the file cannot be read or written, or lies outside {@code gazePlayFolder}; the
      *                     file is then left as it was

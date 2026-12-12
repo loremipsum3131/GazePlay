@@ -92,7 +92,8 @@ public final class ProfileSettings {
             written.putAll(creationKeys);
         }
         written.putAll(changes);
-        return SettingsWriter.write(profile.gazePlayFolder(), profile.settingsFile(), written);
+        // Confined to the profile folder, links resolved: a profile reached through a link (v1) is written there.
+        return SettingsWriter.write(profile.directory(), profile.settingsFile(), written);
     }
 
     private AppSettings toSettings() {

@@ -152,22 +152,98 @@ class StatsDirectoryTest {
         assertThatThrownBy(() -> directory.exportZip(temp.resolve("out.zip"))).isInstanceOf(IOException.class);
     }
 
-    /** A profile folder leading out of ~/GazePlay: its statistics are neither written nor read. */
+    /** With the GazePlay folder as root, a link between it and the directory is still refused. */
     @Test
-    void aLinkedProfileFolderIsRefusedUpToTheGazePlayFolder() throws IOException {
+    void aLinkBetweenTheRootAndTheDirectoryIsRefused() throws IOException {
         Path gazePlay = Files.createDirectories(temp.resolve("GazePlay"));
         Path secret = Files.createDirectories(temp.resolve("secret"));
         Files.createDirectories(gazePlay.resolve("profiles"));
-        try {
-            Files.createSymbolicLink(gazePlay.resolve("profiles/Léo"), secret);
-        } catch (UnsupportedOperationException | IOException e) {
-            return; // no symbolic links on this system
+        if (!link(gazePlay.resolve("profiles/Léo"), secret)) {
+            return;
         }
         StatsDirectory directory = new StatsDirectory(gazePlay.resolve("profiles/Léo/statistics"), gazePlay);
 
         assertThatThrownBy(() -> directory.save(SessionFormatTest.sample())).isInstanceOf(IOException.class);
         assertThat(secret).isEmptyDirectory();
         assertThat(directory.list()).isEmpty();
+    }
+
+    /** As in v1, a profile folder linked to another disk: its statistics are written there and read back. */
+    @Test
+    void theStatisticsOfALinkedProfileAreWrittenInItsTarget() throws IOException {
+        Path profileFolder = linkedProfile();
+        if (profileFolder == null) {
+            return;
+        }
+        Path target = temp.resolve("other-disk/Léo");
+        StatsDirectory directory = new StatsDirectory(profileFolder.resolve("statistics"), profileFolder);
+
+        Path saved = directory.save(SessionFormatTest.sample());
+
+        assertThat(target.resolve("statistics/ColoredBubbles/2026-12-11/2026-12-11-14-03-05-session.json"))
+            .isRegularFile();
+        assertThat(directory.list()).extracting(StatsDirectory.StoredSession::file).containsExactly(saved);
+        assertThat(directory.load(saved).gameId()).isEqualTo(SessionFormatTest.sample().gameId());
+    }
+
+    /** Below the statistics directory of a linked profile, links are still never followed. */
+    @Test
+    void deleteAllNeverCrossesALinkInsideALinkedProfile() throws IOException {
+        Path profileFolder = linkedProfile();
+        if (profileFolder == null) {
+            return;
+        }
+        StatsDirectory directory = new StatsDirectory(profileFolder.resolve("statistics"), profileFolder);
+        directory.save(SessionFormatTest.sample());
+        Path secret = Files.createDirectories(temp.resolve("secret/game"));
+        Path kept = Files.writeString(secret.resolve("kept.txt"), "kept");
+        Path statistics = temp.resolve("other-disk/Léo/statistics");
+        if (!link(statistics.resolve("linked"), secret.getParent())) {
+            return;
+        }
+
+        assertThat(directory.list()).hasSize(1);
+        assertThat(directory.deleteAll()).as("the session file and the link").isEqualTo(2);
+
+        assertThat(kept).hasContent("kept");
+        assertThat(statistics).isEmptyDirectory();
+    }
+
+    /** An export of a linked profile is never written in its statistics, by either path. */
+    @Test
+    void anExportIntoTheTargetOfALinkedProfileIsRefused() throws IOException {
+        Path profileFolder = linkedProfile();
+        if (profileFolder == null) {
+            return;
+        }
+        StatsDirectory directory = new StatsDirectory(profileFolder.resolve("statistics"), profileFolder);
+        directory.save(SessionFormatTest.sample());
+        Path real = temp.resolve("other-disk/Léo/statistics");
+
+        assertThatThrownBy(() -> directory.exportZip(real.resolve("stats.zip"))).hasMessageContaining("inside");
+        assertThatThrownBy(() -> directory.exportZip(real.resolve("ColoredBubbles/stats.zip")))
+            .hasMessageContaining("inside");
+        assertThatThrownBy(() -> directory.exportZip(profileFolder.resolve("statistics/stats.zip")))
+            .hasMessageContaining("inside");
+        Path zip = Files.createDirectories(temp.resolve("export")).resolve("stats.zip");
+        assertThat(directory.exportZip(zip)).isEqualTo(1);
+    }
+
+    /** {@code GazePlay/profiles/Léo} linked to {@code other-disk/Léo}; null without symbolic links. */
+    private Path linkedProfile() throws IOException {
+        Path target = Files.createDirectories(temp.resolve("other-disk/Léo"));
+        Path profiles = Files.createDirectories(temp.resolve("GazePlay/profiles"));
+        return link(profiles.resolve("Léo"), target) ? profiles.resolve("Léo") : null;
+    }
+
+    /** Creates a symbolic link; false when this system cannot (Windows without the privilege). */
+    private static boolean link(Path link, Path target) {
+        try {
+            Files.createSymbolicLink(link, target);
+            return true;
+        } catch (UnsupportedOperationException | IOException e) {
+            return false;
+        }
     }
 
     @Test
