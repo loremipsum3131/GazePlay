@@ -48,7 +48,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("fx")
 class NavigatorSingTest {
 
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10};
+    private static final byte[] JPEG = jpeg();
+
+    private static byte[] jpeg() {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(480, 360,
+                java.awt.image.BufferedImage.TYPE_INT_RGB), "jpg", out);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
 
     @TempDir
     Path temp;
@@ -63,6 +74,10 @@ class NavigatorSingTest {
     private final List<URI> downloads = new CopyOnWriteArrayList<>();
     private final List<URI> opened = new CopyOnWriteArrayList<>();
     private volatile boolean browserFails;
+    /** Whether every opening was asked on the JavaFX thread (GTK). */
+    private volatile boolean openedOnFxThread = true;
+    /** The focus of GazePlay's window, moved by the tests. */
+    private final javafx.beans.property.BooleanProperty focused = new javafx.beans.property.SimpleBooleanProperty(true);
 
     private void open(String settings) throws IOException {
         Path file = Profiles.defaultProfile(temp).settingsFile();
@@ -90,7 +105,9 @@ class NavigatorSingTest {
                 downloads.add(uri);
                 return JPEG.clone();
             });
+            navigator.judgeFocusWith(focused);
             navigator.openVideosWith(uri -> {
+                openedOnFxThread &= javafx.application.Platform.isFxApplicationThread();
                 if (browserFails) {
                     throw new IOException("no browser");
                 }
@@ -160,8 +177,19 @@ class NavigatorSingTest {
         sendFor(song, 1500);
         away(400);
         sendFor(song, 1500);
-        assertThat(opened).containsExactly(
-            URI.create("https://www.youtube.com/watch?v=au6du1rItcM"));
+        assertThat(opened).hasSize(1);
+        assertThat(openedOnFxThread).isTrue();
+        URI page = opened.get(0);
+        assertThat(page.toString()).matches("http://127\\.0\\.0\\.1:\\d+/[A-Za-z0-9_-]{32}/au6du1rItcM");
+        assertThat(VideoBrowser.isPlayerPage(page)).isTrue();
+        // The page served on the loopback interface embeds the player without advertising cookies.
+        try (java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+            .proxy(java.net.http.HttpClient.Builder.NO_PROXY).build()) {
+            java.net.http.HttpResponse<String> response = client.send(java.net.http.HttpRequest.newBuilder(page).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).contains("https://www.youtube-nocookie.com/embed/au6du1rItcM?autoplay=1");
+        }
         assertThat(FxToolkit.call(gaze::registeredCount)).as("no gaze target while the video plays").isZero();
 
         // Back to the songs (the caregiver's click), then the pictures come from the profile folder.
@@ -185,8 +213,79 @@ class NavigatorSingTest {
         fixate("#sing-video-NPYr6f9ivXs", () -> root.lookupAll(".notice").size() == 1);
         waitFor("back to the songs", () -> "sing-screen".equals(navigator.shownScreen()));
         assertThat(opened).isEmpty();
+        // The failure was said: the next choice opens at once (no 3 s guard).
+        browserFails = false;
+        fixate("#sing-video-NPYr6f9ivXs", () -> !opened.isEmpty());
+        assertThat(opened).hasSize(1);
         FxToolkit.run(navigator::leaveGame);
         assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("menu");
+    }
+
+    @Test
+    void nothingOpensWithoutTheFocusAndTheSongsComeBackWithIt() throws Exception {
+        open("SING_ENABLED=true\n");
+        fixate("#menu-sing", () -> "sing-screen".equals(navigator.shownScreen()));
+        // A browser lies over GazePlay: the eye tracker still "sees" the tile under it.
+        FxToolkit.run(() -> focused.set(false));
+        Point2D song = centre("#sing-video-NPYr6f9ivXs");
+        away(350);
+        sendFor(song, 1500);
+        assertThat(opened).as("no video while GazePlay's window has not the focus").isEmpty();
+        assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("sing-screen");
+        FxToolkit.run(() -> focused.set(true));
+        fixate("#sing-video-NPYr6f9ivXs", () -> !opened.isEmpty());
+        assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("sing-playing");
+        // The browser takes the focus, the caregiver closes it: the songs again, tiles armed only after leaving.
+        FxToolkit.run(() -> focused.set(false));
+        assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("sing-playing");
+        FxToolkit.run(() -> focused.set(true));
+        assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("sing-screen");
+        Point2D first = centre("#sing-video-NPYr6f9ivXs");
+        Thread.sleep(SongLaunchGuard.MINIMUM_INTERVAL.toMillis());
+        sendFor(first, 1500);
+        assertThat(opened).as("a still gaze on a tile that appeared under it").hasSize(1);
+    }
+
+    @Test
+    void withAGazeDrivenPointerBackToTheSongsAsksForAConfirmation() throws Exception {
+        open("SING_ENABLED=true\nGAZE_DRIVEN_CURSOR=true\n");
+        fixate("#menu-sing", () -> "sing-screen".equals(navigator.shownScreen()));
+        fixate("#sing-video-NPYr6f9ivXs", () -> !opened.isEmpty());
+        Thread.sleep(450); // the press guard of the screen
+        FxToolkit.run(() -> root.lookup(".sing-back-to-list").fireEvent(press()));
+        assertThat(FxToolkit.call(navigator::shownScreen)).isEqualTo("sing-playing");
+        assertThat(lookup(".home-confirm")).isNotNull();
+    }
+
+    @Test
+    void turningItOffDeletesTheKeptPictures() throws Exception {
+        open("SING_ENABLED=true\n");
+        fixate("#menu-sing", () -> "sing-screen".equals(navigator.shownScreen()));
+        Path pictures = SingThumbnails.folder(Profiles.defaultProfile(temp).directory());
+        waitFor("the pictures", () -> root.lookupAll(".sing-thumbnail").size() == 2);
+        assertThat(pictures.resolve("au6du1rItcM.jpg")).exists();
+        FxToolkit.run(() -> {
+            navigator.showSettings();
+            layout();
+            ((CheckBox) root.lookup("#settings-sing-enabled")).setSelected(false);
+        });
+        Thread.sleep(450);
+        FxToolkit.run(() -> saveTile().fireEvent(press()));
+        waitFor("the pictures deleted", () -> !Files.exists(pictures));
+        assertThat(lookup("#menu-sing")).isNull();
+    }
+
+    private Node saveTile() {
+        return root.lookupAll(".tile").stream()
+            .filter(tile -> tile.lookupAll(".tile-label").stream()
+                .anyMatch(l -> ((Label) l).getText().equals("Enregistrer")))
+            .findFirst().orElseThrow();
+    }
+
+    private static javafx.scene.input.MouseEvent press() {
+        return new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_PRESSED, 1, 1, 1, 1,
+            javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, false,
+            false, true, null);
     }
 
     @Test

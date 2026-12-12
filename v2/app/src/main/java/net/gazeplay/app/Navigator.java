@@ -29,7 +29,6 @@ import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.sing.HttpThumbnailFetcher;
 import net.gazeplay.core.sing.SingThumbnails;
 import net.gazeplay.core.sing.SingVideo;
-import net.gazeplay.core.sing.YouTubeLinks;
 import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.legacy.LegacyCatalog;
 import net.gazeplay.legacy.LegacyGame;
@@ -127,8 +126,12 @@ final class Navigator {
     private HttpThumbnailFetcher httpFetcher;
     /** The pictures of the videos, or null: created the first time the "Let's sing" screen is shown. */
     private SingThumbnails songPictures;
-    /** Starts the browser (never on the JavaFX thread); created when needed. */
-    private java.util.concurrent.ExecutorService browserStarter;
+    /** Starts the local player page (never on the JavaFX thread); created when needed. */
+    private java.util.concurrent.ExecutorService playerStarter;
+    /** Serves the page playing a video (loopback only), started with the first video. */
+    private final net.gazeplay.core.sing.LocalPlayerServer playerServer = new net.gazeplay.core.sing.LocalPlayerServer();
+    /** Whether GazePlay's window has the focus; null: the window's own (tests give theirs). */
+    private javafx.beans.value.ObservableBooleanValue focusOverride;
     private final SongLaunchGuard songGuard = new SongLaunchGuard();
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
@@ -277,8 +280,12 @@ final class Navigator {
                 return;
             }
             String tracker = settings.eyeTracker();
+            boolean singing = settings.sing().enabled();
             settings = service.apply(changes, error -> Platform.runLater(
                 () -> showNotice(texts.text("settings.notSaved", error.getMessage()))));
+            if (singing && !settings.sing().enabled()) {
+                forgetSongs();
+            }
             texts = BundleTranslations.load(Navigator.class.getClassLoader(), settings.game().locale(),
                 BundleTranslations.COMMON_BUNDLE);
             showMenu();
@@ -668,9 +675,10 @@ final class Navigator {
         if (folderLister != null) {
             folderLister.shutdownNow();
         }
-        if (browserStarter != null) {
-            browserStarter.shutdownNow();
+        if (playerStarter != null) {
+            playerStarter.shutdownNow();
         }
+        playerServer.close();
         if (songPictures != null) {
             songPictures.close();
         }
@@ -796,47 +804,83 @@ final class Navigator {
     /**
      * Opens {@code video} in the web browser, once per decision ({@link SongLaunchGuard}), and shows a screen
      * without gaze targets meanwhile: the player looks at the browser, whose window may lie over GazePlay's,
-     * and the eye tracker's positions must never select a tile under it.
+     * and the eye tracker's positions must never select a tile under it. Nothing opens while GazePlay's window
+     * does not have the focus: the eye tracker does not see a browser lying over GazePlay, so a fixation "on" a
+     * tile may be a look at the video. The page is served from the loopback interface
+     * ({@link net.gazeplay.core.sing.LocalPlayerServer}, started in the background), then opened on the JavaFX
+     * thread (the browser call of GTK must stay on it).
      */
     private void playSong(SingVideo video) {
-        if (!settings.sing().enabled() || !songGuard.tryLaunch(System.nanoTime())) {
+        if (!settings.sing().enabled() || !windowFocused() || !songGuard.tryLaunch(System.nanoTime())) {
             return;
         }
-        java.net.URI address = YouTubeLinks.playUrl(video.id());
+        java.util.Set<String> listed = settings.sing().videos().stream().map(SingVideo::id)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
         showSongPlaying(video);
         DefaultGameScope shownOn = screenScope;
-        if (browserStarter == null) {
-            browserStarter = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
-                Thread thread = new Thread(task, "gazeplay-sing-browser");
+        if (playerStarter == null) {
+            playerStarter = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "gazeplay-sing-start");
                 thread.setDaemon(true);
                 return thread;
             });
         }
-        VideoBrowser browser = videoBrowser;
         try {
-            browserStarter.execute(() -> {
+            playerStarter.execute(() -> {
+                java.net.URI page;
                 try {
-                    browser.open(address);
-                    log.info("Video {} opened in the web browser", video.id());
+                    page = playerServer.pageFor(video.id(), listed);
                 } catch (java.io.IOException | RuntimeException e) {
-                    log.warn("Video {} not opened", video.id(), e);
-                    Platform.runLater(() -> {
-                        showNotice(texts.text("sing.notOpened"));
-                        if (shownOn == screenScope && !shownOn.isClosed()) {
-                            showSongs();
-                        }
-                    });
+                    log.warn("Player page of video {} not served: {}", video.id(), e.getClass().getSimpleName());
+                    Platform.runLater(() -> songNotOpened(shownOn));
+                    return;
                 }
+                Platform.runLater(() -> {
+                    if (shownOn != screenScope || shownOn.isClosed()) {
+                        return; // left meanwhile (quit key, back): nothing opens
+                    }
+                    try {
+                        videoBrowser.open(page);
+                        log.info("Opening of video {} requested", video.id());
+                    } catch (java.io.IOException | RuntimeException e) {
+                        log.warn("Video {} not opened: {}", video.id(), e.getClass().getSimpleName());
+                        songNotOpened(shownOn);
+                    }
+                });
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {
             log.debug("Video not opened: the application is closing");
         }
     }
 
+    /** The browser could not be started: says so, shows the songs again and lets the next choice open at once. */
+    private void songNotOpened(DefaultGameScope shownOn) {
+        songGuard.reset();
+        showNotice(texts.text("sing.notOpened"));
+        if (shownOn == screenScope && !shownOn.isClosed()) {
+            showSongs();
+        }
+    }
+
+    /** Whether GazePlay's window has the focus (true without a window). */
+    private boolean windowFocused() {
+        javafx.beans.value.ObservableBooleanValue focus = windowFocus();
+        return focus == null || focus.get();
+    }
+
+    private javafx.beans.value.ObservableBooleanValue windowFocus() {
+        if (focusOverride != null) {
+            return focusOverride;
+        }
+        return root.getScene() == null || root.getScene().getWindow() == null ? null
+            : root.getScene().getWindow().focusedProperty();
+    }
+
     /**
      * While a video plays in the browser: its title, how to come back, and a click-only button back to the songs
-     * (the quit key leaves to the home screen). When GazePlay's window gets the focus back (the caregiver closed the
-     * browser), the songs come back by themselves.
+     * (with a gaze-driven pointer, through a confirmation, like the caregiver tiles); the quit key leaves to the
+     * home screen. When GazePlay's window gets the focus back (the caregiver closed the browser tab or window),
+     * the songs come back by themselves, their tiles armed only once the gaze has left them.
      */
     private void showSongPlaying(SingVideo video) {
         resetScreen();
@@ -846,27 +890,53 @@ final class Navigator {
         Label hint = new Label(texts.text("sing.playingHint"));
         hint.getStyleClass().add("hint");
         hint.setWrapText(true);
-        Node back = tile(texts.text("sing.backToList"), null, this::showSongs, false);
+        Node back = tile(texts.text("sing.backToList"), null, settings.gazeDrivenCursor()
+            ? () -> askToConfirm(content, texts.text("sing.backConfirm"), this::showSongs) : this::showSongs, false);
         back.getStyleClass().add("sing-back-to-list");
         VBox screen = new VBox(32, playing, hint, back);
         screen.setAlignment(Pos.CENTER);
         screen.setPadding(new Insets(48));
-        screen.setId("sing-playing");
-        content.getChildren().setAll(screen);
-        if (root.getScene() != null && root.getScene().getWindow() != null) {
-            javafx.stage.Window window = root.getScene().getWindow();
+        StackPane layer = new StackPane(screen);
+        layer.setId("sing-playing");
+        content.getChildren().setAll(layer);
+        javafx.beans.value.ObservableBooleanValue focus = windowFocus();
+        if (focus != null) {
             boolean[] left = {false};
             DefaultGameScope shownOn = screenScope;
-            javafx.beans.value.ChangeListener<Boolean> focus = (observable, before, focused) -> {
+            javafx.beans.value.ChangeListener<Boolean> listener = (observable, before, focused) -> {
                 if (!focused) {
                     left[0] = true;
                 } else if (left[0] && shownOn == screenScope && !shownOn.isClosed()) {
                     showSongs();
                 }
             };
-            window.focusedProperty().addListener(focus);
-            screenScope.add(() -> window.focusedProperty().removeListener(focus));
+            focus.addListener(listener);
+            screenScope.add(() -> focus.removeListener(listener));
         }
+    }
+
+    /**
+     * "Let's sing" turned off: stops the player page and the downloads, and deletes the pictures kept in the
+     * profile folder (in the background).
+     */
+    @SuppressWarnings("FutureReturnValueIgnored") // clearAndClose logs its failures.
+    private void forgetSongs() {
+        playerServer.close();
+        SingThumbnails pictures = songPictures;
+        songPictures = null;
+        if (pictures == null && settingsService != null) {
+            pictures = new SingThumbnails(settingsService.profile().profile().directory(), (uri, max) -> {
+                throw new java.io.IOException("Not downloading: Let's sing is off");
+            });
+        }
+        if (pictures != null) {
+            pictures.clearAndClose();
+        }
+    }
+
+    /** Another focus of GazePlay's window (tests: the focus of a window cannot be moved there). */
+    void judgeFocusWith(javafx.beans.value.ObservableBooleanValue focus) {
+        focusOverride = focus;
     }
 
     /** The browser that opens the videos of "Let's sing" (the application's default browser). */

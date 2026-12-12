@@ -21,4 +21,9 @@ final class SongLaunchGuard {
         launchedAt = now;
         return true;
     }
+
+    /** The last launch failed (no browser): the next choice may open at once. */
+    void reset() {
+        launchedAt = Long.MIN_VALUE;
+    }
 }
