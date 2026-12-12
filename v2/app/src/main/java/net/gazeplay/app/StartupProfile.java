@@ -12,12 +12,14 @@ import java.util.Optional;
 /**
  * Profile used at start-up, as v1 {@code GazePlayFxApp}: {@code --default-user} (which wins over {@code --user},
  * as in v1), else {@code --user <name>}, else the player chooses on the profile screen when there are named
- * profiles; with none, the default profile without asking.
+ * profiles; with none, the default profile without asking. A profile folder that is a symbolic link is used as
+ * in v1 (see {@link Profiles#named}).
  *
- * @param profile the profile to use, empty when the player must choose
- * @param invalidUser the {@code --user} name refused (not a simple name), or null
+ * @param profile       the profile to use, empty when the player must choose
+ * @param invalidUser   the {@code --user} name refused, or null
+ * @param invalidReason why {@code invalidUser} was refused, or null
  */
-record StartupProfile(Optional<Profile> profile, String invalidUser) {
+record StartupProfile(Optional<Profile> profile, String invalidUser, Profiles.NameProblem invalidReason) {
 
     private static final Logger log = LoggerFactory.getLogger(StartupProfile.class);
 
@@ -28,19 +30,24 @@ record StartupProfile(Optional<Profile> profile, String invalidUser) {
 
     static StartupProfile resolve(Path home, String user, boolean defaultUser, List<Profile> profiles) {
         if (defaultUser) {
-            return new StartupProfile(Optional.of(Profiles.defaultProfile(home)), null);
+            return chosen(Profiles.defaultProfile(home));
         }
         if (user != null) {
             Optional<Profile> named = Profiles.named(home, user);
             if (named.isPresent()) {
-                return new StartupProfile(named, null);
+                return new StartupProfile(named, null, null);
             }
-            log.warn("Profile name {} refused (not a simple name): default profile", user);
-            return new StartupProfile(Optional.of(Profiles.defaultProfile(home)), user);
+            Profiles.NameProblem reason = Profiles.nameProblem(user).orElse(Profiles.NameProblem.CHARACTERS);
+            log.warn("Profile name {} refused ({}): default profile", user, reason);
+            return new StartupProfile(Optional.of(Profiles.defaultProfile(home)), user, reason);
         }
         if (profiles.isEmpty()) {
-            return new StartupProfile(Optional.of(Profiles.defaultProfile(home)), null);
+            return chosen(Profiles.defaultProfile(home));
         }
-        return new StartupProfile(Optional.empty(), null);
+        return new StartupProfile(Optional.empty(), null, null);
+    }
+
+    private static StartupProfile chosen(Profile profile) {
+        return new StartupProfile(Optional.of(profile), null, null);
     }
 }

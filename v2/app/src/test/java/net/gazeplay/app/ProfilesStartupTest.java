@@ -3,6 +3,7 @@ package net.gazeplay.app;
 import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.settings.LegacySettingsReader;
 import net.gazeplay.core.settings.Profile;
+import net.gazeplay.core.settings.ProfileSettings;
 import net.gazeplay.core.settings.Profiles;
 import net.gazeplay.legacy.LegacyLaunch;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -63,6 +66,36 @@ class ProfilesStartupTest {
         assertThat(startup.ask()).isFalse();
         assertThat(startup.profile()).contains(Profiles.defaultProfile(home));
         assertThat(startup.invalidUser()).isEqualTo("../../etc");
+        assertThat(startup.invalidReason()).isEqualTo(Profiles.NameProblem.FIRST_CHARACTER);
+    }
+
+    @Test
+    void theReasonOfARefusedUserIsExact() {
+        assertThat(StartupProfile.resolve(home, "CON", false, List.of()).invalidReason())
+            .isEqualTo(Profiles.NameProblem.WINDOWS_DEVICE);
+        assertThat(StartupProfile.resolve(home, "a/b", false, List.of()).invalidReason())
+            .isEqualTo(Profiles.NameProblem.CHARACTERS);
+    }
+
+    /** As in v1: {@code --user} names a profile folder that is a link to another disk (its Tobii setting). */
+    @Test
+    void userChoosesALinkedProfile() throws IOException {
+        Path target = Files.createDirectories(home.resolve("other-disk/Tobii user"));
+        Files.writeString(target.resolve(Profiles.SETTINGS_FILE), "EYE_TRACKER=tobii\n");
+        Path profiles = Files.createDirectories(Profiles.profilesFolder(home));
+        try {
+            Files.createSymbolicLink(profiles.resolve("Tobii user"), target);
+        } catch (UnsupportedOperationException | IOException e) {
+            return; // no symbolic links on this system
+        }
+
+        StartupProfile startup = StartupProfile.resolve(home, "Tobii user", false, Profiles.list(home));
+
+        assertThat(startup.ask()).isFalse();
+        assertThat(startup.invalidUser()).isNull();
+        Profile profile = startup.profile().orElseThrow();
+        assertThat(profile.name()).isEqualTo("Tobii user");
+        assertThat(ProfileSettings.load(profile, Locale.ENGLISH).settings().eyeTracker()).isEqualTo("tobii");
     }
 
     /** A profile accepted by v2 is passed as is to the GazePlay 1.x games. */

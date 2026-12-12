@@ -165,12 +165,13 @@ public final class GazePlayApplication extends Application {
             gaze.start();
             gaze.watchPointer(root.getScene());
         }
-        // Statistics of the chosen profile, where v1 kept them: <profile folder>/statistics (ADR-0011).
+        // Statistics of the chosen profile, where v1 kept them: <profile folder>/statistics (ADR-0011), confined
+        // to the profile folder, which may be a link followed as in v1.
         if (statistics != null) {
             statistics.close();
         }
         statistics = new StatsService(new StatsDirectory(profile.profile().directory().resolve("statistics"),
-            profile.profile().gazePlayFolder()));
+            profile.profile().directory()));
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
         settingsService = new SettingsService(profile,
             launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
@@ -184,7 +185,8 @@ public final class GazePlayApplication extends Application {
         }
         startDirectly(launch, catalog, legacy);
         if (startup.invalidUser() != null) {
-            navigator.showNotice(texts.text("profiles.invalid", startup.invalidUser()));
+            navigator.showNotice(texts.text("profiles.invalid", startup.invalidUser(),
+                texts.text(startup.invalidReason().messageKey())));
         }
     }
 
