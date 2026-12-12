@@ -97,8 +97,8 @@ public final class Launcher implements Callable<Integer> {
     /**
      * Parsed command line.
      *
-     * @param variant as given: the v1 form ({@code EnumGameVariant:...:TOP}) is kept for GazePlay 1.x games,
-     *                {@link #v2Variant()} gives the variant name for v2 games
+     * @param variant as given, possibly in the v1 form ({@code EnumGameVariant:...:TOP}); {@link #v2Variant()}
+     *                gives the variant name
      */
     record LaunchOptions(String game, String variant, String tracker, boolean windowed, String user,
                          boolean defaultUser, String gazeCursor) {

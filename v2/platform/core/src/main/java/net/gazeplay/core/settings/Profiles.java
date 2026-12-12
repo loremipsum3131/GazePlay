@@ -33,7 +33,7 @@ public final class Profiles {
     private static final Logger log = LoggerFactory.getLogger(Profiles.class);
     /**
      * A simple name: letters, decimal digits, space and {@code _'().-}, starting with a letter, a digit or
-     * {@code _} (same rule as the GazePlay 1.x bridge, {@code LegacyLaunch.isValidUser}). Decimal digits only:
+     * {@code _}: a folder name every OS accepts, which GazePlay 1.x accepts as {@code --user} too. Decimal digits only:
      * superscript digits would let through {@code COM¹} or {@code LPT²}, which Windows reserves too.
      */
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{Nd}_][\\p{L}\\p{Nd} _'().-]{0,63}");

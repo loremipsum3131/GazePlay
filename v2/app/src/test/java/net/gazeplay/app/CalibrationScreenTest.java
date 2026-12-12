@@ -66,7 +66,7 @@ class CalibrationScreenTest {
             stage.show();
             gaze = new FxGazeService(source);
             gaze.start();
-            navigator = new Navigator(root, service.settings(), texts, catalog, Optional.empty(), gaze, statistics);
+            navigator = new Navigator(root, service.settings(), texts, catalog, gaze, statistics);
             navigator.enableSettings(service);
             navigator.showSettings();
             root.applyCss();

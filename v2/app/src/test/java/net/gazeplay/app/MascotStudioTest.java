@@ -77,7 +77,7 @@ class MascotStudioTest {
             stage.show();
             gaze = new FxGazeService(Optional.of(tracker));
             gaze.start();
-            navigator = new Navigator(root, service.settings(), texts, catalog, Optional.empty(), gaze, statistics);
+            navigator = new Navigator(root, service.settings(), texts, catalog, gaze, statistics);
             navigator.enableSettings(service);
             // Never the real synthesizer in tests: the notes are recorded.
             navigator.useStudioSound(volume -> new MascotStudio.Sound(new net.gazeplay.sdk.Audio() {
