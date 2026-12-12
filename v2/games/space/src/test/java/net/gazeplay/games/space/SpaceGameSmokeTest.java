@@ -73,9 +73,13 @@ class SpaceGameSmokeTest {
             assertThat(count(harness, SpaceGame.SHIP_STYLE)).isZero();
 
             harness.fixate(SpaceGameSmokeTest::isRestart, Duration.ofSeconds(1));
-            harness.lookAway();
             harness.waitUntil(() -> !menuShown(harness), Duration.ofSeconds(5), "a new game");
             assertThat(count(harness, SpaceGame.SHIP_STYLE)).isEqualTo(1);
+            // The spaceship follows the gaze again without the gaze leaving the game area: a full-screen area is
+            // never left, so its registration must be renewed.
+            harness.fixatePoint(SpaceGameSmokeTest::isOverlay, 200, 700, Duration.ofSeconds(1));
+            harness.waitUntil(() -> Math.abs(shipX(harness) + 1280 / 16.0 - 200) <= 6, Duration.ofSeconds(3),
+                "the spaceship to come under the gaze after the restart");
         }
         Path saved = profile.resolve("data").resolve("space").resolve("highscores.txt");
         assertThat(Files.readString(saved, StandardCharsets.UTF_8))

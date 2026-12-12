@@ -23,6 +23,7 @@ import net.gazeplay.sdk.Game;
 import net.gazeplay.sdk.GameCategory;
 import net.gazeplay.sdk.GameContext;
 import net.gazeplay.sdk.GazePlayGame;
+import net.gazeplay.sdk.GazeRegistration;
 import net.gazeplay.sdk.ProgressButton;
 
 import java.util.HashMap;
@@ -76,6 +77,8 @@ public final class SpaceGame implements Game<SpaceVariant> {
     private final Map<Shot, Rectangle> shots = new HashMap<>();
     private ParallelTransition scroll;
     private ProgressButton restart;
+    /** Gaze registration of the overlay, renewed at each game. */
+    private GazeRegistration overlayGaze;
     private int shownScore;
     private boolean lost;
     private Highscores highscores;
@@ -125,11 +128,6 @@ public final class SpaceGame implements Game<SpaceVariant> {
         overlay.setHeight(height);
         overlay.setFill(Color.TRANSPARENT);
         overlay.getStyleClass().add(OVERLAY_STYLE);
-        context.gaze().onGaze(overlay, (type, x, y) -> {
-            if (type == GazeEventType.MOVED) {
-                battle.lookAt(x);
-            }
-        });
         foregroundLayer.getChildren().addAll(scoreText, shade, finalScoreText, restart.node(), overlay);
 
         // v1: two copies of the starry sky scroll down in 10 s, one above the other.
@@ -204,6 +202,23 @@ public final class SpaceGame implements Game<SpaceVariant> {
         shownScore = 0;
         scoreText.setText("0");
         draw(System.nanoTime() / 1_000_000);
+        followGaze();
+    }
+
+    /**
+     * v1: GAZE_MOVED and MOUSE_MOVED on the overlay steer the spaceship. The overlay, disabled during the end menu, is
+     * enabled again for a new game; its registration is renewed too: the gaze never leaves a full-screen area, and a
+     * registration disabled under it would wait for an exit and stay silent.
+     */
+    private void followGaze() {
+        if (overlayGaze != null) {
+            overlayGaze.close();
+        }
+        overlayGaze = context.gaze().onGaze(overlay, (type, x, y) -> {
+            if (type == GazeEventType.MOVED) {
+                battle.lookAt(x);
+            }
+        });
     }
 
     private void frame(long nanos) {
