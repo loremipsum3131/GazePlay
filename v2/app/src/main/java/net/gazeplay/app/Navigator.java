@@ -89,6 +89,10 @@ final class Navigator {
     private long screenShownAt;
     private DefaultGameScope screenScope = new DefaultGameScope();
     private GameSession session;
+    /** Numbers chosen on the variant screens ({@link net.gazeplay.sdk.NumberedVariant}), by game id, for this run. */
+    private final Map<String, Integer> variantNumbers = new HashMap<>();
+    /** The games' data of the profile (ADR-0014), or null: kept in memory for each game only. */
+    private net.gazeplay.core.data.GameDataStore gameData;
     /** The calibration check shown over the settings, or null. */
     private CalibrationScreen calibration;
     /** Its release in the scope of the settings screen. */
@@ -201,6 +205,11 @@ final class Navigator {
         content.getChildren().setAll(screen.view());
     }
 
+    /** Where the games keep their data for the profile in use (ADR-0014); owned and closed by the caller. */
+    void storeGameDataIn(net.gazeplay.core.data.GameDataStore store) {
+        gameData = store;
+    }
+
     /** Shows a tile opening the settings of the profile in use. */
     void enableSettings(SettingsService service) {
         settingsService = service;
@@ -278,7 +287,7 @@ final class Navigator {
                              Supplier<Image> thumbnail, Runnable action) {
     }
 
-    private void chooseGame(GameDescriptor game) {
+    void chooseGame(GameDescriptor game) {
         if (game.variants().size() == 1) {
             startGame(game, game.variants().get(0));
             return;
@@ -306,6 +315,9 @@ final class Navigator {
         Label title = new Label(gameTexts.text("game.name") + " — " + gameTexts.text("variant.title"));
         title.getStyleClass().add("screen-title");
         VBox top = new VBox(16, title);
+        if (game.variantsOf(group).stream().anyMatch(GameDescriptor::takesNumber)) {
+            game.variantNumber().ifPresent(number -> top.getChildren().add(numberChooser(game, number, gameTexts)));
+        }
         top.setPadding(new Insets(24));
         List<String> groups = game.variantGroups();
         if (groups.size() > 1) {
@@ -322,6 +334,52 @@ final class Navigator {
         }
         BorderPane screen = new BorderPane(choices, top, null, null, null);
         content.getChildren().setAll(screen);
+    }
+
+    /**
+     * The number the variants take (v1 trainSwitches: number of trains, a text field in v1): its label, a "−" tile,
+     * the value and a "+" tile. The tiles step by one, by click or by gaze; a gaze held on a tile keeps stepping, one
+     * step per fixation. The value is kept for the run of the application (play again, back to the variants).
+     */
+    private Node numberChooser(GameDescriptor game, net.gazeplay.sdk.VariantNumber number,
+                               BundleTranslations gameTexts) {
+        String key = "number." + number.key();
+        Label name = new Label(gameTexts.has(key) ? gameTexts.text(key) : number.key());
+        name.getStyleClass().add("tile-label");
+        Label value = new Label(Integer.toString(chosenNumber(game, number)));
+        value.getStyleClass().addAll("screen-title", "variant-number");
+        value.setMinWidth(96);
+        value.setAlignment(Pos.CENTER);
+        java.util.function.IntConsumer step = delta -> {
+            int next = number.clamp(chosenNumber(game, number) + delta);
+            variantNumbers.put(game.id(), next);
+            value.setText(Integer.toString(next));
+        };
+        // Repeats while the gaze stays: v1 button delay, then one step per fixation.
+        DwellSpec repeating = new DwellSpec(DwellSpec.V1_BUTTON_START_DELAY, settings.game().fixationLength(), true);
+        Node less = tile("−", null, () -> step.accept(-1), true, repeating);
+        Node more = tile("+", null, () -> step.accept(1), true, repeating);
+        less.getStyleClass().add("number-less");
+        more.getStyleClass().add("number-more");
+        for (Node tile : List.of(less, more)) {
+            if (tile instanceof javafx.scene.layout.Region region) {
+                region.setPrefWidth(TILE_WIDTH / 2);
+            }
+        }
+        javafx.scene.layout.HBox row = new javafx.scene.layout.HBox(16, name, less, value, more);
+        row.setAlignment(Pos.CENTER);
+        row.getStyleClass().add("variant-number-row");
+        return row;
+    }
+
+    /** The number chosen for {@code game} in this run, or its default. */
+    private int chosenNumber(GameDescriptor game, net.gazeplay.sdk.VariantNumber number) {
+        return number.clamp(variantNumbers.getOrDefault(game.id(), number.defaultValue()));
+    }
+
+    /** The number chosen for {@code game} (tests), or its default. */
+    int chosenNumber(GameDescriptor game) {
+        return game.variantNumber().map(number -> chosenNumber(game, number)).orElseThrow();
     }
 
     /** The selected group of variants: shown as a tile, but neither looked at nor clicked. */
@@ -361,6 +419,14 @@ final class Navigator {
         session.setOnRoundEnd(() -> roundEnded(game, variant));
         session.setQuitKey(GazePlayApplication.parseKey(settings.quitKey()));
         session.recordStatistics(statistics, settings.statistics().recording());
+        // With a gaze-driven cursor, clicks are the player's fixations: the caregiver's click actions ignore them.
+        session.setClicksIgnored(settings.gazeDrivenCursor());
+        if (gameData != null) {
+            session.storeGameDataIn(gameData);
+        }
+        if (GameDescriptor.takesNumber(variant)) {
+            session.setVariantNumber(chosenNumber(game));
+        }
         try {
             session.start();
             // The home button above the game (absent when the quit key is the only way out).
@@ -559,6 +625,11 @@ final class Navigator {
 
     /** A selectable tile: click, and gaze fixation with the v1 button timing and a gauge when {@code byGaze}. */
     private Node tile(String label, Image image, Runnable action, boolean byGaze) {
+        return tile(label, image, action, byGaze, DwellSpec.button(settings.game().fixationLength()));
+    }
+
+    /** {@link #tile(String, Image, Runnable, boolean)} with the fixation {@code spec} when {@code byGaze}. */
+    private Node tile(String label, Image image, Runnable action, boolean byGaze, DwellSpec spec) {
         VBox tile = new VBox(8);
         tile.getStyleClass().add("tile");
         tile.setAlignment(Pos.CENTER);
@@ -586,8 +657,7 @@ final class Navigator {
             tile.getChildren().add(progress);
             // A gaze already on the tile when the screen appears (it chose the previous screen, or followed a
             // target until the end of the game) must leave and come back: screens never chain by themselves.
-            DwellRegistration dwell = gaze.registerDwellArmedAfterLeave(tile,
-                DwellSpec.button(settings.game().fixationLength()), action);
+            DwellRegistration dwell = gaze.registerDwellArmedAfterLeave(tile, spec, action);
             progress.progressProperty().bind(dwell.progressProperty());
             progress.visibleProperty().bind(dwell.progressProperty().greaterThan(0));
             screenScope.add(dwell::close);

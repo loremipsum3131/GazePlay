@@ -47,6 +47,8 @@ public final class GazePlayApplication extends Application {
 
     private FxGazeService gaze;
     private StatsService statistics;
+    /** The games' data of the profile in use (ADR-0014). */
+    private net.gazeplay.core.data.GameDataStore gameData;
     private Navigator navigator;
     private SettingsService settingsService;
     private StartupProfile startup;
@@ -175,6 +177,13 @@ public final class GazePlayApplication extends Application {
         // STATS_RETENTION_DAYS (ADR-0012): old v2 sessions deleted in the background, after nothing else.
         purgeOldStatistics(statistics, settings.statistics());
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
+        // The games' data (high scores), in <profile folder>/data/<game id>, as v1 kept the user data of its games
+        // (ADR-0014). The previous profile's store finishes its writes in the background.
+        if (gameData != null) {
+            gameData.closeLater();
+        }
+        gameData = new net.gazeplay.core.data.GameDataStore(profile.profile().directory());
+        navigator.storeGameDataIn(gameData);
         settingsService = new SettingsService(profile,
             launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
         navigator.enableSettings(settingsService);
@@ -316,6 +325,10 @@ public final class GazePlayApplication extends Application {
         if (statistics != null) {
             // After leaveGame(): the last game's statistics are written before the application exits.
             statistics.close();
+        }
+        if (gameData != null) {
+            // Waits a few seconds at most for a high score saved at the very end.
+            gameData.close();
         }
     }
 }
