@@ -62,14 +62,18 @@ import java.util.function.Consumer;
 final class MascotStudio {
 
     /** Groups of controls, one shown at a time (big tiles for the gaze rather than many small ones). */
-    enum Section { EMOTIONS, COLOURS, ANIMATIONS, DISPLAY, GAZE }
+    enum Section { EMOTIONS, COLOURS, ANIMATIONS, DISPLAY, GAZE, GREETING }
+
+    /** Where the babble of the greeting is played, and how it is released when the studio closes. */
+    record Sound(net.gazeplay.sdk.Audio audio, Runnable close) {
+    }
 
     /** Where the followed gaze comes from. */
     enum Source { POINTER, TRACKER }
 
     /** Side of the mascot at 100 %, in pixels. */
     static final double BASE_SIZE = 300;
-    static final double TILE_WIDTH = 164;
+    static final double TILE_WIDTH = 150;
     static final double TILE_HEIGHT = 116;
     /** Height of the section tiles (no picture). */
     static final double SECTION_HEIGHT = 76;
@@ -92,6 +96,10 @@ final class MascotStudio {
     private final Consumer<Map<String, String>> onSave;
     private final Runnable onBack;
     private final Locale locale;
+    private final Sound sound;
+    private final double effectsVolume;
+    /** {@code USER_NAME} of the profile (personal data: shown, never logged). */
+    private final String userName;
     private final DefaultGameScope scope = new DefaultGameScope();
     private DefaultGameScope sectionScope = new DefaultGameScope();
     private final StackPane view = new StackPane();
@@ -128,7 +136,10 @@ final class MascotStudio {
      * @param onBack      leaves the studio (back to the settings)
      */
     MascotStudio(BundleTranslations texts, FxGazeService gaze, AppSettings settings, boolean trackerMode,
-                 Consumer<Map<String, String>> onSave, Runnable onBack) {
+                 Sound sound, Consumer<Map<String, String>> onSave, Runnable onBack) {
+        this.sound = sound;
+        this.effectsVolume = settings.game().effectsVolume();
+        this.userName = settings.game().userName();
         this.texts = texts;
         this.gaze = gaze;
         this.trackerMode = trackerMode;
@@ -167,6 +178,7 @@ final class MascotStudio {
         mascot.apply(preferences, BASE_SIZE, MascotRole.GAME_TARGET);
         mascot.setEmotion(Emotion.HAPPY);
         scope.add(mascot::dispose);
+        scope.add(sound.close());
 
         stage.setId("mascot-studio-stage");
         stage.getStyleClass().add("mascot-stage");
@@ -290,6 +302,7 @@ final class MascotStudio {
             case ANIMATIONS -> animations();
             case DISPLAY -> display();
             case GAZE -> gazeControls();
+            case GREETING -> greetingControls();
         }
     }
 
@@ -506,6 +519,7 @@ final class MascotStudio {
         hint.getStyleClass().add("hint");
         hint.setWrapText(true);
         hint.setPrefWidth(3 * TILE_WIDTH);
+        hint.setMinHeight(Region.USE_PREF_SIZE);
         controls.getChildren().addAll(follow[0], from[0], reacts[0], hint);
         if (!trackerMode) {
             Label unavailable = new Label(texts.text("mascot.trackerUnavailable"));
@@ -515,6 +529,47 @@ final class MascotStudio {
             unavailable.setPrefWidth(3 * TILE_WIDTH);
             controls.getChildren().add(unavailable);
         }
+    }
+
+    private void greetingControls() {
+        VBox greet = tile(sectionScope, "mascot-greet", texts.text("mascot.greet.try"), this::greet);
+        VBox[] atStart = new VBox[1];
+        atStart[0] = tile(sectionScope, "mascot-greet-at-start", texts.text("mascot.greet.atStart",
+            yesNo(preferences.greeting())), () -> {
+                preferences = preferences.withGreeting(!preferences.greeting());
+                relabel(atStart[0], texts.text("mascot.greet.atStart", yesNo(preferences.greeting())));
+            });
+        controls.getChildren().addAll(greet, atStart[0]);
+        if (!gazeDrivenCursor) {
+            // The caregiver types the first name (a click and the keyboard; never by gaze).
+            javafx.scene.control.TextField name = new javafx.scene.control.TextField(
+                preferences.nameToGreet(userName));
+            name.setId("mascot-greet-name");
+            name.setPrefColumnCount(16);
+            name.setTextFormatter(new javafx.scene.control.TextFormatter<String>(change ->
+                MascotPreferences.isName(change.getControlNewText()) ? change : null));
+            sectionScope.listen(name.textProperty(),
+                (observable, before, now) -> preferences = preferences.withGreetingName(now));
+            Label label = new Label(texts.text("mascot.greet.name"));
+            label.setLabelFor(name);
+            label.getStyleClass().add("hint");
+            VBox box = new VBox(8, label, name);
+            box.setAlignment(Pos.CENTER_LEFT);
+            box.setPadding(new Insets(12));
+            controls.getChildren().add(box);
+        }
+        Label hint = new Label(texts.text("mascot.greet.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        hint.setPrefWidth(4 * TILE_WIDTH);
+        hint.setMinHeight(Region.USE_PREF_SIZE);
+        controls.getChildren().add(hint);
+    }
+
+    /** BlooBloop greets as at the start of a game: bubble, babble at the effects volume (none at 0). */
+    void greet() {
+        mascot.say(MascotView.greeting(texts, preferences.nameToGreet(userName)),
+            effectsVolume > 0 ? sound.audio() : null, null);
     }
 
     private String sourceText() {

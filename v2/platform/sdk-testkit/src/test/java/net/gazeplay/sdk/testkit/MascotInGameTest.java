@@ -98,6 +98,19 @@ class MascotInGameTest {
         }
     }
 
+    /** Greets the player (if the profile asked for it), then counts a goal. */
+    @GazePlayGame(id = "greeting", category = GameCategory.SELECTION)
+    public static final class GreetingGame implements Game<NoVariant> {
+        @Override
+        public void start(GameContext context, NoVariant variant) {
+            context.stats().addGoalsToReach(1);
+            MascotView mascot = MascotView.forGame(context, 200);
+            mascot.relocate(400, 400);
+            context.root().getChildren().add(mascot);
+            mascot.greet(context, () -> context.stats().goalReached());
+        }
+    }
+
     /** The registrations an interactive mascot should take: one {@code onGaze}, one {@code onDwell}. */
     @GazePlayGame(id = "reference", category = GameCategory.SELECTION)
     public static final class ReferenceGame implements Game<NoVariant> {
@@ -175,5 +188,28 @@ class MascotInGameTest {
             harness.fixate(node -> node.getStyleClass().contains("mascot-gaze-area"), Duration.ofMillis(900));
             assertThat(harness.goalsReached()).isEqualTo(1);
         }
+    }
+
+    /** Effects volume 0 in these settings: the bubble only, the synthesizer is never opened. */
+    @Test
+    void theGreetingShowsTheNameOfTheProfileThenGoesOnAndIsOffByDefault() {
+        Settings greeting = new Settings(FIXATION, 1, 0, 0, false, BackgroundStyle.DARK, 100, Locale.ENGLISH, true,
+            Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "Léo",
+            MascotPreferences.DEFAULT.withGreeting(true).withGreetingName("Alex"));
+        try (GameHarness harness = GameHarness.launch(GreetingGame.class, NoVariant.DEFAULT, greeting)) {
+            assertThat(bubbleText(harness)).isEqualTo("Hello Alex!");
+            assertThat(harness.goalsReached()).isZero();
+            harness.waitUntil(() -> harness.goalsReached() == 1, Duration.ofSeconds(5), "the end of the greeting");
+            assertThat(mascot(harness, MascotView::isSpeaking)).isFalse();
+        }
+        try (GameHarness harness = GameHarness.launch(GreetingGame.class, NoVariant.DEFAULT, SETTINGS)) {
+            assertThat(harness.goalsReached()).as("no greeting by default: goes on at once").isEqualTo(1);
+            assertThat(mascot(harness, MascotView::isSpeaking)).isFalse();
+        }
+    }
+
+    private static String bubbleText(GameHarness harness) {
+        Node node = harness.find(candidate -> candidate.getStyleClass().contains("mascot-bubble-text"));
+        return FxToolkit.call(() -> ((javafx.scene.control.Label) node).getText());
     }
 }

@@ -26,7 +26,9 @@ public final class MascotSettings {
             size(p.getProperty(SettingKeys.MASCOT_SIZE), defaults.sizePercent()),
             bool(p.getProperty(SettingKeys.MASCOT_HALO), defaults.halo()),
             bool(p.getProperty(SettingKeys.MASCOT_HIGH_CONTRAST), defaults.highContrast()),
-            bool(p.getProperty(SettingKeys.MASCOT_REDUCED_MOTION), defaults.reducedMotion()));
+            bool(p.getProperty(SettingKeys.MASCOT_REDUCED_MOTION), defaults.reducedMotion()),
+            bool(p.getProperty(SettingKeys.MASCOT_GREETING), defaults.greeting()),
+            name(p.getProperty(SettingKeys.MASCOT_GREETING_NAME)));
     }
 
     /** The keys to write for {@code preferences}, every one of them (the whole choice of the studio). */
@@ -38,6 +40,8 @@ public final class MascotSettings {
         keys.put(SettingKeys.MASCOT_HALO, Boolean.toString(preferences.halo()));
         keys.put(SettingKeys.MASCOT_HIGH_CONTRAST, Boolean.toString(preferences.highContrast()));
         keys.put(SettingKeys.MASCOT_REDUCED_MOTION, Boolean.toString(preferences.reducedMotion()));
+        keys.put(SettingKeys.MASCOT_GREETING, Boolean.toString(preferences.greeting()));
+        keys.put(SettingKeys.MASCOT_GREETING_NAME, preferences.greetingName());
         return keys;
     }
 
@@ -51,6 +55,11 @@ public final class MascotSettings {
             case "false" -> false;
             default -> defaultValue;
         };
+    }
+
+    /** A first name the preferences accept, else empty (never logged: personal data). */
+    private static String name(String value) {
+        return MascotPreferences.isName(value) ? value.strip() : "";
     }
 
     /** A whole percentage, clamped to the allowed range; anything else gives the default. */

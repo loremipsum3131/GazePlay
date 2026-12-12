@@ -101,6 +101,11 @@ final class Navigator {
     private MascotStudio studio;
     /** Its release in the scope of the settings screen. */
     private final Runnable studioRelease = this::closeMascotStudio;
+    /** Notes of the studio's greeting: the MIDI synthesizer of the games, released with the studio. */
+    private java.util.function.DoubleFunction<MascotStudio.Sound> studioSound = volume -> {
+        net.gazeplay.core.session.MidiAudio audio = new net.gazeplay.core.session.MidiAudio(volume);
+        return new MascotStudio.Sound(audio, audio::close);
+    };
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
               Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
@@ -302,7 +307,8 @@ final class Navigator {
         String running = settingsService.runningTracker().trim().toLowerCase(Locale.ROOT);
         boolean trackerMode = GazeSources.isAvailable(running) && !running.equals(SettingsScreen.MOUSE);
         SettingsService service = settingsService;
-        MascotStudio screen = new MascotStudio(texts, gaze, settings, trackerMode, changes -> {
+        MascotStudio screen = new MascotStudio(texts, gaze, settings, trackerMode,
+            studioSound.apply(settings.game().effectsVolume()), changes -> {
             settings = service.apply(changes, error -> Platform.runLater(
                 () -> showNotice(texts.text("settings.notSaved", error.getMessage()))));
         }, this::closeMascotStudio);
@@ -325,6 +331,11 @@ final class Navigator {
         content.getChildren().remove(screen.view());
         // A double press on "Back" must not also press "Cancel" of the settings under it.
         screenShownAt = System.nanoTime();
+    }
+
+    /** Another output for the notes of the studio (tests: never the real synthesizer). */
+    void useStudioSound(java.util.function.DoubleFunction<MascotStudio.Sound> sounds) {
+        studioSound = sounds;
     }
 
     /** BlooBloop Studio shown (tests), or null. */

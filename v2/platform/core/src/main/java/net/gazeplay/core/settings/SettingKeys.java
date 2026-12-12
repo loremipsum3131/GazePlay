@@ -41,6 +41,10 @@ public final class SettingKeys {
     public static final String MASCOT_HIGH_CONTRAST = "MASCOT_HIGH_CONTRAST";
     /** v2 only (ADR-0016): the mascot never moves, default {@code false}. */
     public static final String MASCOT_REDUCED_MOTION = "MASCOT_REDUCED_MOTION";
+    /** v2 only (ADR-0016): BlooBloop greets the player at the start of a game, default {@code false}. */
+    public static final String MASCOT_GREETING = "MASCOT_GREETING";
+    /** v2 only (ADR-0016): first name greeted, empty for {@code USER_NAME}; personal data, never logged. */
+    public static final String MASCOT_GREETING_NAME = "MASCOT_GREETING_NAME";
     /** Name of a named profile, written by v1 when it creates the profile. */
     public static final String USER_NAME = "USER_NAME";
     /** Picture of a named profile (absolute path). */
