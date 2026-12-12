@@ -21,6 +21,7 @@ import javafx.util.Duration;
 import net.gazeplay.core.catalog.GameCatalog;
 import net.gazeplay.core.catalog.MenuOrder;
 import net.gazeplay.core.gaze.FxGazeService;
+import net.gazeplay.core.gaze.GazeSources;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.session.GameSession;
@@ -88,6 +89,10 @@ final class Navigator {
     private long screenShownAt;
     private DefaultGameScope screenScope = new DefaultGameScope();
     private GameSession session;
+    /** The calibration check shown over the settings, or null. */
+    private CalibrationScreen calibration;
+    /** Its release in the scope of the settings screen. */
+    private final Runnable calibrationRelease = this::closeCalibrationCheck;
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
               Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
@@ -202,10 +207,14 @@ final class Navigator {
     }
 
     /** Settings of the profile in use; saving applies them to the next game and writes them in the background. */
-    private void showSettings() {
+    void showSettings() {
         resetScreen();
         SettingsService service = settingsService;
         SettingsScreen screen = new SettingsScreen(texts, service, SettingsScreen.isMacOs(), gameChoices());
+        Runnable checkCalibration = settings.gazeDrivenCursor()
+            ? () -> askToConfirm(content, texts.text("menu.openConfirm", texts.text("settings.calibration.check")),
+                this::showCalibrationCheck)
+            : this::showCalibrationCheck;
         content.getChildren().setAll(screen.view((label, action) -> tile(label, null, action, false), changes -> {
             if (changes.isEmpty()) {
                 showMenu();
@@ -220,7 +229,42 @@ final class Navigator {
             if (!settings.eyeTracker().equals(tracker)) {
                 showNotice(texts.text("settings.restartTracker"));
             }
-        }, this::showMenu));
+        }, this::showMenu, checkCalibration));
+    }
+
+    /**
+     * The calibration check, over the settings screen, whose unsaved changes are kept: back (or the quit key)
+     * shows it again. It measures the eye tracker in use since start-up (the pointer in mouse mode), read only.
+     */
+    void showCalibrationCheck() {
+        if (calibration != null || settingsService == null) {
+            return;
+        }
+        String running = settingsService.runningTracker().trim().toLowerCase(Locale.ROOT);
+        boolean trackerMode = GazeSources.isAvailable(running) && !running.equals(SettingsScreen.MOUSE);
+        CalibrationScreen screen = new CalibrationScreen(texts, gaze, trackerMode, CalibrationScreen.Os.current(),
+            settings.game().locale(), (label, action) -> tile(label, null, action, false), this::closeCalibrationCheck);
+        calibration = screen;
+        // Leaving the settings screen in any way closes it too.
+        screenScope.add(calibrationRelease);
+        content.getChildren().add(screen.view());
+    }
+
+    /** Back from the calibration check to the settings. */
+    void closeCalibrationCheck() {
+        CalibrationScreen screen = calibration;
+        if (screen == null) {
+            return;
+        }
+        calibration = null;
+        screenScope.remove(calibrationRelease);
+        screen.close();
+        content.getChildren().remove(screen.view());
+    }
+
+    /** The calibration check shown (tests), or null. */
+    CalibrationScreen calibrationCheck() {
+        return calibration;
     }
 
     /** A game of the menu: a v2 game or a GazePlay 1.x game. */
@@ -471,6 +515,10 @@ final class Navigator {
      * (the menu comes back when its processes have ended).
      */
     void leaveGame() {
+        if (calibration != null) {
+            closeCalibrationCheck(); // back to the settings, like its back button
+            return;
+        }
         if (legacyRunner.map(LegacyRunner::isStarting).orElse(false)) {
             legacyRunner.get().cancelStart();
             showMenu();

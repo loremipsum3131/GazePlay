@@ -96,3 +96,64 @@
     -fx-font-size: 32px;
     -fx-padding: 8;
 }
+/* Calibration check (settings): opaque, over the settings screen. Results: a symbol and a word, colour added. */
+.calibration-screen {
+    -fx-background-color: #10131a;
+}
+.calibration-button {
+    -fx-min-height: 64;
+}
+.calibration-target {
+    -fx-fill: transparent;
+    -fx-stroke: #a7b0bf;
+    -fx-stroke-width: 3;
+}
+.calibration-target-active {
+    -fx-stroke: #ffcf66;
+    -fx-stroke-width: 6;
+}
+.calibration-target-centre {
+    -fx-fill: #f2f4f8;
+}
+.calibration-gaze {
+    -fx-fill: rgba(158, 203, 255, 0.45);
+    -fx-stroke: rgba(242, 244, 248, 0.8);
+}
+.calibration-result {
+    -fx-background-color: #1d2330;
+    -fx-background-radius: 8;
+    -fx-padding: 4 10;
+    -fx-font-size: 18px;
+    -fx-border-width: 2;
+    -fx-border-radius: 8;
+}
+.calibration-measured {
+    -fx-fill: transparent;
+    -fx-stroke-width: 3;
+}
+.calibration-offset {
+    -fx-stroke-width: 2;
+    -fx-stroke-dash-array: 6 4;
+}
+.calibration-result.calibration-good {
+    -fx-border-color: #4caf50;
+}
+.calibration-result.calibration-fair {
+    -fx-border-color: #ffcf66;
+}
+.calibration-result.calibration-poor {
+    -fx-border-color: #ff6b5e;
+}
+.calibration-measured.calibration-good, .calibration-offset.calibration-good {
+    -fx-stroke: #4caf50;
+}
+.calibration-measured.calibration-fair, .calibration-offset.calibration-fair {
+    -fx-stroke: #ffcf66;
+}
+.calibration-measured.calibration-poor, .calibration-offset.calibration-poor {
+    -fx-stroke: #ff6b5e;
+}
+.calibration-summary {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
