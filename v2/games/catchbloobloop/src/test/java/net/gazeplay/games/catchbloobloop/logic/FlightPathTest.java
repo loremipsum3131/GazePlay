@@ -22,10 +22,11 @@ class FlightPathTest {
         Spots.Spot from = new Spots.Spot(300, 800);
         Spots.Spot to = new Spots.Spot(1600, 300);
         FlightPath path = new FlightPath(from, to, WIDTH, HEIGHT, MARGIN, upFirst);
-        assertThat(path.at(0)).isEqualTo(from);
-        assertThat(path.at(1).x()).isCloseTo(to.x(), within(1e-9));
-        assertThat(path.at(1).y()).isCloseTo(to.y(), within(1e-9));
-        for (double t = 0; t <= 1; t += 0.01) {
+        assertThat(path.at(0).x()).isCloseTo(from.x(), within(1e-6));
+        assertThat(path.at(0).y()).isCloseTo(from.y(), within(1e-6));
+        assertThat(path.at(1).x()).isCloseTo(to.x(), within(1e-6));
+        assertThat(path.at(1).y()).isCloseTo(to.y(), within(1e-6));
+        for (double t = 0; t <= 1; t += 0.005) {
             Spots.Spot at = path.at(t);
             assertThat(at.x()).isBetween(MARGIN - 1e-9, WIDTH - MARGIN + 1e-9);
             assertThat(at.y()).isBetween(MARGIN - 1e-9, HEIGHT - MARGIN + 1e-9);
@@ -33,30 +34,81 @@ class FlightPathTest {
     }
 
     @Test
-    void itIsACurveNotAStraightLine() {
-        Spots.Spot from = new Spots.Spot(400, 540);
-        Spots.Spot to = new Spots.Spot(1500, 540);
-        FlightPath path = new FlightPath(from, to, WIDTH, HEIGHT, MARGIN, true);
-        double highest = HEIGHT;
-        double lowest = 0;
-        for (double t = 0; t <= 1; t += 0.01) {
-            highest = Math.min(highest, path.at(t).y());
-            lowest = Math.max(lowest, path.at(t).y());
+    void itZigzagsAcrossTheWholeScreenEvenForAShortHop() {
+        FlightPath path = new FlightPath(new Spots.Spot(700, 600), new Spots.Spot(1000, 500), WIDTH, HEIGHT, MARGIN,
+            true);
+        double left = WIDTH;
+        double right = 0;
+        double top = HEIGHT;
+        double bottom = 0;
+        int turnsOfDirection = 0;
+        double lastDx = 0;
+        Spots.Spot last = path.at(0);
+        for (double t = 0.01; t <= 1; t += 0.01) {
+            Spots.Spot at = path.at(t);
+            left = Math.min(left, at.x());
+            right = Math.max(right, at.x());
+            top = Math.min(top, at.y());
+            bottom = Math.max(bottom, at.y());
+            double dx = at.x() - last.x();
+            if (dx * lastDx < 0) {
+                turnsOfDirection++;
+            }
+            if (dx != 0) {
+                lastDx = dx;
+            }
+            last = at;
         }
-        assertThat(highest).as("rises first").isLessThan(540 - 100);
-        assertThat(lowest).as("then dips: a wave").isGreaterThan(540 + 50);
+        assertThat(right - left).as("crosses the screen").isGreaterThan(0.75 * (WIDTH - 2 * MARGIN));
+        assertThat(bottom - top).isGreaterThan(0.6 * (HEIGHT - 2 * MARGIN));
+        assertThat(turnsOfDirection).as("a zigzag").isGreaterThanOrEqualTo(2);
     }
 
     @Test
-    void heLeansTowardsTheFlightAndTakesOffAndLandsUpright() {
-        FlightPath right = new FlightPath(new Spots.Spot(300, 540), new Spots.Spot(1600, 540), WIDTH, HEIGHT, MARGIN,
+    void constantSpeedAlongTheCurve() {
+        FlightPath path = new FlightPath(new Spots.Spot(300, 500), new Spots.Spot(1500, 600), WIDTH, HEIGHT, MARGIN,
+            false);
+        List<Double> steps = new ArrayList<>();
+        for (int i = 1; i <= 100; i++) {
+            double arc = 0;
+            for (int k = 1; k <= 20; k++) {
+                arc += path.at((i - 1 + k / 20.0) / 100).distanceTo(path.at((i - 1 + (k - 1) / 20.0) / 100));
+            }
+            steps.add(arc);
+        }
+        double mean = steps.stream().mapToDouble(Double::doubleValue).average().orElseThrow();
+        assertThat(steps).allSatisfy(step -> assertThat(step).isCloseTo(mean, within(mean * 0.35)));
+    }
+
+    @Test
+    void heLeansStronglyIntoTheFlightAndTakesOffAndLandsUpright() {
+        FlightPath path = new FlightPath(new Spots.Spot(300, 540), new Spots.Spot(1600, 540), WIDTH, HEIGHT, MARGIN,
             true);
-        FlightPath left = new FlightPath(new Spots.Spot(1600, 540), new Spots.Spot(300, 540), WIDTH, HEIGHT, MARGIN,
+        assertThat(path.tilt(0)).isZero();
+        assertThat(path.tilt(1)).isCloseTo(0, within(1e-9));
+        double strongest = 0;
+        for (double t = 0; t <= 1; t += 0.01) {
+            assertThat(Math.abs(path.tilt(t))).isLessThanOrEqualTo(FlightPath.MAX_TILT + 1e-9);
+            strongest = Math.max(strongest, Math.abs(path.tilt(t)));
+        }
+        assertThat(strongest).isGreaterThan(25);
+        assertThat(FlightPath.MAX_TILT).isEqualTo(35);
+    }
+
+    @Test
+    void theTurnsAreWhereHeIsSquashed() {
+        FlightPath path = new FlightPath(new Spots.Spot(300, 540), new Spots.Spot(1600, 540), WIDTH, HEIGHT, MARGIN,
             true);
-        assertThat(right.tilt(0)).isZero();
-        assertThat(right.tilt(1)).isCloseTo(0, within(1e-9));
-        assertThat(right.tilt(0.5)).isPositive().isLessThanOrEqualTo(FlightPath.MAX_TILT);
-        assertThat(left.tilt(0.5)).isNegative().isGreaterThanOrEqualTo(-FlightPath.MAX_TILT);
+        double max = 0;
+        double min = 1;
+        for (double t = 0.02; t <= 0.98; t += 0.01) {
+            double turn = path.turn(t);
+            assertThat(turn).isBetween(0.0, 1.0);
+            max = Math.max(max, turn);
+            min = Math.min(min, turn);
+        }
+        assertThat(max).isGreaterThan(0.8);
+        assertThat(min).isLessThan(0.3);
     }
 
     @Test

@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * The little notes of a tickle: a rising major arpeggio, one note each time the fixation gauge passes a step, and
- * a three-note fanfare when BlooBloop is caught. General MIDI programs (0-based), played by
+ * a four-note fanfare when BlooBloop is caught. General MIDI programs (0-based), played by
  * {@code ctx.audio().note}: soft and bright instruments, no laughter.
  */
 public final class TickleNotes {
@@ -15,10 +15,10 @@ public final class TickleNotes {
     public static final int FANFARE_PROGRAM = 9;
     /** C6, E6, G6, C7: one note per step of the gauge. */
     public static final List<Integer> TICKLE_KEYS = List.of(84, 88, 91, 96);
-    /** E6, G6, C7, played 120 ms apart. */
-    public static final List<Integer> FANFARE_KEYS = List.of(88, 91, 96);
+    /** C6, E6, G6, C7 (rising), played 110 ms apart. */
+    public static final List<Integer> FANFARE_KEYS = List.of(84, 88, 91, 96);
     /** Time between two notes of the fanfare. */
-    public static final int FANFARE_STEP_MILLIS = 120;
+    public static final int FANFARE_STEP_MILLIS = 110;
 
     private int played;
 
