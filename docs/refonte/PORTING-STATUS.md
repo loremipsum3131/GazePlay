@@ -40,7 +40,7 @@
 | `moles` | WhacAMole | 7 | 685 | 0.3 |  | **porté** (`v2/games/moles`, variantes BIBOULE et USERP) ; écarts : limiteur et zones d'intérêt (AOI) v1 non portés, couleur de jauge non lue, jauge « fantôme » v1 (taupe tapée à sa sortie suivante sans regard) supprimée ; ressources 306 → 163 Ko (WAV non convertis) |
 | `ninja` | Ninja | 7 | 604 | 0.1 |  | **porté** (`v2/games/ninja`, 10 variantes) ; écarts : bug v1 de `DYNAMIC_HORIZONTAL` corrigé (la cible sortait sous l'écran dans ~40 % des cas en 1920×1080 : ordonnée lue sur `layoutX`), limiteur v1 non porté, jauge sans les réglages de couleur/taille ; son 157 → 12 Ko, vignette 133 → 21 Ko |
 | `opinions` | Opinions | 6 | 330 | 5.2 | vide | **porté** (`v2/games/opinions`, 5 variantes) ; bug v1 conservé (la manche compte les tirages d'image, pas les réponses) ; 4,4 Mo d'images v1 jamais utilisées non copiées ; ressources 5,3 Mo → 245 Ko |
-| `order` | Order | 6 | 378 | 0.0 |  | legacy |
+| `order` | Order | 6 | 378 | 0.0 |  | **porté** (`v2/games/order`, 3, 5 ou 7 cibles) ; écarts : limiteur v1 non porté, garde-fou de 10 000 tirages au placement (la v1 bouclait sans fin sur un écran trop petit) ; ressources 74 → 42 Ko (images 28 → 12 Ko sans perte, vignette 46 → 29 Ko) |
 | `pet` | Pet | 5 | 1146 | 2.3 |  | legacy |
 | `pianosight` | Piano | 9 | 913 | 0.5 | vide | legacy |
 | `race` | FrogsRace | 6 | 812 | 1.3 |  | legacy |
