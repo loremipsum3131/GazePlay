@@ -94,6 +94,7 @@ But : rendre l'existant sûr et mesurable avant de le remplacer. Petites PR sur 
   - valider sur Tobii, sous Windows et sous Linux (deux clients Stream Engine, DLL dans `LocalAppData`) ;
   - vérifier sous macOS.
 - ◐ SDK : images de l'utilisateur (`userImages`) ☑ ; reste le limiteur de partie (score / temps) de la v1, la priorité d'affichage des jeux, l'heure d'entrée dans `NodeGazeHandler` (jeux v1 qui lisent `GazeEvent.getTime()`)
+- ◐ Mascotte **BlooBloop** ([ADR-0016](adr/0016-mascotte-bloobloop.md), acceptée) : moteur vectoriel `net.gazeplay.sdk.mascot` (15 émotions, 8 animations, palettes par rôle, pupilles bornées, décorative ou interactive par `bindGaze`), préférences `MASCOT_*` par profil, **BlooBloop Studio** ouvert depuis les réglages (branche `refonte/v2-bloobloop`, 2026-12-12). Reste : validation avec les enfants et accompagnants et sur matériel cible, puis intégration pilote dans un seul jeu
 - ◐ Migration i18n : `scripts/i18n/extract-from-csv.py` (par jeu, 21 langues) ; reste les textes communs de la plateforme
 
 **Sortie** : v2-alpha installable sur 3 OS avec les 76 jeux (via pont), profils et réglages v1 repris sans perte.
