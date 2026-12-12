@@ -62,6 +62,10 @@ class MascotStudioTest {
     }
 
     private MascotStudio open() {
+        return open(1600, 1000);
+    }
+
+    private MascotStudio open(double width, double height) {
         statistics = new StatsService(new StatsDirectory(temp.resolve("GazePlay/statistics")));
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         service = new SettingsService(ProfileSettings.load(Profiles.defaultProfile(temp), Locale.ENGLISH), null,
@@ -71,7 +75,7 @@ class MascotStudioTest {
         return FxToolkit.call(() -> {
             root = new StackPane();
             stage = new Stage();
-            Scene scene = new Scene(root, 1600, 1000);
+            Scene scene = new Scene(root, width, height);
             scene.getStylesheets().add(getClass().getResource("/net/gazeplay/app/gazeplay.css").toExternalForm());
             stage.setScene(scene);
             stage.show();
@@ -219,6 +223,46 @@ class MascotStudioTest {
         assertThat(lookup("#settings-mascot-studio")).isNotNull();
         assertThat(FxToolkit.call(studio::registeredCount)).isZero();
         assertThat(FxToolkit.call(gaze::registeredCount)).isZero();
+    }
+
+    @Test
+    void theActionsAreWholeInTheWindowOnEveryScreenAndChosenByFixation() throws Exception {
+        MascotStudio studio = open(1024, 768);
+        assertActionsInside(1024, 768);
+        assertThat(FxToolkit.call(studio::stageScale)).as("a smaller stage on a small screen").isLessThan(1);
+        fixate(studio, "mascot-save", () -> !((javafx.scene.control.Label) root.lookup("#mascot-studio-saved"))
+            .getText().isEmpty());
+        for (double[] size : new double[][] {{1280, 800}, {1366, 768}, {1920, 1080}, {1024, 768}}) {
+            FxToolkit.run(() -> {
+                stage.setWidth(size[0]);
+                stage.setHeight(size[1]);
+            });
+            waitFor("the window of " + size[0] + " x " + size[1],
+                () -> root.getWidth() == size[0] && root.getHeight() == size[1]);
+            FxToolkit.run(() -> {
+                root.applyCss();
+                root.layout();
+            });
+            assertActionsInside(size[0], size[1]);
+        }
+        fixate(studio, "mascot-back", () -> navigator.mascotStudio() == null);
+    }
+
+    /** Save and back entirely in the window, at least 24 pixels above its bottom edge. */
+    private void assertActionsInside(double width, double height) {
+        for (String id : java.util.List.of("#mascot-save", "#mascot-back")) {
+            javafx.geometry.Bounds bounds = FxToolkit.call(() -> {
+                Node tile = root.lookup(id);
+                return tile.localToScene(tile.getBoundsInLocal());
+            });
+            String where = id + " in " + width + " x " + height;
+            assertThat(bounds.getMinX()).as(where).isGreaterThanOrEqualTo(0);
+            assertThat(bounds.getMinY()).as(where).isGreaterThanOrEqualTo(0);
+            assertThat(bounds.getMaxX()).as(where).isLessThanOrEqualTo(width);
+            assertThat(bounds.getMaxY()).as(where).isLessThanOrEqualTo(height - 24);
+            assertThat(bounds.getHeight()).as(where + ": its whole size")
+                .isGreaterThanOrEqualTo(MascotStudio.TILE_HEIGHT);
+        }
     }
 
     /** The label of a tile; JavaFX thread (used in the conditions of {@link #fixate}). */
