@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every English text of the application, of the GazePlay 1.x bridge and of every game (all the game modules are on
- * this module's class path) exists in the languages of the website: French, Spanish and German.
+ * Every English text of the application and of every game (all the game modules are on this module's class path)
+ * exists in the languages of the website: French, Spanish and German.
  * <p>
  * Only exception: a language-neutral text (a number or a grid size such as {@code 2x3}), which the English file
  * provides to every language.
@@ -36,8 +36,6 @@ class TranslationsCompletenessTest {
     /** Same text in every language. */
     private static final Pattern NEUTRAL = Pattern.compile("\\d+([x×]\\d+)?");
     private static final Pattern ARGUMENT = Pattern.compile("\\{(\\d+)");
-    /** Texts of the GazePlay 1.x bridge (net.gazeplay.legacy.LegacyCatalog.NAMES). */
-    private static final String LEGACY_BUNDLE = "net.gazeplay.legacy.i18n.messages";
 
     private final ClassLoader loader = getClass().getClassLoader();
 
@@ -57,7 +55,6 @@ class TranslationsCompletenessTest {
     void everyTextExistsInFrenchSpanishAndGerman() {
         Set<String> baseNames = new TreeSet<>(gameBundles());
         baseNames.add(BundleTranslations.COMMON_BUNDLE);
-        baseNames.add(LEGACY_BUNDLE);
         List<String> problems = new ArrayList<>();
         for (String baseName : baseNames) {
             Properties english = read(baseName, "").orElse(new Properties());

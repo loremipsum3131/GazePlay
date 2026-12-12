@@ -11,7 +11,7 @@
 | [0007](0007-ressources-optimisees.md) | Budget de poids des ressources | Acceptée |
 | [0008](0008-historique-git.md) | Traitement de l'historique git (1,22 Gio) | Acceptée (option C) |
 | [0009](0009-build-v2-separe.md) | La v2 est un build Gradle séparé (`v2/`) jusqu'à la bascule | Acceptée |
-| [0010](0010-pont-legacy-hors-processus.md) | Le pont legacy lance la distribution 1.x dans son propre processus | Acceptée (transitoire) |
+| [0010](0010-pont-legacy-hors-processus.md) | Le pont legacy lance la distribution 1.x dans son propre processus | Retirée (2026-12-12, décision de l'utilisateur : tous les jeux portés ; données partagées avec la 1.x conservées) |
 | [0011](0011-format-des-statistiques.md) | Format et stockage des statistiques v2 | Acceptée |
 | [0012](0012-confidentialite-des-statistiques.md) | Enregistrement et conservation des statistiques par profil | Acceptée |
 | [0014](0014-donnees-des-jeux-par-profil.md) | Données persistantes des jeux, par profil (`<profil>/data/<id>/`) ; ajout : images (colors) | Acceptée |

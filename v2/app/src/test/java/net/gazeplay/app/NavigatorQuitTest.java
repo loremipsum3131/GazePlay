@@ -14,6 +14,7 @@ import net.gazeplay.core.settings.HiddenGames;
 import net.gazeplay.core.stats.StatsDirectory;
 import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.core.stats.StatsService;
+import net.gazeplay.sdk.GameDescriptor;
 import net.gazeplay.sdk.Settings;
 import net.gazeplay.sdk.testkit.FxToolkit;
 import org.junit.jupiter.api.AfterEach;
@@ -75,7 +76,7 @@ class NavigatorQuitTest {
             BundleTranslations.COMMON_BUNDLE);
         GameCatalog catalog = GameCatalog.discover(getClass().getClassLoader());
         FxToolkit.run(() -> {
-            navigator = new Navigator(root, settings, texts, catalog, Optional.empty(), gaze, statistics);
+            navigator = new Navigator(root, settings, texts, catalog, gaze, statistics);
             navigator.onQuit(quits::incrementAndGet);
             navigator.showMenu();
             root.applyCss();
@@ -114,5 +115,35 @@ class NavigatorQuitTest {
         showMenu(AppSettings.GazeCursor.OFF);
         // Caregiver tiles have no dwell: no gaze progress on the quit tile.
         assertThat(FxToolkit.call(() -> root.lookup("#menu-quit").lookup(".progress-bar"))).isNull();
+    }
+
+    /** The quit key (QUIT_KEY) in a game closes its session and shows the menu; on the menu it does nothing. */
+    @Test
+    void theQuitKeyLeavesAGameForTheMenu() {
+        showMenu(AppSettings.GazeCursor.OFF);
+        GameDescriptor game = GameCatalog.discover(getClass().getClassLoader()).find("bubbles").orElseThrow();
+        FxToolkit.run(() -> navigator.startGame(game, game.variants().get(0)));
+        assertThat(FxToolkit.call(navigator::inGame)).isTrue();
+
+        FxToolkit.run(navigator::leaveGame);
+
+        assertThat(FxToolkit.call(navigator::inGame)).isFalse();
+        assertThat(FxToolkit.call(() -> root.lookup("#menu-statistics"))).as("the menu").isNotNull();
+        FxToolkit.run(navigator::leaveGame);
+        assertThat(FxToolkit.call(() -> root.lookup("#menu-statistics"))).as("still the menu").isNotNull();
+        assertThat(quits).as("the quit key never closes GazePlay").hasValue(0);
+    }
+
+    /** Any new screen closes the game session (the game found here by its v1 name, as {@code --game} does). */
+    @Test
+    void anyNewScreenClosesTheGameSession() {
+        showMenu(AppSettings.GazeCursor.OFF);
+        GameDescriptor game = GameCatalog.discover(getClass().getClassLoader()).find("ColoredBubbles").orElseThrow();
+        FxToolkit.run(() -> navigator.startGame(game, game.variants().get(0)));
+        assertThat(FxToolkit.call(navigator::inGame)).isTrue();
+
+        FxToolkit.run(navigator::showMenu);
+
+        assertThat(FxToolkit.call(navigator::inGame)).isFalse();
     }
 }

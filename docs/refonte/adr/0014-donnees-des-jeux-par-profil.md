@@ -5,7 +5,7 @@
 
 ## Contexte
 
-Deux jeux v1 encore sur le pont gardent des données d'une partie à l'autre : leurs **trois meilleurs scores**.
+Deux jeux v1 encore sur le pont (retiré depuis, le 2026-12-12) gardent des données d'une partie à l'autre : leurs **trois meilleurs scores**.
 
 | Jeu | Fichier v1 | Format |
 |---|---|---|

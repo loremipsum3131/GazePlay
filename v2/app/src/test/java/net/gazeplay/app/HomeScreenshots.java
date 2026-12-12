@@ -76,7 +76,7 @@ class HomeScreenshots {
             FxGazeService service2 = new FxGazeService(Optional.empty());
             service2.start();
             navigator[0] = new Navigator(root, service.settings(), texts,
-                GameCatalog.discover(getClass().getClassLoader()), Optional.empty(), service2, statistics);
+                GameCatalog.discover(getClass().getClassLoader()), service2, statistics);
             navigator[0].enableSettings(service);
             navigator[0].useStudioSound(volume -> new MascotStudio.Sound(new net.gazeplay.sdk.Audio() {
                 @Override

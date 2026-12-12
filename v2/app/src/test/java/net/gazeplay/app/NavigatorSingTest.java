@@ -101,7 +101,7 @@ class NavigatorSingTest {
             gaze = new FxGazeService(Optional.of(tracker));
             gaze.start();
             navigator = new Navigator(root, service.settings(), texts, GameCatalog.discover(getClass().getClassLoader()),
-                Optional.empty(), gaze, statistics);
+                gaze, statistics);
             navigator.enableSettings(service);
             // Never the network nor a real browser in tests.
             if (fakeDownloads) {

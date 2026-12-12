@@ -20,7 +20,7 @@ Aucun changement ne doit casser un dispositif qui fonctionne en v1 : **Tobii Str
 ## État du code
 
 - **Cette branche (`refonte/v2-socle`) ne contient que la v2** : la v1 en a été retirée le 2026-12-12 (décision de l'utilisateur). Elle sert de base au futur dépôt v2 (ADR-0008, option C) et **ne doit jamais être fusionnée dans `developMain`/`master`** : la fusion y supprimerait la v1, qui reste la version livrée.
-- **v1 (référence)** : vit sur `developMain` (modules Gradle Groovy `gazeplay-*`, Java 17, JavaFX 17). Pour la lire : `git worktree add .v1 developMain` (dossier ignoré, en lecture seule ; jeux dans `.v1/gazeplay-games/src/main/java/net/gazeplay/games/<jeu>`, ressources dans `.v1/gazeplay-games/src/main/resources/data/<jeu>`, traductions dans `.v1/gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv`) ou `git show developMain:<chemin>`. Toute correction de la v1 se fait dans une branche partant de `developMain`, jamais ici. La distribution 1.x du pont legacy (ADR-0010) se construit depuis `developMain`.
+- **v1 (référence)** : vit sur `developMain` (modules Gradle Groovy `gazeplay-*`, Java 17, JavaFX 17). Pour la lire : `git worktree add .v1 developMain` (dossier ignoré, en lecture seule ; jeux dans `.v1/gazeplay-games/src/main/java/net/gazeplay/games/<jeu>`, ressources dans `.v1/gazeplay-games/src/main/resources/data/<jeu>`, traductions dans `.v1/gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv`) ou `git show developMain:<chemin>`. Toute correction de la v1 se fait dans une branche partant de `developMain`, jamais ici.
 - **v2** : build Gradle **autonome dans `v2/`** (ADR-0009) — Gradle 9.9.4, Kotlin DSL, Java 25 (toolchain auto-provisionnée), `v2/build-logic/` (conventions), `v2/gradle/libs.versions.toml`, `v2/platform/*`, puis `v2/app/`, `v2/games/<id>/`. Toutes les commandes v2 se lancent depuis `v2/`.
 
 ## Commandes
@@ -30,7 +30,6 @@ Voir le skill `build` pour le détail par OS. Essentiel :
 ```bash
 cd v2 && ./gradlew check                # v2 : compilation stricte (-Werror, Error Prone), test + fxTest, Spotless, JaCoCo
 cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed --game bubbles"   # jamais le vrai ~/GazePlay
-cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home -PlegacyHome=<distribution 1.x> --args="--windowed"   # + jeux v1 non portés (ADR-0010)
 cd v2 && ./gradlew :<module>:test --tests '*Nom*'
 cd v2 && ./gradlew :app:packageDistribution   # installeur de l'OS courant (jpackage ne cross-compile pas ; .msi via la CI)
 python3 -I scripts/assets/audit.py <dossier> --repo .   # audit de poids des ressources
@@ -54,7 +53,7 @@ Tests UI JavaFX (v2) : JavaFX 25 n'a **pas** de plateforme headless. Les tests `
 ## Méthode de travail
 
 - Branches `refonte/<sujet>` depuis `refonte/v2-socle` (travail v2) ou depuis `developMain` (correctif v1) ; une PR = un sujet ; ne jamais committer directement sur `developMain`/`master`, ne jamais fusionner `refonte/v2-socle` dans `developMain`.
-- Commits : `<portée>: <impératif>` — portées : `gaze`, `sdk`, `core`, `app`, `game(<id>)`, `build`, `ci`, `assets`, `docs`, `legacy`.
+- Commits : `<portée>: <impératif>` — portées : `gaze`, `sdk`, `core`, `app`, `game(<id>)`, `build`, `ci`, `assets`, `docs`.
 - Relectures en parallèle : les agents relecteurs ne lancent jamais Gradle dans le dossier de travail (copie temporaire) — deux builds simultanés dans `v2/` se corrompent.
 - Avant de proposer une PR : skill `revue`. Pour une PR critique ou une release : workflow `.claude/workflows/review-changes.js` (seulement si l'utilisateur demande l'orchestration multi-agents).
 - Portage d'un jeu : skill `port-game` (agent `game-porter`). Nouveau jeu : skill `new-game`. Poids : skill `optimize-assets`.

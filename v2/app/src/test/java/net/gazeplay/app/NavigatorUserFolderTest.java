@@ -86,7 +86,7 @@ class NavigatorUserFolderTest {
             gaze = new FxGazeService(Optional.empty());
             gaze.start();
             navigator = new Navigator(root, settings, texts, net.gazeplay.core.catalog.GameCatalog.discover(
-                getClass().getClassLoader()), Optional.empty(), gaze, statistics);
+                getClass().getClassLoader()), gaze, statistics);
         });
     }
 

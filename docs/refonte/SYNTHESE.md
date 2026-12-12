@@ -174,9 +174,7 @@ Les 3 jeux sont traduits en 21 langues. Leurs vignettes ont été recompressées
 
 ```bash
 cd v2 && ./gradlew check                       # tout vérifier
-cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed"     # jeux portés seuls
-cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home \
-    -PlegacyHome=<distribution 1.x> --args="--windowed"                          # + les 72 jeux v1
+cd v2 && ./gradlew :app:run -PgazeplayHome=/tmp/gp-home --args="--windowed"     # les 77 jeux (pont 1.x retiré le 2026-12-12)
 ```
 
 `-PgazeplayHome` garantit que le vrai `~/GazePlay` n'est jamais touché pendant les essais.

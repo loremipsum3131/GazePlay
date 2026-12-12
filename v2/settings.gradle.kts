@@ -39,7 +39,6 @@ include(":platform:sdk")
 include(":platform:sdk-processor")
 include(":platform:sdk-testkit")
 include(":platform:core")
-include(":platform:legacy-bridge")
 include(":app")
 
 // Every directory of games/ that contains a build file is a game module: adding a game never

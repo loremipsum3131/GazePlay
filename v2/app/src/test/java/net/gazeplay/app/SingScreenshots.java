@@ -73,7 +73,7 @@ class SingScreenshots {
             FxGazeService pointer = new FxGazeService(Optional.empty());
             pointer.start();
             navigator[0] = new Navigator(root[0], service.settings(), texts,
-                GameCatalog.discover(getClass().getClassLoader()), Optional.empty(), pointer, statistics);
+                GameCatalog.discover(getClass().getClassLoader()), pointer, statistics);
             navigator[0].enableSettings(service);
             navigator[0].downloadSongPicturesWith((uri, max) -> {
                 throw new IOException("No network for screenshots");

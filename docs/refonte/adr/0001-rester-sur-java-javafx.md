@@ -16,3 +16,5 @@ Le produit compte 76 jeux JavaFX et une intégration Tobii en Java. Une réécri
 
 + Réutilisation de la logique de jeu, livraison continue, risque maîtrisé.
 − On conserve les limites de JavaFX (pas de WebP/OGG natifs, multimédia Linux dépendant de libav).
+
+> Note (2026-12-12) : le module `legacy-bridge` cité ici a été retiré (ADR-0010 « Retirée »).

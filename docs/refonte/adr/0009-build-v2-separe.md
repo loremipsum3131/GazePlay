@@ -21,3 +21,5 @@ Le build v1 repose sur Gradle 7.3.3, Groovy, Java 17, des plugins anciens (javaf
 + Migration du dépôt (ADR-0008) triviale : `v2/` est déjà autonome.
 − Deux builds coexistent temporairement : la CI exécute les deux ; les commandes v2 se lancent depuis `v2/` (`cd v2 && ./gradlew …`).
 − L'arborescence cible de `ARCHITECTURE.md` (`platform/`, `app/`, `games/`) s'entend **relativement à `v2/`**.
+
+> Note (2026-12-12) : le module `legacy-bridge` cité ici a été retiré (ADR-0010 « Retirée »).

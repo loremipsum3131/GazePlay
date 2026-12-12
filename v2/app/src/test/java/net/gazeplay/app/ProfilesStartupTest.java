@@ -5,11 +5,8 @@ import net.gazeplay.core.settings.LegacySettingsReader;
 import net.gazeplay.core.settings.Profile;
 import net.gazeplay.core.settings.ProfileSettings;
 import net.gazeplay.core.settings.Profiles;
-import net.gazeplay.legacy.LegacyLaunch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -96,16 +93,6 @@ class ProfilesStartupTest {
         Profile profile = startup.profile().orElseThrow();
         assertThat(profile.name()).isEqualTo("Tobii user");
         assertThat(ProfileSettings.load(profile, Locale.ENGLISH).settings().eyeTracker()).isEqualTo("tobii");
-    }
-
-    /** A profile accepted by v2 is passed as is to the GazePlay 1.x games. */
-    @ParameterizedTest
-    @ValueSource(strings = {"Léo", "Marie-Anne", "Tom (2)", "d'Artagnan", "_test", "J.B", "漢字", "../x", "a/b", "CON",
-        "Léo.", ".hidden", "a\nb"})
-    void everyProfileNameAcceptedHereIsAcceptedByTheBridge(String name) {
-        if (Profiles.isValidName(name)) {
-            assertThat(LegacyLaunch.isValidUser(name)).isTrue();
-        }
     }
 
     @Test

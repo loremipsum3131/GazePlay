@@ -82,7 +82,6 @@ public final class FxGazeService implements AutoCloseable {
     private double pointerX;
     private double pointerY;
     private long pointerMovedAt = Long.MIN_VALUE;
-    private java.util.concurrent.ExecutorService trackerControl;
 
     /** How long the gaze and the pointer must stay off a target before {@link #registerDwellArmedAfterLeave} arms it. */
     public static final java.time.Duration ARM_DELAY = java.time.Duration.ofMillis(250);
@@ -98,32 +97,6 @@ public final class FxGazeService implements AutoCloseable {
             tracker.start(trackerQueue);
         }
         frame.start();
-    }
-
-    /**
-     * Stops reading the eye tracker while another program uses it (a GazePlay 1.x game: in v1, only the game's
-     * process read the tracker), or resumes reading it. The pointer keeps working. JavaFX thread; the tracker
-     * is stopped and started on a background thread, in call order.
-     */
-    public void setTrackerSuspended(boolean suspended) {
-        if (tracker == null) {
-            return;
-        }
-        if (trackerControl == null) {
-            trackerControl = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
-                Thread thread = new Thread(task, "gazeplay-tracker-control");
-                thread.setDaemon(true);
-                return thread;
-            });
-        }
-        if (suspended) {
-            trackerControl.execute(tracker::stop);
-        } else {
-            trackerControl.execute(() -> tracker.start(trackerQueue));
-        }
-        // Positions read before the suspension must not survive it.
-        lastTrackerSample = null;
-        trackerDispatcher.exitAll();
     }
 
     /** Status of the eye tracker ({@link GazeSourceStatus#STOPPED} in mouse-only mode). */
@@ -350,9 +323,6 @@ public final class FxGazeService implements AutoCloseable {
             scene.removeEventFilter(MouseEvent.MOUSE_DRAGGED, pointerWatcher);
         });
         watchedScenes.clear();
-        if (trackerControl != null) {
-            trackerControl.shutdown();
-        }
         if (tracker != null) {
             // stop() may block while a native call completes: never on the JavaFX thread.
             Thread stopper = new Thread(tracker::stop, "gazeplay-tracker-stop");

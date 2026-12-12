@@ -42,9 +42,6 @@ public final class GazePlayApplication extends Application {
     static volatile Launcher.LaunchOptions options =
         new Launcher.LaunchOptions(null, null, null, false, null, false, null);
 
-    /** System property naming the GazePlay 1.x distribution (development: {@code -PlegacyHome=<dir>}). */
-    static final String LEGACY_HOME_PROPERTY = "gazeplay.legacy.home";
-
     private FxGazeService gaze;
     private StatsService statistics;
     /** The games' data of the profile in use (ADR-0014). */
@@ -60,12 +57,9 @@ public final class GazePlayApplication extends Application {
     private KeyCode quitKey = KeyCode.Q;
     /** The v2 games, found by {@link #init()}. */
     private GameCatalog catalog;
-    /** The GazePlay 1.x games not ported yet, for the default profile, found by {@link #init()}. */
-    private Optional<LegacyGames> legacyGames = Optional.empty();
 
     /**
-     * Reads the profiles and their settings, the game catalog and the GazePlay 1.x distribution (its manifest,
-     * {@code lib/}): launcher thread, never the JavaFX thread (I/O).
+     * Reads the profiles and their settings and the game catalog: launcher thread, never the JavaFX thread (I/O).
      */
     @Override
     public void init() {
@@ -86,9 +80,6 @@ public final class GazePlayApplication extends Application {
         }
         catalog = GameCatalog.discover(getClass().getClassLoader());
         log.info("{} games found", catalog.games().size());
-        // A location given explicitly (development) may have no manifest; the shipped legacy/ must have one.
-        boolean manifestRequired = isBlank(System.getProperty(LEGACY_HOME_PROPERTY));
-        legacyGames = LegacyGames.locate(legacyHome(), manifestRequired, catalog);
         preloadMascot();
     }
 
@@ -164,9 +155,6 @@ public final class GazePlayApplication extends Application {
             settings.game().fixationLength().toMillis(), settings.game().locale());
 
         BundleTranslations texts = texts(settings);
-        // Found in init(), off the JavaFX thread; only the profile name changes here.
-        Optional<LegacyGames> legacy = legacyGames.map(games -> games.forUser(profile.profile().name()));
-
         if (running != null
             && sameTracker(trackerSetting(withOverride(firstProfile.settings(), launch), launch), trackerSetting)) {
             gaze = running;
@@ -189,7 +177,7 @@ public final class GazePlayApplication extends Application {
             profile.profile().directory()));
         // STATS_RETENTION_DAYS (ADR-0012): old v2 sessions deleted in the background, after nothing else.
         purgeOldStatistics(statistics, settings.statistics());
-        navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
+        navigator = new Navigator(root, settings, texts, catalog, gaze, statistics);
         // "Let's sing" (ADR-0017): its videos open in the default browser, only once the profile turned it on.
         navigator.openVideosWith(VideoBrowser.of(getHostServices()));
         // The games' data (high scores), in <profile folder>/data/<game id>, as v1 kept the user data of its games
@@ -209,7 +197,7 @@ public final class GazePlayApplication extends Application {
             // EyeTribe is still configured by some users: tell them, never switch silently (GAZE-COMPAT §1).
             navigator.showNotice(texts.text("tracker.notSupported", trackerSetting));
         }
-        startDirectly(launch, catalog, legacy);
+        startDirectly(launch, catalog);
         if (startup.invalidUser() != null) {
             navigator.showNotice(texts.text("profiles.invalid", startup.invalidUser(),
                 texts.text(startup.invalidReason().messageKey())));
@@ -245,8 +233,11 @@ public final class GazePlayApplication extends Application {
         return value.equals("tobii") ? value : "mouse";
     }
 
-    /** {@code --game}: a v2 game, else a GazePlay 1.x game, else the menu. */
-    private void startDirectly(Launcher.LaunchOptions launch, GameCatalog catalog, Optional<LegacyGames> legacy) {
+    /**
+     * {@code --game}: a game by its id or by its v1 name ({@code legacyName}, so that v1 command lines and
+     * shortcuts keep working), else the menu with a notice.
+     */
+    private void startDirectly(Launcher.LaunchOptions launch, GameCatalog catalog) {
         if (launch.game() == null) {
             navigator.showMenu();
             return;
@@ -263,37 +254,9 @@ public final class GazePlayApplication extends Application {
             }
             return;
         }
-        Optional<net.gazeplay.legacy.LegacyGame> old = legacy.flatMap(games -> games.catalog().find(launch.game()));
-        if (old.isPresent()) {
-            navigator.showMenu();
-            navigator.startLegacyGame(old.get(), launch.variant());
-            return;
-        }
         log.error("Unknown game {}", launch.game());
         navigator.showMenu();
         navigator.showNotice(launch.game() + " ?");
-    }
-
-    /**
-     * {@value #LEGACY_HOME_PROPERTY} (development: {@code -PlegacyHome}), else {@code legacy/} next to the
-     * application jars. Never a path relative to the working directory: programs found there would run.
-     */
-    private static Optional<Path> legacyHome() {
-        String property = System.getProperty(LEGACY_HOME_PROPERTY);
-        if (property != null && !property.isBlank()) {
-            return Optional.of(Path.of(property));
-        }
-        try {
-            Path code = Path.of(GazePlayApplication.class.getProtectionDomain().getCodeSource().getLocation().toURI());
-            return Optional.of((java.nio.file.Files.isRegularFile(code) ? code.getParent() : code).resolve("legacy"));
-        } catch (java.net.URISyntaxException | RuntimeException e) {
-            log.warn("Cannot locate the application directory: GazePlay 1.x games are not available", e);
-            return Optional.empty();
-        }
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 
     /** GAZE-COMPAT invariant 5: one non-blocking warning, never a dialog in the middle of a game. */

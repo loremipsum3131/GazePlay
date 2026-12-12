@@ -5,8 +5,6 @@
 //   ./gradlew :app:jpackageInstaller   .deb (Linux), .msi (Windows), .dmg (macOS)
 //   ./gradlew :app:packageDistribution installer (+ portable .tar.gz on Linux) and SHA256SUMS in
 //                                       app/build/packaging/dist
-//   -PlegacyDistribution=<dir>         ships a GazePlay 1.x distribution in legacy/ (ADR-0010), with its
-//                                       SHA-256 manifest legacy.sha256; nothing by default
 //
 // JavaFX is linked into the runtime image from the OpenJFX jmods (downloaded over HTTPS, SHA-256 checked
 // against gradle/openjfx-jmods.sha256), not shipped as jars: its natives then sit in the runtime image like the
@@ -116,10 +114,9 @@ if (platform != null) {
         target.isMacOs -> "src/packaging/macos/GazePlay.icns"
         else -> "src/packaging/linux/GazePlay.png"
     })
-    val legacyDistribution = providers.gradleProperty("legacyDistribution")
 
     val jpackageImage = tasks.register<JPackageImage>("jpackageImage") {
-        description = "Builds the application image (jpackage app-image), with -PlegacyDistribution=<dir> in legacy/."
+        description = "Builds the application image (jpackage app-image)."
         group = "distribution"
         javaHome.set(toolchainHome)
         javaVersion = toolchainVersion
@@ -139,13 +136,6 @@ if (platform != null) {
         }
         if (iconFile.asFile.isFile) {
             icon = iconFile
-        }
-        legacyDistribution.orNull?.let { path ->
-            val directory = file(path)
-            if (!directory.isAbsolute || !directory.isDirectory) {
-                throw GradleException("-PlegacyDistribution must name an existing directory: $path")
-            }
-            this.legacyDistribution = directory
         }
         destination = layout.buildDirectory.dir("packaging/image")
     }

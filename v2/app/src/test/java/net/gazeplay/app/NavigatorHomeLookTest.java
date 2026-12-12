@@ -88,7 +88,7 @@ class NavigatorHomeLookTest {
                 navigator.close();
             }
             navigator = new Navigator(root, settings, texts, GameCatalog.discover(getClass().getClassLoader()),
-                Optional.empty(), gaze, statistics);
+                gaze, statistics);
             navigator.showMenu();
             root.applyCss();
             root.layout();

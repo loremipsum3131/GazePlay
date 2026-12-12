@@ -77,7 +77,7 @@ class NavigatorShownGamesTest {
             if (navigator != null) {
                 navigator.close();
             }
-            navigator = new Navigator(root, settings, texts, catalog, Optional.empty(), gaze, statistics);
+            navigator = new Navigator(root, settings, texts, catalog, gaze, statistics);
             navigator.showMenu();
             // The scroll pane's content joins the scene graph with its skin.
             root.applyCss();
