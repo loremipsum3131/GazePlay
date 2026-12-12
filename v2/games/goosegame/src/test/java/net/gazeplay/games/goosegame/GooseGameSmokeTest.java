@@ -34,6 +34,9 @@ class GooseGameSmokeTest {
         try (GameHarness harness = GameHarness.launch(GooseGame.class, variant, FAST)) {
             assertThat(pawns(harness)).isEqualTo(variant.players());
             assertThat(messages(harness)).isPositive();
+            // As in v1, the button is shown (and armed) from the start, but the end of the turn indicator puts it
+            // back in place: a roll during the indicator would show it again. Wait for the indicator first.
+            harness.waitUntil(() -> turnIndicatorInCorner(harness), TIMEOUT, "the turn indicator");
             harness.waitUntil(() -> rollButtonShown(harness), TIMEOUT, "the roll button");
             double[] start = position(harness, 1);
 
@@ -63,6 +66,18 @@ class GooseGameSmokeTest {
         return FxToolkit.call(() -> {
             javafx.scene.Node button = harness.context().root().lookup("." + GooseGame.ROLL_STYLE);
             return button.getLayoutY() < harness.context().heightProperty().get();
+        });
+    }
+
+    /**
+     * The end of the v1 turn indicator: back to scale 1 in the top right corner. Within half a pixel, which only
+     * the last frame reaches (a frame moves it by tens of pixels at speed 4), the one that ends it.
+     */
+    private static boolean turnIndicatorInCorner(GameHarness harness) {
+        return FxToolkit.call(() -> {
+            javafx.scene.Node indicator = harness.context().root().lookup("." + GooseGame.TURN_STYLE);
+            double width = harness.context().widthProperty().get();
+            return Math.abs(indicator.getScaleX() - 1) < 1e-3 && Math.abs(indicator.getLayoutY() - width / 25) < 0.5;
         });
     }
 
