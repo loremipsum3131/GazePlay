@@ -60,6 +60,8 @@ final class BlooBloopHunt {
     static final String GHOST_STYLE = "catchbloobloop-ghost";
     /** Property of the holder giving the current {@link CatchCycle.Phase} (tests). */
     static final String PHASE_KEY = "catchbloobloop.phase";
+    /** Property of the holder asking for a hiding place behind a foreground element next time (tests only). */
+    static final String FORCE_BEHIND_KEY = "catchbloobloop.forceBehind";
     /** Property of the holder giving the {@link Hideouts.Kind} of the current hiding place, absent otherwise. */
     static final String HIDEOUT_KEY = "catchbloobloop.hideout";
     /** Largest box, as a fraction of the short side of the area, whatever the size preference. */
@@ -89,6 +91,7 @@ final class BlooBloopHunt {
     /** Delay between two ghosts of the trail, as a fraction of the flight. */
     private static final double GHOST_LAG = 0.04;
     private static final int STARS = 7;
+    private static final Duration SETTLE = Duration.millis(300);
 
     private final GameContext context;
     private final CatchBlooBloopVariant variant;
@@ -102,6 +105,9 @@ final class BlooBloopHunt {
     private final ImageView[] ghosts = new ImageView[GHOSTS];
     private final PauseTransition step = new PauseTransition();
     private final PauseTransition gesture = new PauseTransition();
+    /** After a move caused by a resize: time for the gaze channels to be known at the new place before arming. */
+    private final PauseTransition settle = new PauseTransition(SETTLE);
+    private boolean refitPending;
     private final Timeline vanish = new Timeline();
     private final Timeline show = new Timeline();
     private final Timeline fanfare = new Timeline();
@@ -124,6 +130,7 @@ final class BlooBloopHunt {
     private double side;
     private Spots.Spot place;
     private Hideouts.Hideout hideout;
+    private Group foreground;
     private boolean profileHalo;
     private double ghostDx;
     private double ghostDy;
@@ -145,8 +152,6 @@ final class BlooBloopHunt {
         // Sized once, before any gaze registration (never resized during a fixation).
         side = Math.min(mascot.getSize(), MAX_RATIO * shortSide);
         mascot.setSize(side);
-        // The dominant colour of the backdrop (sky): the engine chooses a dark or light outline from it.
-        mascot.setBackdrop(Scenery.backdrop(context));
         mascot.setAutoBlink(true);
         // Decorative: the game's own target takes the gaze, so that the drawing can move freely.
         reducedMotion = mascot.isReducedMotion();
@@ -156,11 +161,13 @@ final class BlooBloopHunt {
         target.setFill(Color.TRANSPARENT);
         target.getStyleClass().add(TARGET_STYLE);
         buildGauge();
-        holder.getChildren().addAll(mascot, target, gauge);
+        holder.getChildren().addAll(mascot, target);
         holder.getStyleClass().add(HOLDER_STYLE);
         holder.setOpacity(0);
         buildTrailAndDust();
-        context.root().getChildren().addAll(trail, dust, holder);
+        // Depth: backdrop, BlooBloop, foreground elements (he hides behind them), flight trail and stars, gauge.
+        foreground = Scenery.foreground(context);
+        context.root().getChildren().addAll(holder, foreground, trail, dust, gauge);
         Scenery.addTo(context);
 
         context.gaze().onGaze(target, this::onGaze);
@@ -169,11 +176,14 @@ final class BlooBloopHunt {
         context.scope().listen(dwell.progressProperty(), (observable, before, now) -> onProgress(now.doubleValue()));
         shake = context.scope().everyFrame(this::shakeFrame);
         shake.pause();
+        // A resized game area (window, screen): he is put back inside it, never during a fixation.
+        context.scope().listen(context.widthProperty(), (observable, before, now) -> onResize());
+        context.scope().listen(context.heightProperty(), (observable, before, now) -> onResize());
 
         buildAnimations();
         mood = Moods.next(context.random(), null);
         mascot.setEmotion(mood);
-        moveTo(Spots.next(context.random(), width, height, extent(), null, menu()));
+        moveTo(Spots.next(context.random(), width, height, extent(), null, menu(), Scenery.covers(context)));
         setPhase();
         step.setDuration(FIRST_APPEARANCE);
         step.setOnFinished(event -> appear());
@@ -249,6 +259,8 @@ final class BlooBloopHunt {
     private void buildAnimations() {
         context.scope().animate(step);
         context.scope().animate(gesture);
+        context.scope().animate(settle);
+        settle.setOnFinished(event -> cycle.settle());
         gesture.setOnFinished(event -> playGesture());
         context.scope().animate(vanish);
         vanish.setOnFinished(event -> hidden());
@@ -309,7 +321,11 @@ final class BlooBloopHunt {
             }
             return;
         }
-        cycle.gazeOn(channel);
+        if (channel == GazeChannel.POINTER && !Double.isNaN(x) && !Double.isNaN(y)) {
+            cycle.pointerOn(x, y);
+        } else {
+            cycle.gazeOn(channel);
+        }
         if (shown() && !Double.isNaN(x) && !Double.isNaN(y)) {
             Point2D scene = target.localToScene(x, y);
             mascot.lookAt(scene.getX(), scene.getY());
@@ -484,6 +500,59 @@ final class BlooBloopHunt {
         notes.reset();
         mascot.setEmotion(mood);
         scheduleGesture(2500 + context.random().nextInt(1500));
+        if (refitPending) {
+            onResize();
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ resize
+
+    /**
+     * The game area changed size: if his gaze target is no longer inside it, he is put at a new normal place. Never
+     * during a fixation (later, when it stops) nor during a flight (after the wriggle); while he waits, he is
+     * disarmed until the gaze channels are known at his new place; while hidden, he just moves.
+     */
+    private void onResize() {
+        switch (cycle.phase()) {
+            case TICKLED, FLYING -> refitPending = true;
+            case WAITING -> {
+                refitPending = false;
+                if (!fits()) {
+                    cycle.relocate();
+                    placeAgain();
+                    settle.playFromStart();
+                }
+            }
+            case HIDDEN -> {
+                refitPending = false;
+                if (!fits()) {
+                    placeAgain();
+                }
+            }
+            // Caught or leaving: the next place is chosen in the area as it is then.
+            default -> refitPending = false;
+        }
+    }
+
+    /** Whether his gaze target lies inside the game area. */
+    private boolean fits() {
+        double width = context.widthProperty().get();
+        double height = context.heightProperty().get();
+        double left = holder.getLayoutX() + target.getX();
+        double top = holder.getLayoutY() + target.getY();
+        Hideouts.Box box = new Hideouts.Box(left, top, target.getWidth(), target.getHeight());
+        return left >= -0.5 && top >= -0.5 && left + target.getWidth() <= width + 0.5
+            && top + target.getHeight() <= height + 0.5
+            && Scenery.covers(context).stream().noneMatch(cover -> cover.intersects(box));
+    }
+
+    /** A new normal place in the area as it is now (out of any hiding place). */
+    private void placeAgain() {
+        setHideout(null);
+        setTarget(new Hideouts.Box(0, 0, side, side));
+        moveTo(Spots.next(context.random(), context.widthProperty().get(), context.heightProperty().get(), extent(),
+            place, menu(), Scenery.covers(context)));
+        restDrawing();
     }
 
     private void caught() {
@@ -522,7 +591,7 @@ final class BlooBloopHunt {
         Spots.Spot from = place;
         double width = context.widthProperty().get();
         double height = context.heightProperty().get();
-        Spots.Spot to = Spots.next(context.random(), width, height, extent(), from, menu());
+        Spots.Spot to = Spots.next(context.random(), width, height, extent(), from, menu(), Scenery.covers(context));
         path = new FlightPath(from, to, width, height, side * 0.45, context.random().nextBoolean());
         mascot.stopAnimations();
         mascot.lookAtCentre();
@@ -530,6 +599,8 @@ final class BlooBloopHunt {
         restDrawing();
         mascot.setEmotion(Emotion.AWAKE); // arms up
         takeGhostPicture();
+        // He flies in front of the foreground: a fast target must never be hidden while the eyes follow it.
+        inFront(true);
         setTarget(new Hideouts.Box(0, 0, side, side));
         moveTo(to);
         glidePlayed = -1;
@@ -650,11 +721,15 @@ final class BlooBloopHunt {
     }
 
     private void endFrisk() {
+        inFront(false);
         restDrawing();
         mascot.stopAnimations();
         mood = Moods.next(context.random(), mood);
         mascot.setEmotion(mood);
         ready();
+        if (refitPending) {
+            onResize();
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ leaving
@@ -693,8 +768,11 @@ final class BlooBloopHunt {
         double width = context.widthProperty().get();
         double height = context.heightProperty().get();
         boolean flightDue = cycle.flightDue();
-        if (!flightDue && Hideouts.chooses(context.random(), hideout != null)) {
-            Hideouts.Hideout next = Hideouts.next(context.random(), width, height, side, menu(), place);
+        boolean forceBehind = holder.getProperties().remove(FORCE_BEHIND_KEY) != null;
+        Hideouts.Hideout next = !flightDue && (forceBehind || Hideouts.chooses(context.random(), hideout != null))
+            ? Hideouts.next(context.random(), width, height, side, menu(), Scenery.covers(context), place, forceBehind)
+            : null;
+        if (next != null) {
             setHideout(next);
             moveTo(next.centre());
             Hideouts.Box visible = next.visible();
@@ -705,7 +783,7 @@ final class BlooBloopHunt {
         } else {
             setHideout(null);
             setTarget(new Hideouts.Box(0, 0, side, side));
-            moveTo(Spots.next(context.random(), width, height, extent(), place, menu()));
+            moveTo(Spots.next(context.random(), width, height, extent(), place, menu(), Scenery.covers(context)));
             // A flight due with reduced motion: a normal (faded) reappearance, amazed.
             boolean amazed = flightDue && mood != Emotion.AMAZED;
             mood = amazed ? Emotion.AMAZED : Moods.next(context.random(), mood);
@@ -720,18 +798,16 @@ final class BlooBloopHunt {
     }
 
     /**
-     * Enters or leaves a hiding place: there the backdrop is a busy edge, so the engine gets that colour (for the
-     * outline) and the static halo is on; elsewhere the sky and the profile's halo.
+     * Enters or leaves a hiding place: there the static halo is on (he stands out from the edge or the element),
+     * elsewhere the profile's halo.
      */
     private void setHideout(Hideouts.Hideout value) {
         hideout = value;
         if (value == null) {
             holder.getProperties().remove(HIDEOUT_KEY);
-            mascot.setBackdrop(Scenery.backdrop(context));
             mascot.setHalo(profileHalo);
         } else {
             holder.getProperties().put(HIDEOUT_KEY, value.kind());
-            mascot.setBackdrop(Scenery.backdrop(context, value.kind()));
             mascot.setHalo(true);
         }
     }
@@ -743,10 +819,9 @@ final class BlooBloopHunt {
         target.setWidth(box.width());
         target.setHeight(box.height());
         double radius = GAUGE_RADIUS * Math.max(box.width(), box.height());
-        gauge.setCenterX(box.x() + box.width() / 2);
-        gauge.setCenterY(box.y() + box.height() / 2);
         gauge.setRadiusX(radius);
         gauge.setRadiusY(radius);
+        placeGauge();
     }
 
     private void moveTo(Spots.Spot spot) {
@@ -756,6 +831,26 @@ final class BlooBloopHunt {
         if (target.getWidth() == 0) {
             setTarget(new Hideouts.Box(0, 0, side, side));
         }
+        placeGauge();
+    }
+
+    /**
+     * The gauge (above the foreground, in the coordinates of the area) around the gaze target; the engine gets the
+     * colour behind his target (sky or grass) to choose his outline.
+     */
+    private void placeGauge() {
+        double centreX = holder.getLayoutX() + target.getX() + target.getWidth() / 2;
+        double centreY = holder.getLayoutY() + target.getY() + target.getHeight() / 2;
+        gauge.setCenterX(centreX);
+        gauge.setCenterY(centreY);
+        mascot.setBackdrop(Scenery.backdropAt(context, centreY));
+    }
+
+    /** BlooBloop in front of the foreground (flying), or behind it (everywhere else: he can hide behind it). */
+    private void inFront(boolean front) {
+        var children = context.root().getChildren();
+        children.remove(holder);
+        children.add(front ? children.indexOf(foreground) + 1 : children.indexOf(foreground), holder);
     }
 
     // ------------------------------------------------------------------------------------------------ waiting

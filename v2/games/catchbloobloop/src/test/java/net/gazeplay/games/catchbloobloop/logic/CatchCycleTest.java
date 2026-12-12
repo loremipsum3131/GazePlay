@@ -163,4 +163,71 @@ class CatchCycleTest {
         cycle.appear();
         assertThatThrownBy(cycle::fly).isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void aPointerRestingWhereHeFirstAppearsNeverCatchesHimUntilItReallyMoves() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        assertThat(cycle.armed()).as("nothing known on him yet").isTrue();
+        // JavaFX reports the hover of the still pointer late: after the appearance.
+        cycle.pointerOn(50, 50);
+        assertThat(cycle.armed()).isFalse();
+        assertThat(cycle.tickle()).isFalse();
+        assertThat(cycle.complete()).isFalse();
+        cycle.pointerOn(50, 50);
+        assertThat(cycle.armed()).as("the same event again at the same place: a still pointer").isFalse();
+        cycle.pointerOn(50.4, 50);
+        assertThat(cycle.armed()).as("rounding").isFalse();
+        cycle.pointerOn(50 + CatchCycle.REAL_MOVE, 50);
+        assertThat(cycle.armed()).as("a real move").isTrue();
+        assertThat(cycle.complete()).isTrue();
+    }
+
+    @Test
+    void aPointerLeavingIsARealMoveAndTheRuleEndsWithTheFirstAppearance() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        cycle.pointerOn(10, 10);
+        assertThat(cycle.armed()).isFalse();
+        cycle.gazeOff(POINTER);
+        assertThat(cycle.armed()).isTrue();
+        cycle.pointerOn(10, 10);
+        assertThat(cycle.armed()).as("proven: a pointer arriving is a moving pointer").isTrue();
+
+        CatchCycle later = new CatchCycle();
+        later.appear();
+        later.gazeOn(EYE_TRACKER);
+        assertThat(later.complete()).isTrue();
+        later.gazeOff(EYE_TRACKER);
+        later.leave();
+        later.hide();
+        later.appear();
+        later.pointerOn(5, 5);
+        assertThat(later.armed()).as("after the first appearance, the usual rule").isTrue();
+    }
+
+    @Test
+    void movedWhileWaitingHeIsArmedOnlyOnceSettledAndWithoutAGazeOnHim() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        cycle.relocate();
+        assertThat(cycle.armed()).isFalse();
+        cycle.gazeOn(EYE_TRACKER);
+        cycle.gazeOff(EYE_TRACKER);
+        assertThat(cycle.armed()).as("not before it has settled").isFalse();
+        cycle.gazeOn(POINTER);
+        cycle.settle();
+        assertThat(cycle.armed()).as("a pointer rests where he landed").isFalse();
+        cycle.gazeOff(POINTER);
+        assertThat(cycle.armed()).isTrue();
+
+        CatchCycle clear = new CatchCycle();
+        clear.appear();
+        clear.relocate();
+        clear.settle();
+        assertThat(clear.armed()).isTrue();
+        clear.gazeOn(EYE_TRACKER);
+        assertThat(clear.tickle()).isTrue();
+        assertThatThrownBy(clear::relocate).as("never during a fixation").isInstanceOf(IllegalStateException.class);
+    }
 }
