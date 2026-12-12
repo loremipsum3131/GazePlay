@@ -1,5 +1,7 @@
 package net.gazeplay.sdk;
 
+import net.gazeplay.sdk.mascot.MascotPreferences;
+
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Objects;
@@ -24,6 +26,8 @@ import java.util.Objects;
  * @param questionReaskedOnFail {@code QUESTION_REASKED_ON_FAIL}, default true: the question is asked again after a
  *                            wrong answer
  * @param userName            {@code USER_NAME} of the profile, empty when the profile does not give one
+ * @param mascot              {@code MASCOT_*} preferences of the profile (v2 only, ADR-0016), default
+ *                            {@link MascotPreferences#DEFAULT}
  */
 public record Settings(
     Duration fixationLength,
@@ -39,7 +43,8 @@ public record Settings(
     int progressBarSize,
     Duration questionLength,
     boolean questionReaskedOnFail,
-    String userName) {
+    String userName,
+    MascotPreferences mascot) {
 
     /** v1 default gauge colour. */
     public static final String DEFAULT_PROGRESS_BAR_COLOR = "YELLOW";
@@ -52,6 +57,7 @@ public record Settings(
             throw new IllegalArgumentException("questionLength must not be negative: " + questionLength);
         }
         Objects.requireNonNull(userName, "userName");
+        Objects.requireNonNull(mascot, "mascot");
         Objects.requireNonNull(progressBarColor, "progressBarColor");
         if (!progressBarColor.matches("#?[A-Za-z0-9]{1,32}")) {
             throw new IllegalArgumentException("progressBarColor must be a CSS colour name or #hex: " + progressBarColor);
@@ -68,6 +74,16 @@ public record Settings(
         if (!(animationSpeedRatio > 0)) {
             throw new IllegalArgumentException("animationSpeedRatio must be positive: " + animationSpeedRatio);
         }
+    }
+
+    /** Settings with the default mascot preferences. */
+    public Settings(Duration fixationLength, double animationSpeedRatio, double effectsVolume, double musicVolume,
+                    boolean backgroundEnabled, BackgroundStyle backgroundStyle, int elementSize, Locale locale,
+                    boolean rewardSoundEnabled, String progressBarColor, int progressBarSize, Duration questionLength,
+                    boolean questionReaskedOnFail, String userName) {
+        this(fixationLength, animationSpeedRatio, effectsVolume, musicVolume, backgroundEnabled, backgroundStyle,
+            elementSize, locale, rewardSoundEnabled, progressBarColor, progressBarSize, questionLength,
+            questionReaskedOnFail, userName, MascotPreferences.DEFAULT);
     }
 
     /** Settings with the v1 question defaults (5 s, asked again after a wrong answer) and no user name. */
