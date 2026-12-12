@@ -91,6 +91,10 @@ final class Navigator {
     private GameSession session;
     /** Numbers chosen on the variant screens ({@link net.gazeplay.sdk.NumberedVariant}), by game id, for this run. */
     private final Map<String, Integer> variantNumbers = new HashMap<>();
+    /** Folders chosen on the variant screens ({@link net.gazeplay.sdk.UserFolderVariant}), by game id, for this run. */
+    private final Map<String, String> variantFolders = new HashMap<>();
+    /** Lists the user's folders offered on the variant screens (never on the JavaFX thread); created when needed. */
+    private java.util.concurrent.ExecutorService folderLister;
     /** The games' data of the profile (ADR-0014), or null: kept in memory for each game only. */
     private net.gazeplay.core.data.GameDataStore gameData;
     /** The calibration check shown over the settings, or null. */
@@ -288,7 +292,7 @@ final class Navigator {
     }
 
     void chooseGame(GameDescriptor game) {
-        if (game.variants().size() == 1) {
+        if (game.variants().size() == 1 && GameDescriptor.userFolderOf(game.variants().get(0)) == null) {
             startGame(game, game.variants().get(0));
             return;
         }
@@ -307,6 +311,11 @@ final class Navigator {
         choices.setPadding(new Insets(24));
         choices.setAlignment(Pos.CENTER);
         for (Enum<?> variant : game.variantsOf(group)) {
+            String folder = GameDescriptor.userFolderOf(variant);
+            if (folder != null) {
+                choices.getChildren().add(userFolderTiles(game, variant, folder));
+                continue;
+            }
             String key = "variant." + variant.name();
             String label = gameTexts.has(key) ? gameTexts.text(key) : variant.name().toLowerCase(Locale.ROOT);
             choices.getChildren().add(tile(label, null, () -> startGame(game, variant), true));
@@ -372,6 +381,60 @@ final class Navigator {
         return row;
     }
 
+    /**
+     * The tiles of a variant chosen among the user's folders ({@link net.gazeplay.sdk.UserFolderVariant}): one per
+     * sub-folder of {@code <files>/<folder>/}, listed in the background, added when known if the screen is still
+     * shown; a message when there is none.
+     */
+    private Node userFolderTiles(GameDescriptor game, Enum<?> variant, String folder) {
+        FlowPane tiles = new FlowPane(16, 16);
+        tiles.setAlignment(Pos.CENTER);
+        tiles.getStyleClass().add("variant-folders");
+        java.nio.file.Path files = settings.filesDirectory();
+        DefaultGameScope shownOn = screenScope;
+        if (folderLister == null) {
+            folderLister = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "gazeplay-variant-folders");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        try {
+            folderLister.execute(() -> {
+                List<String> names = new net.gazeplay.core.files.UserFolders(files, folder)
+                    .list("", true, net.gazeplay.sdk.UserFolderVariant.MAX_FOLDERS);
+                javafx.application.Platform.runLater(() -> {
+                    if (shownOn != screenScope || shownOn.isClosed()) {
+                        return;
+                    }
+                    if (names.isEmpty()) {
+                        Label none = new Label(texts.text("variant.noFolder", files.resolve(folder).toString()));
+                        none.getStyleClass().addAll("tile-label", "variant-no-folder");
+                        none.setWrapText(true);
+                        tiles.getChildren().setAll(none);
+                        return;
+                    }
+                    for (String name : names) {
+                        Node tile = tile(name, null, () -> {
+                            variantFolders.put(game.id(), name);
+                            startGame(game, variant);
+                        }, true);
+                        tile.getStyleClass().add("variant-folder");
+                        tiles.getChildren().add(tile);
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            log.debug("Folders not listed: the application is closing");
+        }
+        return tiles;
+    }
+
+    /** The folder chosen for {@code game} in this run (tests), if any. */
+    Optional<String> chosenFolder(GameDescriptor game) {
+        return Optional.ofNullable(variantFolders.get(game.id()));
+    }
+
     /** The number chosen for {@code game} in this run, or its default. */
     private int chosenNumber(GameDescriptor game, net.gazeplay.sdk.VariantNumber number) {
         return number.clamp(variantNumbers.getOrDefault(game.id(), number.defaultValue()));
@@ -426,6 +489,9 @@ final class Navigator {
         }
         if (GameDescriptor.takesNumber(variant)) {
             session.setVariantNumber(chosenNumber(game));
+        }
+        if (GameDescriptor.userFolderOf(variant) != null) {
+            session.setVariantFolder(variantFolders.get(game.id()));
         }
         try {
             session.start();
@@ -501,6 +567,9 @@ final class Navigator {
     /** Application exit: ends the running GazePlay 1.x game and releases the thread that starts them. */
     void close() {
         legacyRunner.ifPresent(LegacyRunner::close);
+        if (folderLister != null) {
+            folderLister.shutdownNow();
+        }
     }
 
     /** Ends the running GazePlay 1.x game, if any (the menu comes back when its process has ended). */
