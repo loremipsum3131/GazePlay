@@ -737,5 +737,11 @@ final class MascotStudio {
         public GazeRegistration onGaze(Node node, ChannelGazeHandler handler) {
             return gaze.register(node, handler);
         }
+
+        /** The Studio opens no modal layer: the mascot never calls this. */
+        @Override
+        public GazeRegistration modal(Node layer) {
+            throw new UnsupportedOperationException("no modal layer in BlooBloop Studio");
+        }
     }
 }
