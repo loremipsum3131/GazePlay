@@ -79,8 +79,17 @@ final class CalibrationCheck {
      * the top left corner: corners, middles of the edges, centre.
      */
     static List<Point> targets(double width, double height, double margin) {
+        return targets(width, height, margin, margin);
+    }
+
+    /**
+     * The 9 targets of an area of {@code width} × {@code height}, {@code margin} from its top, left and right edges
+     * and {@code bottomMargin} from its bottom edge; the middle row halfway between the top and bottom rows.
+     */
+    static List<Point> targets(double width, double height, double margin, double bottomMargin) {
         List<Point> points = new ArrayList<>(9);
-        for (double y : new double[] {margin, height / 2, height - margin}) {
+        double bottom = height - bottomMargin;
+        for (double y : new double[] {margin, (margin + bottom) / 2, bottom}) {
             for (double x : new double[] {margin, width / 2, width - margin}) {
                 points.add(new Point(x, y));
             }

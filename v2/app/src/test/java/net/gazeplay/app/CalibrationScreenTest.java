@@ -132,6 +132,63 @@ class CalibrationScreenTest {
         assertThat(FxToolkit.call(gaze::registeredCount)).isZero();
     }
 
+    /**
+     * A double press on "Back" (or the second click of TD Control after a fixation) must not also press "Cancel" of
+     * the settings that appear under the pointer: their unsaved changes would be lost. Same guard on opening.
+     */
+    @Test
+    void aSecondPressRightAfterOpeningOrClosingTheCheckIsIgnored() throws Exception {
+        open(SettingsScreen.MOUSE, Optional.empty());
+        Node back = lookup("#calibration-back");
+        FxToolkit.run(() -> Event.fireEvent(back, mouse(MouseEvent.MOUSE_PRESSED, 1, 1)));
+        assertThat(FxToolkit.call(navigator::calibrationCheck)).as("press right after opening").isNotNull();
+
+        Thread.sleep(500);
+        Node cancel = settingsCancel();
+        FxToolkit.run(() -> {
+            Event.fireEvent(back, mouse(MouseEvent.MOUSE_PRESSED, 1, 1));
+            Event.fireEvent(cancel, mouse(MouseEvent.MOUSE_PRESSED, 1, 1));
+        });
+        assertThat(FxToolkit.call(navigator::calibrationCheck)).isNull();
+        assertThat(lookup("#settings-calibration-check")).as("the settings, not cancelled").isNotNull();
+
+        // Once the guard is over, "Cancel" works again.
+        Thread.sleep(500);
+        FxToolkit.run(() -> Event.fireEvent(cancel, mouse(MouseEvent.MOUSE_PRESSED, 1, 1)));
+        assertThat(lookup("#settings-calibration-check")).isNull();
+    }
+
+    /** A pointer a little below a bottom target (imprecise gaze driving the cursor) never rests on a button. */
+    @Test
+    void theButtonsStayFarBelowTheBottomTargets() {
+        CalibrationScreen screen = open(SettingsScreen.MOUSE, Optional.empty());
+        double sceneHeight = FxToolkit.call(() -> root.getScene().getHeight());
+        double lowestTarget = FxToolkit.call(() -> java.util.stream.IntStream.range(0, 9)
+            .mapToDouble(i -> screen.targetOnScreen(i).orElseThrow().getY()).max().orElseThrow());
+        double highestButton = FxToolkit.call(() -> java.util.stream.Stream.of("#calibration-restart",
+                "#calibration-tobii", "#calibration-back")
+            .map(root::lookup).filter(java.util.Objects::nonNull)
+            .mapToDouble(button -> button.localToScreen(button.getBoundsInLocal()).getMinY()).min().orElseThrow());
+        assertThat(highestButton - lowestTarget).isGreaterThanOrEqualTo(CalibrationScreen.BUTTON_GAP_RATIO * sceneHeight);
+    }
+
+    /** The "Cancel" tile of the settings, under the check. */
+    private Node settingsCancel() {
+        return FxToolkit.call(() -> root.lookupAll(".label").stream()
+            .filter(node -> node instanceof Label label && label.getText().equals("Cancel")
+                && !isInCheck(node))
+            .findFirst().orElseThrow());
+    }
+
+    private static boolean isInCheck(Node node) {
+        for (Node parent = node; parent != null; parent = parent.getParent()) {
+            if ("calibration-check".equals(parent.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Test
     void theQuitKeyReturnsToTheSettings() {
         CalibrationScreen screen = open(SettingsScreen.MOUSE, Optional.empty());

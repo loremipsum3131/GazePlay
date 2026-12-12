@@ -68,6 +68,12 @@ final class CalibrationScreen {
 
     /** Distance of the targets from the edges of the measured area, in pixels. */
     static final double MARGIN = 48;
+    /**
+     * Minimum distance between the bottom row of targets and the buttons under the measured area, as a fraction of
+     * the screen height. With a pointer driven by the gaze through a program that clicks after a fixation (TD
+     * Control), a pointer a little below a target must not rest on a button: it would be clicked.
+     */
+    static final double BUTTON_GAP_RATIO = 0.15;
     private static final double TARGET_RADIUS = 22;
     private static final double ACTIVE_RADIUS = 34;
     private static final double DOT_RADIUS = 16;
@@ -334,7 +340,10 @@ final class CalibrationScreen {
         protected void layoutChildren() {
             double width = getWidth();
             double height = getHeight();
-            List<Point> targets = CalibrationCheck.targets(width, height, MARGIN);
+            double screenHeight = getScene() == null ? height : getScene().getHeight();
+            // The buttons are right under this area: the bottom row stays well above them.
+            List<Point> targets = CalibrationCheck.targets(width, height, MARGIN,
+                Math.max(MARGIN, BUTTON_GAP_RATIO * screenHeight));
             if (width != placedWidth || height != placedHeight) {
                 // Only on a new size: a result shown must never restart the fixation in progress.
                 placedWidth = width;

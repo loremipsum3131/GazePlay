@@ -248,6 +248,9 @@ final class Navigator {
         // Leaving the settings screen in any way closes it too.
         screenScope.add(calibrationRelease);
         content.getChildren().add(screen.view());
+        // A new screen for the pointer: a double press (or the second click of TD Control) on the button that opened
+        // it must not also press the button of the check that appears under it.
+        screenShownAt = System.nanoTime();
     }
 
     /** Back from the calibration check to the settings. */
@@ -260,6 +263,9 @@ final class Navigator {
         screenScope.remove(calibrationRelease);
         screen.close();
         content.getChildren().remove(screen.view());
+        // The settings again: a double press on "Back" must not also press "Cancel" of the settings under it (the
+        // unsaved changes would be lost).
+        screenShownAt = System.nanoTime();
     }
 
     /** The calibration check shown (tests), or null. */
