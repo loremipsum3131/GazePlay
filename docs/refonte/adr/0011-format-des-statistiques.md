@@ -30,7 +30,7 @@ Aujourd'hui, la v2 compte les buts en mémoire, mais n'enregistre rien.
    - flux de regard : `t` en ms depuis le début, `x` et `y` en fraction de la zone de jeu, canal `gaze` ou `mouse`. Le flux est **sous-échantillonné à 30 Hz**, ce qui suffit pour le replay et les cartes de chaleur.
 2. **Emplacement** : `<profil>/statistics/<legacyName ou id>/<date>/<horodatage>-session.json`.
    - C'est la même arborescence que la v1. Le dossier porte le nom v1 du jeu (`legacyName`), et non plus son nom de statistiques interne. Ce nom reste stable d'une version à l'autre.
-   - Les statistiques des jeux 1.x lancés par le pont restent écrites par la 1.x, dans son format.
+   - Les statistiques des jeux 1.x lancés par le pont restent écrites par la 1.x, dans son format. (Pont retiré le 2026-12-12 : seule une 1.x installée à part écrit encore au format v1.)
 3. **Images calculées à l'affichage** : les cartes de chaleur, les captures et les bandes de couleur ne sont plus écrites sur disque. Elles sont calculées quand on ouvre l'écran de statistiques. La capture d'écran disparaît : le replay la remplace.
 4. **Lecture de l'historique v1** : l'écran de statistiques lit aussi les `replayData.json` v1 (lecture seule) pour afficher l'historique complet du profil.
 5. **Données personnelles** :

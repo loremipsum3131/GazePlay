@@ -38,7 +38,7 @@ Le réglage doit donc se faire **par profil**, comme les autres réglages.
 - **Mode `none`** : `StatsService.save` n'est jamais appelé, donc aucun dossier n'est créé.
 - **Format** : la version reste 2. Un fichier v2 sans `samples` ni `points` est valide. Il se lit avec une trace marquée « non enregistrée » (`GazeTrace.recorded() == false`), ce qui la distingue d'une trace enregistrée mais vide. L'écran Statistiques affiche alors « Pas de trace du regard enregistrée (résumé seul) », sans carte de chaleur ni replay.
 - **Moment d'application** : le réglage s'applique à la prochaine partie lancée, comme les autres réglages.
-- **Limite** : les jeux 1.x lancés par le pont (ADR-0010) enregistrent toujours comme la 1.x, qui n'a pas d'équivalent. L'écran de réglages le dit.
+- **Limite** : les jeux 1.x lancés par le pont (ADR-0010) enregistrent toujours comme la 1.x, qui n'a pas d'équivalent. L'écran de réglages le dit. (Pont retiré le 2026-12-12 : la limite ne concerne plus qu'une 1.x installée à part et utilisée avec le même profil.)
 
 ### 2. Conservation (`STATS_RETENTION_DAYS`)
 
@@ -115,7 +115,7 @@ Les deux clés vont dans le `GazePlay.properties` **du profil** : `~/GazePlay/Ga
 + Le mode « résumé » ne coûte rien pendant la partie et produit des fichiers de quelques centaines d'octets.
 + L'utilisateur est informé à l'endroit où il voit les données (écran Statistiques) et au moment où elles sortent de GazePlay (export).
 + Les défauts ne changent rien pour qui ne touche pas au réglage : parité v1.
-− Les jeux 1.x du pont ne respectent pas le réglage tant qu'ils ne sont pas portés.
+− Les jeux 1.x du pont ne respectent pas le réglage tant qu'ils ne sont pas portés. (Pont retiré le 2026-12-12 : seule une 1.x installée à part l'ignore.)
 − Une partie enregistrée en « résumé » n'aura jamais de carte de chaleur ni de replay. Ce n'est pas rattrapable.
 − Avec une conservation limitée, les fichiers v1 restent : l'espace et la sensibilité de l'historique v1 demeurent, jusqu'à leur suppression manuelle.
 

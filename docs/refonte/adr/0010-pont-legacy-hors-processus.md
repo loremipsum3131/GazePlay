@@ -1,6 +1,7 @@
 # ADR-0010 — Le pont legacy lance la distribution 1.x dans son propre processus
 
-- Statut : **Acceptée** (validée par l'utilisateur le 2026-12-12 ; pont transitoire, à retirer quand tous les jeux v1 seront portés)
+- Statut : **Retirée** le 2026-12-12 (décision de l'utilisateur : tous les jeux v1 sont portés). Acceptée le 2026-12-12 comme pont transitoire ; voir « Retrait » en fin de document
+- Remplacée par : les 77 jeux v2 (`v2/games/*`), lancés dans la JVM de Rebond ; le partage des données avec la 1.x est conservé
 - Date : 2026-12-11
 - Remplace : le point « legacy-bridge consomme les jars v1 » de l'ADR-0009 et le §6 de `GAME-SDK.md`
 
@@ -49,3 +50,20 @@ Or la v1 lance **déjà** chaque jeu dans une JVM séparée : `GameMenuControlle
 − **Échecs non signalés** : le plantage du jeu lancé par la boîte de variantes n'est pas signalé, car seul le code de sortie du premier processus est connu.
 − **Intégrité au packaging** (audit de sécurité, à faire avec l'installeur) : récupérer la distribution 1.x par HTTPS avec un SHA-256 vérifié, générer un manifeste des fichiers de `legacy/` et le vérifier avant chaque lancement, signer et notariser les binaires imbriqués (`lib/jre`). La distribution 1.x embarque un JRE 17 et Spring Boot 2.7 : leurs CVE pèsent tant qu'elle est livrée.
 − **Tests** : l'écran d'attente et l'enchaînement complet ont été vérifiés à la main sous Linux (Xephyr). Les tests automatiques couvrent le catalogue, la commande et l'arborescence de processus. **Windows et macOS restent à vérifier sur une vraie installation.**
+
+## Retrait (2026-12-12, décision de l'utilisateur)
+
+Tous les jeux v1 sont portés : 76 jeux v1 ont leur jeu v2 (`legacyName`), plus le nouveau jeu « Attrape BlooBloop ! », soit 77 jeux v2. Le pont est retiré :
+
+- module `platform/legacy-bridge` (catalogue `legacy-games.tsv`, `LegacyInstallation`, `LegacyLaunch`, `LegacyManifest`, `LegacyProcessTree`) et script `scripts/legacy/DumpLegacyCatalog.java` ;
+- dans `app` : `LegacyGames`, `LegacyRunner`, les tuiles des jeux 1.x, l'écran « jeu 1.x en cours », la propriété `gazeplay.legacy.home` et la recherche de `legacy/` à côté des jars ;
+- dans `core` : `FxGazeService.setTrackerSuspended` (suspension du tracker pendant un jeu 1.x) et les textes `legacy.*` ;
+- au build : `-PlegacyHome`, `-PlegacyJava`, `-PlegacyDistribution` (copie d'une distribution 1.x dans `legacy/` de l'image, manifeste `legacy.sha256`).
+
+**Gardé** : tout ce qui permet à la 1.x et à Rebond de cohabiter sur la même machine — lecture et écriture de `~/GazePlay/GazePlay.properties` (`LegacySettingsReader`, `SettingsWriter`), profils v1 (`profiles/<nom>/`), statistiques v1 lues en lecture seule (`-replayData.json`, `loadV1Statistics`), images et données v1 reprises en lecture seule (`loadV1Image`, `COLORS_DEFAULT_IMAGE`, meilleurs scores), `--game <nom v1>` (le `legacyName` désigne le jeu v2), dossier d'extraction Tobii distinct de celui de la JNI v1.
+
+**Conséquences** :
+
++ plus aucun sous-processus lancé par Rebond pour les jeux ; plus de second client Stream Engine ni de suspension du tracker ; plus de JRE 17 ni de Spring Boot 2.7 embarqués dans un installeur ;
++ les installeurs ne peuvent plus contenir la distribution 1.x (≈ 680 Mo quand elle était fournie par `-PlegacyDistribution`) ;
+− « WhereIsIt personnalisé » (`WhereIsIt`, dossier `WHERE_IS_IT_DIR`) n'a pas de jeu v2 : il n'est plus proposé par Rebond. `--game WhereIsIt` affiche « WhereIsIt ? » et le menu. Il reste jouable dans GazePlay 1.x installé à part.

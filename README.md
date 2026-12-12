@@ -7,6 +7,9 @@ mouse cursor from the gaze), for children and adults with multiple disabilities.
 This branch holds **GazePlay 2**, a rewrite in progress (Java 25, JavaFX 25), and nothing else. GazePlay 1.x, the
 version released today, lives on the `developMain` branch.
 
+GazePlay 2 runs every game itself (no GazePlay 1.x inside) and shares the user folder of 1.x (`~/GazePlay`: settings,
+profiles, statistics), so both versions can be installed side by side on the same computer.
+
 ## Build and run
 
 Everything is in `v2/`; the JDK is downloaded by Gradle if needed.

@@ -43,7 +43,6 @@ platform/
   sdk-testkit/               GameHarness, GazeSimulator, assertions de fuite
   core/                      implémentations : AssetManager, AudioService, I18n, StatsRecorder, Configuration, Profils
   ui-kit/                    composants UI partagés
-  legacy-bridge/             (temporaire) exécute les anciens jeux dans le nouveau shell
 app/                         application : point d'entrée, menu, réglages, stats, « Chantons » (seul accès réseau, ADR-0017), packaging jpackage
 games/<id>/                  un module par jeu, auto-inclus par settings.gradle.kts
 scripts/                     outils (audit d'assets, migration i18n, …)
@@ -103,6 +102,8 @@ Plus de nouvelle JVM par partie, plus de `sleep(6000)`, plus de Spring.
 | Fichiers de l’utilisateur (évaluations, images) | `FILE_DIR` lu directement par les jeux | lecture seule et confinée par `ctx.userFiles(dossier)` / `ctx.userImages(dossier)`, jamais d’écriture |
 | Replay | JSON + liste de jeux en dur | format v2 piloté par le SDK (graine + flux de regard) ; import v1 |
 | i18n | `multilinguism.csv` global | `messages_<lang>.properties` UTF-8 par module (jeu ou plateforme) ; script de migration depuis le CSV |
+
+**Cohabitation avec la 1.x** : la 1.x et Rebond peuvent être installées sur la même machine et partagent ce dossier (`GazePlay.properties`, `profiles/`, `statistics/`, données des jeux). Rebond n'exécute plus aucun code 1.x : le pont qui lançait les jeux non portés avec la distribution 1.x (`legacy-bridge`, ADR-0010) est retiré depuis le 2026-12-12, tous les jeux étant portés. Les statistiques v2 sont rangées sous le nom v1 du jeu (`legacyName`), à côté de celles de la 1.x.
 
 ## 7. Packaging
 
