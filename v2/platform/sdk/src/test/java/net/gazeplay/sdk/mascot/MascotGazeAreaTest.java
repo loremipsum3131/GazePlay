@@ -102,6 +102,11 @@ class MascotGazeAreaTest {
         public GazeRegistration onGaze(Node node, ChannelGazeHandler handler) {
             return registration();
         }
+
+        @Override
+        public GazeRegistration modal(Node layer) {
+            return registration();
+        }
     }
 
     /** As the gaze engine tests a point: the node's shape, and the clip of every ancestor (NodeGazeTarget). */
