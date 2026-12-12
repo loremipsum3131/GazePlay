@@ -3,6 +3,8 @@ package net.gazeplay.games.connect4;
 import javafx.animation.Animation;
 import javafx.animation.TranslateTransition;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -17,6 +19,7 @@ import javafx.scene.text.Font;
 import javafx.util.Duration;
 import net.gazeplay.games.connect4.logic.Connect4Grid;
 import net.gazeplay.games.connect4.logic.Connect4Layout;
+import net.gazeplay.gaze.GazeEventType;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.Game;
@@ -42,6 +45,8 @@ public final class Connect4Game implements Game<Connect4Variant> {
     static final String CELL_STYLE = "connect4-cell";
     static final String TOKEN_STYLE = "connect4-falling-token";
     static final String CURRENT_PLAYER_STYLE = "connect4-current-player";
+    /** Style class of the columns the player may choose now. */
+    static final String PLAYABLE_STYLE = "connect4-playable";
 
     private static final Color PLAYER_COLOR = Color.RED;
     private static final Color COMPUTER_COLOR = Color.YELLOW;
@@ -59,6 +64,8 @@ public final class Connect4Game implements Game<Connect4Variant> {
     private final Pane centerPane = new Pane();
     private final Circle[][] cells = new Circle[Connect4Grid.COLUMNS][Connect4Grid.ROWS];
     private final Rectangle[] columns = new Rectangle[Connect4Grid.COLUMNS];
+    /** Whether the current visit of each column may play (decided at the entry, as v1). */
+    private final BooleanProperty[] visitAllowed = new BooleanProperty[Connect4Grid.COLUMNS];
     private final ProgressIndicator[] gauges = new ProgressIndicator[Connect4Grid.COLUMNS];
     private final Circle currentPlayerCircle = new Circle();
     /** Falling animations, reused: as many as tokens falling at the same time (usually one). */
@@ -118,12 +125,26 @@ public final class Connect4Game implements Game<Connect4Variant> {
             gauges[column] = gauge;
             topPane.getChildren().addAll(box, gauge);
 
-            // v1: a Timeline of FIXATION_LENGTH started at the entry (no start delay) when the player may play
-            // that column, stopped at the exit. The box is disabled otherwise: as in v1, an entry while it may not
-            // be played is ignored until the gaze leaves and comes back.
-            DwellRegistration dwell = context.gaze().onDwell(box, dwellSpec, () -> putToken(column));
+            // v1: a Timeline of FIXATION_LENGTH started at the entry (no start delay) only when the player may play
+            // that column at that moment, stopped at the exit. The box is never disabled (a box enabled again under
+            // a still gaze would fill by itself, unlike v1): whether this visit may play is decided at the entry,
+            // and an entry while it may not is ignored, gauge hidden, until the gaze leaves and comes back.
+            BooleanProperty allowed = new SimpleBooleanProperty(false);
+            visitAllowed[column] = allowed;
+            context.gaze().onGaze(box, (type, x, y) -> {
+                if (type == GazeEventType.ENTERED) {
+                    allowed.set(playable(column));
+                } else if (type == GazeEventType.EXITED) {
+                    allowed.set(false);
+                }
+            });
+            DwellRegistration dwell = context.gaze().onDwell(box, dwellSpec, () -> {
+                if (allowed.get()) {
+                    putToken(column);
+                }
+            });
             gauge.progressProperty().bind(dwell.progressProperty());
-            gauge.opacityProperty().bind(Bindings.when(dwell.progressProperty().greaterThan(0)
+            gauge.opacityProperty().bind(Bindings.when(allowed.and(dwell.progressProperty().greaterThan(0))
                 .and(dwell.progressProperty().lessThan(1))).then(1.0).otherwise(0.0));
         }
 
@@ -186,11 +207,19 @@ public final class Connect4Game implements Game<Connect4Variant> {
         }
     }
 
-    /** A column can be chosen while it is the player's turn and it is not full (v1 test at the entry). */
+    /** v1 test at the entry: a column can be chosen while it is the player's turn and it is not full. */
+    private boolean playable(int column) {
+        return currentPlayer == Connect4Grid.PLAYER && grid.possiblePlays().contains(column);
+    }
+
+    /** Marks the columns that may be chosen now ({@link #PLAYABLE_STYLE}, for tests and styling only). */
     private void refreshColumns() {
-        List<Integer> plays = grid.possiblePlays();
         for (int column = 0; column < Connect4Grid.COLUMNS; column++) {
-            columns[column].setDisable(currentPlayer != Connect4Grid.PLAYER || !plays.contains(column));
+            List<String> styles = columns[column].getStyleClass();
+            styles.remove(PLAYABLE_STYLE);
+            if (playable(column)) {
+                styles.add(PLAYABLE_STYLE);
+            }
         }
     }
 

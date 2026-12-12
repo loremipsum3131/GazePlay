@@ -60,6 +60,29 @@ class Connect4GameSmokeTest {
         }
     }
 
+    /**
+     * Guardian review: as in v1, a gaze that stays on a column during the computer's turn does not play when the
+     * turn comes back; it has to leave and come back.
+     */
+    @Test
+    void aGazeStayingOnAColumnDuringTheComputersTurnDoesNotPlay() {
+        try (GameHarness harness = GameHarness.launch(Connect4Game.class, Connect4Variant.PLAYER_START, FAST)) {
+            harness.fixate(node -> isColumn(node, 3), FIXATION);
+            // The computer's turn: the gaze moves to column 6 at once and stays there while the computer thinks.
+            harness.fixate(node -> isColumn(node, 6), Duration.ofMillis(100));
+            assertThat(tokens(harness, Color.YELLOW)).isZero();
+            harness.waitUntil(() -> tokens(harness, Color.YELLOW) == 1, TIMEOUT, "the computer's token");
+            harness.fixate(node -> isColumn(node, 6), FIXATION);
+            assertThat(tokens(harness, Color.RED)).isEqualTo(1);
+            assertThat(gaugeShown(harness)).isFalse();
+            harness.lookAway();
+            // Leaving and coming back plays.
+            harness.fixate(node -> isColumn(node, 6), FIXATION);
+            harness.lookAway();
+            harness.waitUntil(() -> tokens(harness, Color.RED) == 2, TIMEOUT, "the second red token");
+        }
+    }
+
     @Test
     void aShortGlanceDoesNothing() {
         try (GameHarness harness = GameHarness.launch(Connect4Game.class, Connect4Variant.PLAYER_START, FAST)) {
@@ -106,7 +129,7 @@ class Connect4GameSmokeTest {
         return FxToolkit.call(() -> {
             int enabled = 0;
             for (int column = 0; column < 7; column++) {
-                if (!harness.context().root().lookup("#" + Connect4Game.COLUMN_STYLE + "-" + column).isDisable()) {
+                if (playable(harness, column)) {
                     enabled++;
                 }
             }
@@ -118,12 +141,17 @@ class Connect4GameSmokeTest {
         return FxToolkit.call(() -> {
             for (int i = 0; i < 7; i++) {
                 int column = (preferred + i) % 7;
-                if (!harness.context().root().lookup("#" + Connect4Game.COLUMN_STYLE + "-" + column).isDisable()) {
+                if (playable(harness, column)) {
                     return column;
                 }
             }
             throw new AssertionError("no column to play");
         });
+    }
+
+    private static boolean playable(GameHarness harness, int column) {
+        return harness.context().root().lookup("#" + Connect4Game.COLUMN_STYLE + "-" + column).getStyleClass()
+            .contains(Connect4Game.PLAYABLE_STYLE);
     }
 
     private static Object cell(GameHarness harness, int column, int row) {
