@@ -11,7 +11,7 @@ description: Auditer et réduire le poids des ressources GazePlay (images, sons,
 python3 -I scripts/assets/audit.py <dossier> --repo .            # résumé lisible
 python3 -I scripts/assets/audit.py <dossier> --repo . --json > "$SCRATCH/audit.json"
 ```
-Dossiers usuels : `gazeplay-games/src/main/resources/data/<jeu>`, `gazeplay-core/src/main/resources/data/common`, ou `games/<id>/src/main/resources` en v2.
+Dossiers usuels : `v2/games/<id>/src/main/resources`, `v2/app/src/main/resources`. Les ressources v1 se lisent dans `.v1/` (worktree de `developMain`), jamais modifiées depuis cette branche.
 
 Présente : total, top 10, images surdimensionnées, WAV, doublons, gain estimé.
 

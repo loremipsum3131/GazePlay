@@ -8,7 +8,7 @@ description: Revue complète d'un changement GazePlay avant PR/merge (correction
 ## 1. Cadrer
 
 ```bash
-BASE=${ARG:-developMain}
+BASE=${ARG:-refonte/v2-socle}
 git fetch -q origin 2>/dev/null || true
 git diff --stat "$BASE"...HEAD
 git diff --name-only "$BASE"...HEAD

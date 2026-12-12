@@ -5,7 +5,8 @@ setLevel0 ... setLevel32: a 6x6 garage, then one `new Car(x, y, l, h, color, hor
 one first. This script reads those calls, checks that every level has the shape it expects (so that a level
 cannot be silently dropped or altered), and writes the same cars, in the same order, as data.
 
-Run from the repository root, while the v1 source is still there (until phase 6):
+Run from the repository root, with GAZEPLAY_V1 naming a checkout of GazePlay 1.x (default: .v1, made with
+`git worktree add .v1 developMain`):
     python3 -I scripts/games/rushhour/gen_levels.py
 """
 import os
@@ -13,7 +14,8 @@ import re
 import sys
 
 REPO = os.getcwd()
-SOURCE = os.path.join(REPO, "gazeplay-games/src/main/java/net/gazeplay/games/rushhour/RushHour.java")
+V1 = os.environ.get("GAZEPLAY_V1", os.path.join(REPO, ".v1"))
+SOURCE = os.path.join(V1, "gazeplay-games/src/main/java/net/gazeplay/games/rushhour/RushHour.java")
 OUT = os.path.join(REPO, "v2/games/rushhour/src/main/java/net/gazeplay/games/rushhour/logic/Levels.java")
 
 METHOD = re.compile(r"(?:private|public) void setLevel(\d+)\(final Pane p, final ProgressIndicator pi\) \{(.*?)\n    \}",
@@ -63,7 +65,7 @@ def main():
         " * The 33 levels of v1, in v1 order ({@code RushHour.setLevel0} to {@code setLevel32}), each car in v1 order:",
         " * the red car to free first, then the others ({@code new Car(x, y, l, h, color, horizontal, ...)}).",
         " * Do not edit by hand: regenerate with {@code python3 -I scripts/games/rushhour/gen_levels.py} from the",
-        " * repository root while the v1 source exists.",
+        " * repository root, with the v1 source in .v1 (git worktree add .v1 developMain).",
         " */",
         "public final class Levels {",
         "",

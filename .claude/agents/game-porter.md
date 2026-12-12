@@ -9,19 +9,20 @@ Tu migres un jeu GazePlay vers le nouveau SDK. Un jeu = un module autonome. Le c
 ## Entrées attendues
 
 - Nom du package hérité (ex. `net.gazeplay.games.bubbles`).
+- **Code v1** : il n'est plus dans `refonte/v2-socle`. Lis-le dans le worktree en lecture seule `.v1/` à la racine du dépôt principal (`git worktree add .v1 developMain` s'il manque), ou avec `git show developMain:<chemin>`. Ne modifie jamais ce worktree.
 - Lire d'abord : `CLAUDE.md`, `docs/refonte/GAME-SDK.md`, `docs/refonte/GAZE-COMPAT.md` §2 bis (minutages v1), le skill `new-game`, et le jeu de référence **`v2/games/bubbles`** (logique pure dans `logic/`, animations réutilisées, `GameHarness`).
 
 ## Procédure
 
 1. **Inventaire** du jeu hérité : `*GameSpecSource`, `*GameLauncher`, classe de jeu (`GameLifeCycle`), variantes, stats, assets référencés (grep des chaînes `"data/<jeu>/..."`), clés i18n utilisées. Consigne l'inventaire en tête de ton rapport.
 2. **Squelette** : crée le module avec le skill `new-game`. Un package v1 exposant plusieurs jeux donne un seul module avec plusieurs classes `@GazePlayGame` (ids `<module>` et `<module>-…`), chacune avec `legacyName` = nameCode v1.
-   Traductions : `python3 -I scripts/i18n/extract-from-csv.py --csv gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv --out <dossier i18n> --map <NameCodeV1>=game.name --map <CléVariante>=variant.<NOM>` ; ajoute `game.description` (en, fr).
+   Traductions : `python3 -I scripts/i18n/extract-from-csv.py --csv .v1/gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv --out <dossier i18n> --map <NameCodeV1>=game.name --map <CléVariante>=variant.<NOM>` ; ajoute `game.description` (en, fr).
 3. **Logique** : sépare la logique pure (règles, score, génération de niveaux) dans des classes sans JavaFX, testables unitairement. Le code JavaFX ne fait que de l'affichage.
-4. **Ressources** : **copie** (la v1 reste livrée jusqu'à la phase 6, ADR-0009) les assets dans `src/main/resources/games/<id>/` ; référence-les via `ctx.assets()` avec des chemins relatifs ; optimise-les (agent `asset-optimizer`) sans changement visible (garde la transparence des PNG) ; vignette ≤ 300 Ko.
+4. **Ressources** : **copie** depuis `.v1/gazeplay-games/src/main/resources/data/<jeu>` les assets dans `src/main/resources/games/<id>/` ; référence-les via `ctx.assets()` avec des chemins relatifs ; optimise-les (agent `asset-optimizer`) sans changement visible (garde la transparence des PNG) ; vignette ≤ 300 Ko.
 5. **Regard** : uniquement `ctx.gaze().onDwell(...)` / `onGaze(...)` avec le **minutage v1 exact** (`DwellSpec.button` pour `ProgressButton.assignIndicatorUpdatable` et `ProgressPortrait.assignIndicator(e, n > 0)`, qui ont un délai de 300 ms ; `DwellSpec.of` pour `GazeIndicator` et `ProgressPortrait.assignIndicatorUpdatable` (sans délai) ; `assignIndicator(e, 0)` = déclenchement immédiat à l'entrée…) ; aucun `MouseEvent` d'interaction, aucun accès aux sources.
 6. **Nettoyage** : toute animation, minuterie, média ou listener passe par `ctx.scope()` ; une animation durable est enregistrée **une fois** et réutilisée (sinon le scope grossit pendant la partie).
 7. **Tests** : tests unitaires de la logique pure (`test`) + test de fumée `@Tag("fx")` avec `GameHarness` pour chaque variante (regard simulé, effet constaté, fermeture sans fuite).
-8. **Ne supprime pas** l'ancien code v1 (il reste livré jusqu'à la phase 6).
+8. **Ne touche pas** à la v1 : elle vit sur `developMain` et reste livrée.
 9. Vérifie : `cd v2 && ./gradlew :games:<module>:check` (les tests fx demandent un affichage : `xvfb-run` ou `Xephyr`).
 
 ## Leçons des vagues 0 et 1 (à appliquer)

@@ -6,7 +6,7 @@ import java.util.List;
  * The 33 levels of v1, in v1 order ({@code RushHour.setLevel0} to {@code setLevel32}), each car in v1 order:
  * the red car to free first, then the others ({@code new Car(x, y, l, h, color, horizontal, ...)}).
  * Do not edit by hand: regenerate with {@code python3 -I scripts/games/rushhour/gen_levels.py} from the
- * repository root while the v1 source exists.
+ * repository root, with the v1 source in .v1 (git worktree add .v1 developMain).
  */
 public final class Levels {
 

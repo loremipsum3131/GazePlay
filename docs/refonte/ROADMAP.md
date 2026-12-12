@@ -129,7 +129,7 @@ Format : [ADR-0011](adr/0011-format-des-statistiques.md) (acceptée).
 - ☐ Revue sécurité complète (`security-auditor`), revue accessibilité (contrastes, tailles, temps de fixation)
 - ☐ Documentation contributeur : « créer un jeu en 15 minutes »
 - ☐ Suppression de `legacy/`, de `legacy-bridge`, des modules morts
-- ☐ Décision et exécution ADR-0008 (historique git)
+- ◐ ADR-0008 (historique git, option C) : depuis le 2026-12-12, `refonte/v2-socle` ne contient plus que la v2 (v1, site, annexes et CI v1 retirés ; la v1 reste sur `developMain`). Cette branche servira de base au nouveau dépôt et ne doit **jamais** être fusionnée dans `developMain`. Reste : créer le dépôt v2 à l'historique nettoyé.
 - ☐ Release candidate → validation matérielle → v2.0
 
 ---

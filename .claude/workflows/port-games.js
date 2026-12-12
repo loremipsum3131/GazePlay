@@ -1,7 +1,7 @@
 export const meta = {
   name: 'port-games',
   description: 'Porte une liste de jeux v1 vers le SDK v2 : portage + optimisation des assets en worktree isolé, puis revue indépendante ; ne fusionne rien',
-  whenToUse: 'Phase 4 de la ROADMAP. args: { packages: ["moles", "ninja"], base?: "developMain", reference?: "bubbles" }',
+  whenToUse: 'Phase 4 de la ROADMAP. args: { packages: ["moles", "ninja"], base?: "refonte/v2-socle", reference?: "bubbles" }',
   phases: [
     { title: 'Portage', detail: 'game-porter dans un worktree, une branche refonte/port-<jeu> par jeu' },
     { title: 'Revue', detail: 'java-reviewer + gaze-compat-guardian sur la branche produite' },
@@ -9,7 +9,7 @@ export const meta = {
 }
 
 const packages = (args && args.packages) || []
-const base = (args && args.base) || 'developMain'
+const base = (args && args.base) || 'refonte/v2-socle'
 const reference = (args && args.reference) || 'bubbles'
 
 if (!Array.isArray(packages) || packages.length === 0) {

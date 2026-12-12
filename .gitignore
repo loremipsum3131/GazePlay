@@ -1,28 +1,31 @@
-.idea
-target
+# Gradle (v2/ and its included builds)
+.gradle/
+**/build/
+!.claude/skills/build/
+!scripts/build/
+.kotlin/
+
+# IDE
+.idea/
 *.iml
 *.ipr
 *.iws
-/bin/
+.vscode/
 .project
 .classpath
-.settings
-gazeplay/*.log.*
-cache
-gazeplay/nbactions.xml
-*.DS_Store
-gazeplay.log.*
+.settings/
+out/
+/bin/
+
+# OS
 .DS_Store
-
-.gradle/
-build
-out
-
-# Claude Code (réglages personnels)
-.claude/settings.local.json
 
 # Python bytecode
 __pycache__/
 
-# Worktrees of the Claude agents (porting in parallel)
+# Claude Code (personal settings, agent worktrees)
+.claude/settings.local.json
 .claude/worktrees/
+
+# Read-only checkout of GazePlay 1.x (git worktree add .v1 developMain), reference for porting
+/.v1/

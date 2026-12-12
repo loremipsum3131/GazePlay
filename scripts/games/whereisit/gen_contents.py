@@ -1,12 +1,14 @@
 """Generates logic/Contents.java (pictures by folder, v1 variants.json) for the whereisit module.
 
-Run from the repository root after the resources of v2/games/whereisit are in place.
+Run from the repository root after the resources of v2/games/whereisit are in place, with GAZEPLAY_V1 naming a
+checkout of GazePlay 1.x (default: .v1, made with `git worktree add .v1 developMain`).
 """
 import json
 import os
 
 REPO = os.getcwd()
-DATA = os.path.join(REPO, "gazeplay-games/src/main/resources/data")
+V1 = os.environ.get("GAZEPLAY_V1", os.path.join(REPO, ".v1"))
+DATA = os.path.join(V1, "gazeplay-games/src/main/resources/data")
 RES = os.path.join(REPO, "v2/games/whereisit/src/main/resources/games")
 OUT = os.path.join(REPO, "v2/games/whereisit/src/main/java/net/gazeplay/games/whereisit/logic/Contents.java")
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".wbmp")

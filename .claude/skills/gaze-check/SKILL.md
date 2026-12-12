@@ -18,7 +18,7 @@ Selon l'état du dépôt :
 | Si présent | Commande |
 |---|---|
 | `platform/gaze-api` | `./gradlew :platform:gaze-api:test :platform:gaze-mouse:test :platform:gaze-tobii:test` |
-| build v1 uniquement | `./gradlew :gazeplay-commons:test --tests '*gaze*'` |
+| v1 (worktree `.v1` de `developMain`) | `cd .v1 && ./gradlew :gazeplay-commons:test --tests '*gaze*'` |
 
 ## 3. Natifs Tobii (sans matériel)
 

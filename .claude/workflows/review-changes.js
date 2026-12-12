@@ -1,7 +1,7 @@
 export const meta = {
   name: 'review-changes',
   description: 'Revue multi-dimensions du diff courant (correction, cycle de vie JavaFX, regard, sécurité, build) avec vérification adversariale de chaque constat',
-  whenToUse: 'Revue approfondie avant merge d\'une grosse PR ou avant release. args: { base?: "developMain" }',
+  whenToUse: 'Revue approfondie avant merge d\'une grosse PR ou avant release. args: { base?: "refonte/v2-socle" }',
   phases: [
     { title: 'Cadrage', detail: 'fichiers modifiés et dimensions pertinentes' },
     { title: 'Revue', detail: 'un relecteur spécialisé par dimension' },
@@ -9,7 +9,7 @@ export const meta = {
   ],
 }
 
-const base = (args && args.base) || 'developMain'
+const base = (args && args.base) || 'refonte/v2-socle'
 
 const SCOPE_SCHEMA = {
   type: 'object',
