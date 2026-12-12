@@ -17,6 +17,6 @@
 | [0014](0014-donnees-des-jeux-par-profil.md) | Données persistantes des jeux, par profil (`<profil>/data/<id>/`) ; ajout : images (colors) | Acceptée |
 | [0015](0015-rapports-de-resultats.md) | Rapports de résultats des jeux (gazeplayEval) : CSV sans identité, à côté des statistiques | Acceptée |
 | [0016](0016-mascotte-bloobloop.md) | BlooBloop, mascotte vectorielle partagée par les jeux (SDK), préférences `MASCOT_*` par profil | Acceptée |
-| [0017](0017-chantons-videos-youtube.md) | « Chantons » : vidéos YouTube ouvertes dans le navigateur, désactivé par défaut, consentement par profil | Acceptée (approbation anticipée ; écart sur l'adresse de lecture à revalider) |
+| [0017](0017-chantons-videos-youtube.md) | « Chantons » : vidéos YouTube ouvertes dans le navigateur, désactivé par défaut, consentement par profil | Acceptée (lecture par page locale `nocookie` : décision de l'utilisateur) |
 
 Nouvelle décision : copier le format, numéro suivant, statut « Proposée » tant qu'elle n'est pas validée.
