@@ -9,7 +9,7 @@
 | `TowerDefense` | TowerDefense | 21 | 1794 | 0.5 |  | legacy |
 | `biboulejump` | BibJump | 8 | 708 | 0.0 |  | legacy |
 | `blocs` | Blocks | 4 | 350 | 0.0 | vide | **porté** (`v2/games/blocs` : Blocks → `blocs`, variantes 2×2 à 9×9) ; une classe commune avec ScratchCard comme en v1 ; écarts : limiteur v1 non porté ; vignette 143 → 15 Ko |
-| `bottle` | Bottle | 5 | 473 | 1.9 | vide | legacy |
+| `bottle` | Bottle | 5 | 473 | 1.9 | vide | **porté** (`v2/games/bottle`, 24 variantes en 6 groupes comme les onglets v1 : Tiny, Small, Normal, High, Big, Infinity) ; règles v1 conservées (une balle à la fois, retour d'une bouteille « Infinity » après 2,5 s qui autorise un nouveau lancer) ; écarts : bouton « recommencer », voile et score final v1 jamais affichés (toujours désactivés et transparents) non repris, limiteur v1 non porté ; ressources 2,25 Mo → 298 Ko (images redimensionnées à leur taille d'affichage maximale et PNG en palette, fond 1920 px, son WAV 161 → MP3 26 Ko, vignette 282 → 20 Ko) |
 | `bubbles` | ColoredBubbles, PortraitBubbles | 10 | 634 | 0.9 |  | **porté** (`v2/games/bubbles` : ColoredBubbles → id `bubbles`, PortraitBubbles → id `bubbles-portrait`, ressources partagées) ; écarts connus : limiteur de partie v1 (score/temps) non porté — la notion manque au SDK ; bulles portraits : les éclats montrent la photo éclatée (v1 : dix autres photos décodées par bulle) |
 | `cakes` | Cakes | 7 | 883 | 0.8 |  | legacy |
 | `cassebrique` | CasseBrique | 6 | 502 | 0.0 |  | legacy |
