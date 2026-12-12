@@ -19,6 +19,7 @@ import net.gazeplay.sdk.Game;
 import net.gazeplay.sdk.GameCategory;
 import net.gazeplay.sdk.GameContext;
 import net.gazeplay.sdk.GazePlayGame;
+import net.gazeplay.sdk.GazeRegistration;
 import net.gazeplay.sdk.ProgressButton;
 
 import java.util.HashMap;
@@ -68,6 +69,8 @@ public final class BibouleJumpGame implements Game<BibouleJumpVariant> {
     private final Text finalScoreText = new Text();
     private final Map<Platform, Rectangle> platforms = new HashMap<>();
     private ProgressButton restart;
+    /** Gaze registration of the overlay, renewed at each game. */
+    private GazeRegistration overlayGaze;
     private long previousFrame;
     private boolean firstFrame;
     private double animationSeconds;
@@ -131,11 +134,6 @@ public final class BibouleJumpGame implements Game<BibouleJumpVariant> {
         overlay.setHeight(height);
         overlay.setFill(Color.TRANSPARENT);
         overlay.getStyleClass().add(OVERLAY_STYLE);
-        context.gaze().onGaze(overlay, (type, x, y) -> {
-            if (type == GazeEventType.MOVED) {
-                jump.lookAt(x);
-            }
-        });
         foregroundLayer.getChildren().addAll(scoreText, shade, finalScoreText, restart.node(), overlay);
 
         biboule.getStyleClass().add(BIBOULE_STYLE);
@@ -190,6 +188,23 @@ public final class BibouleJumpGame implements Game<BibouleJumpVariant> {
         scoreText.setText("0");
         firstFrame = true;
         place();
+        followGaze();
+    }
+
+    /**
+     * v1: GAZE_MOVED and MOUSE_MOVED on the overlay steer Biboule. v1 created a new overlay at each game; here the
+     * overlay is reused, so its registration is renewed after it is enabled again: the gaze never leaves a
+     * full-screen area, and a registration disabled under it would wait for an exit and stay silent.
+     */
+    private void followGaze() {
+        if (overlayGaze != null) {
+            overlayGaze.close();
+        }
+        overlayGaze = context.gaze().onGaze(overlay, (type, x, y) -> {
+            if (type == GazeEventType.MOVED) {
+                jump.lookAt(x);
+            }
+        });
     }
 
     private void frame(long now) {

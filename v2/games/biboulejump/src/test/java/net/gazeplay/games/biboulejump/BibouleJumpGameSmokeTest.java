@@ -60,10 +60,13 @@ class BibouleJumpGameSmokeTest {
                     + (score >= 3000 ? "New highscore!" : ""));
 
             harness.fixate(BibouleJumpGameSmokeTest::isRestart, Duration.ofSeconds(1));
-            harness.lookAway();
             harness.waitUntil(() -> !menuShown(harness), Duration.ofSeconds(5), "a new game");
-            // The game area follows the gaze again (disabled during the end menu).
+            // The game area follows the gaze again (disabled during the end menu), without the gaze leaving it:
+            // a full-screen area is never left, so its registration must be renewed.
             assertThat(overlayActive(harness)).isTrue();
+            harness.fixatePoint(BibouleJumpGameSmokeTest::isOverlay, 1279, 400, Duration.ofSeconds(1));
+            harness.waitUntil(() -> bibouleX(harness) > 700, Duration.ofSeconds(3),
+                "Biboule to go right after the restart");
         }
         // v2 file written with the v1 scores and this one; the v1 file is never changed.
         Path saved = profile.resolve("data").resolve("biboulejump").resolve("highscores.txt");
