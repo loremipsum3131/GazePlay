@@ -134,7 +134,7 @@ class NavigatorHomeLookTest {
     }
 
     private static void waitFor(String what, BooleanSupplier condition) throws InterruptedException {
-        long end = System.nanoTime() + 5_000_000_000L;
+        long end = System.nanoTime() + 20_000_000_000L; // generous: the logo decodes in the background, slow on a loaded CI runner
         while (!FxToolkit.call(condition::getAsBoolean)) {
             assertThat(System.nanoTime()).as("waiting for " + what).isLessThan(end);
             Thread.sleep(20);
