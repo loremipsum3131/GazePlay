@@ -72,19 +72,6 @@ class CakesGameSmokeTest {
         }
     }
 
-    @Test
-    void theHiddenModelShowsAgainUnderTheGaze() {
-        try (GameHarness harness = GameHarness.launch(CakesGame.class, CakeVariant.THREELAYERSHIDEN, FAST)) {
-            harness.fixate(node -> node.getStyleClass().contains(CakesGame.MODEL_STYLE), Duration.ofMillis(200));
-            harness.lookAway();
-            // v1: 500 ms after the gaze leaves, the model fades out in 500 ms.
-            harness.waitUntil(() -> modelOpacity(harness) == 0, TIMEOUT, "the model to fade out");
-            harness.fixate(node -> node.getStyleClass().contains(CakesGame.MODEL_STYLE), Duration.ofMillis(200));
-            assertThat(modelOpacity(harness)).isEqualTo(1);
-            harness.lookAway();
-        }
-    }
-
     private static void press(GameHarness harness, String button) {
         harness.fixate(node -> (CakesGame.BUTTON_STYLE + "-" + button).equals(node.getId()) && !node.isDisable(),
             FIXATION);
@@ -121,7 +108,4 @@ class CakesGameSmokeTest {
         });
     }
 
-    private static double modelOpacity(GameHarness harness) {
-        return FxToolkit.call(() -> harness.context().root().lookup("." + CakesGame.MODEL_STYLE).getOpacity());
-    }
 }

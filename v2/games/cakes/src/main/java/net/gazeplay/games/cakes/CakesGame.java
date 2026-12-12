@@ -19,13 +19,11 @@ import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 import net.gazeplay.games.cakes.logic.CakeRules;
-import net.gazeplay.gaze.GazeEventType;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Game;
 import net.gazeplay.sdk.GameCategory;
 import net.gazeplay.sdk.GameContext;
 import net.gazeplay.sdk.GazePlayGame;
-import net.gazeplay.sdk.GazeRegistration;
 import net.gazeplay.sdk.ProgressButton;
 
 import java.util.ArrayList;
@@ -78,12 +76,7 @@ public final class CakesGame implements Game<CakeVariant> {
     private boolean icing;
 
     private Pane model;
-    private final List<GazeRegistration> modelGaze = new ArrayList<>();
-    private FadeTransition modelFadeOut;
-    private FadeTransition modelVanish;
     private FadeTransition modelReveal;
-    /** v1 {@code ft}, kept between rounds: null until the gaze first left the hidden model. */
-    private boolean vanishedOnce;
 
     private final List<Grab> grabs = new ArrayList<>();
     private final List<Spray> sprays = new ArrayList<>();
@@ -97,13 +90,6 @@ public final class CakesGame implements Game<CakeVariant> {
         height = context.heightProperty().get();
         resetSizes();
         initBackground();
-        modelFadeOut = context.scope().animate(new FadeTransition(Duration.millis(5000)));
-        modelFadeOut.setDelay(Duration.millis(5000));
-        modelFadeOut.setToValue(0);
-        modelVanish = context.scope().animate(new FadeTransition(Duration.millis(500)));
-        modelVanish.setDelay(Duration.millis(500));
-        modelVanish.setFromValue(1);
-        modelVanish.setToValue(0);
         modelReveal = context.scope().animate(new FadeTransition(Duration.millis(500)));
         modelReveal.setToValue(1);
         // v1 dispose() counted the layers like the model, also when the game was left.
@@ -151,8 +137,6 @@ public final class CakesGame implements Game<CakeVariant> {
         for (List<ProgressButton> page : pages) {
             page.forEach(ProgressButton::disarm);
         }
-        modelGaze.forEach(GazeRegistration::close);
-        modelGaze.clear();
         context.root().getChildren().clear();
         factory.getChildren().clear();
         if (background != null) {
@@ -382,23 +366,6 @@ public final class CakesGame implements Game<CakeVariant> {
         model.setLayoutX(3 * width / 4);
         model.setLayoutY(height / 2);
         context.root().getChildren().add(model);
-        if (variant == CakeVariant.THREELAYERSHIDEN) {
-            // v1 listened to the mouse only; here the gaze (eye tracker and mouse) shows the model again.
-            modelGaze.add(context.gaze().onGaze(model, (type, x, y) -> {
-                if (type == GazeEventType.ENTERED && vanishedOnce) {
-                    modelVanish.stop();
-                    model.setOpacity(1);
-                } else if (type == GazeEventType.EXITED) {
-                    vanishedOnce = true;
-                    modelVanish.stop();
-                    modelVanish.setNode(model);
-                    modelVanish.playFromStart();
-                }
-            }));
-            modelFadeOut.stop();
-            modelFadeOut.setNode(model);
-            modelFadeOut.playFromStart();
-        }
     }
 
     // ---------------------------------------------------------------- the grab brings a floor
