@@ -70,6 +70,8 @@
 | cakes : variante « Hard » (modèle caché) | le modèle ne se révélait qu'au survol de la souris : injouable au tracker | variante non reprise (décision de l'utilisateur du 2026-12-12) | Retrait |
 | math101 : 2 s d'attente par question (`onGameStarted(2000)`) | racine désactivée : souris bloquée, tracker actif ; une carte apparue sous un regard immobile démarre sa jauge (`FIXATION_LENGTH`), sous un pointeur immobile au bout des 2 s | identique (`root().setDisable`, `DwellSpec.of`) | Parité |
 | horses : sélecteur de pion | `ProgressButton.disable()` jusqu'à sa 1ʳᵉ activation, puis écarté hors écran ; un regard déjà sur le pion à la maison reçoit `GAZE_ENTERED` à l'activation et le choisit après 300 ms + `FIXATION_LENGTH` | identique (`setDisable` + `DwellSpec.button`) | Parité (setDisable déjà en v1 : pas le piège connect4) |
+| race / shooter : cible recyclée sous un pointeur immobile | nouveau nœud à chaque cible : un pointeur posé sur une cible touchée ne touche pas la suivante | emplacements réutilisés, inscription renouvelée à chaque vol ; le test « pointeur déjà dessus » (`isHover`) est fait une image après le déplacement (JavaFX ne met `hover` à jour qu'à l'impulsion suivante : testé immédiatement, il attrape la cible réapparue ailleurs) | Parité — piège de portage |
+| race : main (`hand`) | non transparente à la souris : ses pixels opaques cachaient au pointeur les mouches passées derrière | `mouseTransparent` : la souris attrape aussi ces mouches ; tracker inchangé | Écart assumé (correction) |
 
 ### 2 ter. Exigences pour l'adaptateur JavaFX (phase 3)
 
