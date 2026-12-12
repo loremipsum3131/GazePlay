@@ -60,6 +60,8 @@ public final class CatchCycle {
      */
     private boolean pointerProven;
     private boolean pointerParked;
+    /** The pointer was armed when it parked: its hover was reported late, after the appearance. */
+    private boolean pointerArmedBeforePark;
     private double parkedX;
     private double parkedY;
 
@@ -111,11 +113,15 @@ public final class CatchCycle {
             pointerParked = true;
             parkedX = x;
             parkedY = y;
-            armed.remove(GazeChannel.POINTER);
+            pointerArmedBeforePark = armed.remove(GazeChannel.POINTER);
         } else if (Math.hypot(x - parkedX, y - parkedY) >= REAL_MOVE) {
             pointerProven = true;
             pointerParked = false;
-            arm(GazeChannel.POINTER);
+            // Armed again only if it was armed: hover reported late, after the appearance. A pointer already on him
+            // before he appeared stays disarmed until it leaves him, like any channel resting where he appears.
+            if (pointerArmedBeforePark) {
+                arm(GazeChannel.POINTER);
+            }
         }
     }
 

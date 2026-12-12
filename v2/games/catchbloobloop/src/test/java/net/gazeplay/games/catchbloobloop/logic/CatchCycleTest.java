@@ -281,4 +281,17 @@ class CatchCycleTest {
         cycle.gazeOn(EYE_TRACKER);
         assertThat(cycle.complete()).as("the eye tracker").isTrue();
     }
+
+    /** A pointer that entered before his first appearance, then moves without leaving: armed only once it leaves. */
+    @Test
+    void aPointerOnHimBeforeHeFirstAppearsIsArmedOnlyByLeaving() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.pointerOn(10, 10);
+        cycle.appear();
+        cycle.pointerOn(11.5, 10);
+        assertThat(cycle.armed(POINTER)).isFalse();
+        assertThat(cycle.complete()).isFalse();
+        cycle.gazeOff(POINTER);
+        assertThat(cycle.armed(POINTER)).isTrue();
+    }
 }
