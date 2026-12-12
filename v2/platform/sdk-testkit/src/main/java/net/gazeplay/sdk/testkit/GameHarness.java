@@ -234,6 +234,11 @@ public final class GameHarness implements AutoCloseable {
         }
     }
 
+    /** Gaze targets and recordings registered right now ({@code FxGazeService.registeredCount()}). */
+    public int gazeRegistrations() {
+        return FxToolkit.call(gazeService::registeredCount);
+    }
+
     /** The context given to the game. */
     public GameContext context() {
         return session;

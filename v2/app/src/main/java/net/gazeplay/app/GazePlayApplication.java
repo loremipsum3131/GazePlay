@@ -89,6 +89,19 @@ public final class GazePlayApplication extends Application {
         // A location given explicitly (development) may have no manifest; the shipped legacy/ must have one.
         boolean manifestRequired = isBlank(System.getProperty(LEGACY_HOME_PROPERTY));
         legacyGames = LegacyGames.locate(legacyHome(), manifestRequired, catalog);
+        preloadMascot();
+    }
+
+    /**
+     * Reads the SVG files of BlooBloop now, on the launcher thread, so that the first mascot shown never parses
+     * them on the JavaFX thread (ADR-0016). A broken file is logged and never stops the start-up.
+     */
+    static void preloadMascot() {
+        try {
+            net.gazeplay.sdk.mascot.MascotLibrary.preload();
+        } catch (net.gazeplay.sdk.mascot.MascotFormatException | ExceptionInInitializerError e) {
+            log.error("BlooBloop mascot files cannot be read: no mascot can be shown", e);
+        }
     }
 
     @Override

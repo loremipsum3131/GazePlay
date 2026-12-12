@@ -101,6 +101,15 @@ final class Navigator {
     private CalibrationScreen calibration;
     /** Its release in the scope of the settings screen. */
     private final Runnable calibrationRelease = this::closeCalibrationCheck;
+    /** BlooBloop Studio shown over the settings, or null. */
+    private MascotStudio studio;
+    /** Its release in the scope of the settings screen. */
+    private final Runnable studioRelease = this::closeMascotStudio;
+    /** Notes of the studio's greeting: the MIDI synthesizer of the games, released with the studio. */
+    private java.util.function.DoubleFunction<MascotStudio.Sound> studioSound = volume -> {
+        net.gazeplay.core.session.MidiAudio audio = new net.gazeplay.core.session.MidiAudio(volume);
+        return new MascotStudio.Sound(audio, audio::close);
+    };
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
               Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
@@ -228,6 +237,10 @@ final class Navigator {
             ? () -> askToConfirm(content, texts.text("menu.openConfirm", texts.text("settings.calibration.check")),
                 this::showCalibrationCheck)
             : this::showCalibrationCheck;
+        Runnable openStudio = settings.gazeDrivenCursor()
+            ? () -> askToConfirm(content, texts.text("menu.openConfirm", texts.text("mascot.studio.title")),
+                this::showMascotStudio)
+            : this::showMascotStudio;
         content.getChildren().setAll(screen.view((label, action) -> tile(label, null, action, false), changes -> {
             if (changes.isEmpty()) {
                 showMenu();
@@ -242,7 +255,7 @@ final class Navigator {
             if (!settings.eyeTracker().equals(tracker)) {
                 showNotice(texts.text("settings.restartTracker"));
             }
-        }, this::showMenu, checkCalibration));
+        }, this::showMenu, checkCalibration, openStudio));
     }
 
     /**
@@ -284,6 +297,54 @@ final class Navigator {
     /** The calibration check shown (tests), or null. */
     CalibrationScreen calibrationCheck() {
         return calibration;
+    }
+
+    /**
+     * BlooBloop Studio (ADR-0016), over the settings screen, whose unsaved changes are kept: back (or the quit key)
+     * shows them again. Its gaze tracking is read only (like the calibration check); its buttons are fixation
+     * tiles; saving writes the mascot preferences of the profile at once.
+     */
+    void showMascotStudio() {
+        if (studio != null || calibration != null || settingsService == null) {
+            return;
+        }
+        String running = settingsService.runningTracker().trim().toLowerCase(Locale.ROOT);
+        boolean trackerMode = GazeSources.isAvailable(running) && !running.equals(SettingsScreen.MOUSE);
+        SettingsService service = settingsService;
+        MascotStudio screen = new MascotStudio(texts, gaze, settings, trackerMode,
+            studioSound.apply(settings.game().effectsVolume()), changes -> {
+            settings = service.apply(changes, error -> Platform.runLater(
+                () -> showNotice(texts.text("settings.notSaved", error.getMessage()))));
+        }, this::closeMascotStudio);
+        studio = screen;
+        // Leaving the settings screen in any way closes it too.
+        screenScope.add(studioRelease);
+        content.getChildren().add(screen.view());
+        screenShownAt = System.nanoTime();
+    }
+
+    /** Back from BlooBloop Studio to the settings. */
+    void closeMascotStudio() {
+        MascotStudio screen = studio;
+        if (screen == null) {
+            return;
+        }
+        studio = null;
+        screenScope.remove(studioRelease);
+        screen.close();
+        content.getChildren().remove(screen.view());
+        // A double press on "Back" must not also press "Cancel" of the settings under it.
+        screenShownAt = System.nanoTime();
+    }
+
+    /** Another output for the notes of the studio (tests: never the real synthesizer). */
+    void useStudioSound(java.util.function.DoubleFunction<MascotStudio.Sound> sounds) {
+        studioSound = sounds;
+    }
+
+    /** BlooBloop Studio shown (tests), or null. */
+    MascotStudio mascotStudio() {
+        return studio;
     }
 
     /** A game of the menu: a v2 game or a GazePlay 1.x game. */
@@ -665,6 +726,10 @@ final class Navigator {
     void leaveGame() {
         if (calibration != null) {
             closeCalibrationCheck(); // back to the settings, like its back button
+            return;
+        }
+        if (studio != null) {
+            closeMascotStudio(); // back to the settings, like its back button
             return;
         }
         if (legacyRunner.map(LegacyRunner::isStarting).orElse(false)) {

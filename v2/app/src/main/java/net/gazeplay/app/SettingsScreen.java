@@ -42,7 +42,7 @@ import java.util.function.Consumer;
  * Settings of the profile in use (v1 {@code ConfigurationContext}, the settings players need most): language,
  * eye tracker, fixation length, animation speed, volumes, background, gauge colour and size,
  * {@code GAZE_DRIVEN_CURSOR}, the games shown on the home screen ({@code HIDDEN_GAMES}), and what the statistics keep ({@code STATS_RECORDING}, {@code STATS_RETENTION_DAYS},
- * ADR-0012). Values are read from and written to the profile's v1 file, in the v1 format.
+ * ADR-0012). The mascot preferences ({@code MASCOT_*}, ADR-0016) are chosen in BlooBloop Studio, opened from here. Values are read from and written to the profile's v1 file, in the v1 format.
  * <p>
  * Meant for the caregiver: controls work with the mouse and keyboard, and the screen is reached by a
  * click-only tile. Changes apply to the next game launched; a new eye tracker needs a restart, which the
@@ -135,9 +135,10 @@ final class SettingsScreen {
      * @param onSave    receives the changed v1 keys (empty when nothing changed)
      * @param onCancel  leaves without changing anything
      * @param onCheckCalibration opens the calibration check over this screen (its changes are kept)
+     * @param onOpenStudio opens BlooBloop Studio over this screen (its changes are kept)
      */
     Node view(BiFunction<String, Runnable, Node> clickTile, Consumer<Map<String, String>> onSave, Runnable onCancel,
-              Runnable onCheckCalibration) {
+              Runnable onCheckCalibration, Runnable onOpenStudio) {
         AppSettings current = service.settings();
         Settings game = current.game();
         grid.getStyleClass().add("settings-form");
@@ -171,6 +172,8 @@ final class SettingsScreen {
         section("settings.section.statistics");
         add("settings.statsRecording", statsRecording(current.statistics().recording()));
         add("settings.statsRetention", statsRetention(current.statistics().retentionDays()));
+        section("settings.section.mascot");
+        add("settings.section.mascot", mascotStudio(onOpenStudio));
         form.snapshot();
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -360,6 +363,20 @@ final class SettingsScreen {
         open.setId("settings-calibration-check");
         open.setOnAction(event -> onCheck.run());
         return open;
+    }
+
+    /**
+     * Opens BlooBloop Studio (ADR-0016), where the mascot preferences of the profile are chosen: a caregiver control,
+     * by click (or keyboard), like the calibration check.
+     */
+    private Node mascotStudio(Runnable onOpen) {
+        javafx.scene.control.Button open = new javafx.scene.control.Button(texts.text("settings.mascot.studio"));
+        open.setId("settings-mascot-studio");
+        open.setOnAction(event -> onOpen.run());
+        Label hint = new Label(texts.text("settings.mascot.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        return new VBox(8, open, hint);
     }
 
     private Node fixation(long millis) {
