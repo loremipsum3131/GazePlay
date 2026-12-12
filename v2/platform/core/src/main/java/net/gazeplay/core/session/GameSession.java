@@ -8,8 +8,10 @@ import javafx.scene.layout.Pane;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.stats.GazeChannel;
+import net.gazeplay.core.stats.GazeTrace;
 import net.gazeplay.core.stats.SessionFormat;
 import net.gazeplay.core.stats.SessionRecord;
+import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.core.stats.TraceRecorder;
 import net.gazeplay.sdk.Assets;
@@ -70,6 +72,7 @@ public final class GameSession implements GameContext, AutoCloseable {
     private boolean closed;
     private StatsService statistics;
     private TraceRecorder trace;
+    private boolean recordPositions = true;
     private long startNanos;
     private OffsetDateTime startedAt;
     private double areaWidth;
@@ -141,7 +144,22 @@ public final class GameSession implements GameContext, AutoCloseable {
      * nothing is recorded (tests, game harness).
      */
     public void recordStatistics(StatsService statistics) {
-        this.statistics = Objects.requireNonNull(statistics, "statistics");
+        recordStatistics(statistics, StatsPolicy.Recording.FULL);
+    }
+
+    /**
+     * Same as {@link #recordStatistics(StatsService)} with the profile's {@code STATS_RECORDING} (ADR-0012):
+     * {@link StatsPolicy.Recording#SUMMARY} records no position (the gaze service is not even asked for them),
+     * {@link StatsPolicy.Recording#NONE} records and writes nothing.
+     */
+    public void recordStatistics(StatsService statistics, StatsPolicy.Recording recording) {
+        Objects.requireNonNull(statistics, "statistics");
+        Objects.requireNonNull(recording, "recording");
+        this.statistics = recording == StatsPolicy.Recording.NONE ? null : statistics;
+        this.recordPositions = recording.positions();
+        if (recording != StatsPolicy.Recording.FULL) {
+            log.info("Statistics of {}: {}", descriptor.id(), recording.value());
+        }
     }
 
     private void startRecording() {
@@ -149,7 +167,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         startedAt = OffsetDateTime.now(java.time.ZoneId.systemDefault());
         areaWidth = root.getWidth();
         areaHeight = root.getHeight();
-        if (statistics == null) {
+        if (statistics == null || !recordPositions) {
             return;
         }
         TraceRecorder recorder = new TraceRecorder(startNanos);
@@ -171,7 +189,7 @@ public final class GameSession implements GameContext, AutoCloseable {
     /** Hands the finished game to the statistics thread; the trace is not touched here afterwards. */
     @SuppressWarnings("FutureReturnValueIgnored") // StatsService.save logs its failures.
     private void saveStatistics() {
-        if (statistics == null || trace == null || !started) {
+        if (statistics == null || !started || (recordPositions && trace == null)) {
             return;
         }
         SessionRecord record = new SessionRecord(
@@ -179,9 +197,12 @@ public final class GameSession implements GameContext, AutoCloseable {
             variant instanceof NoVariant ? "" : variant.name(), seed,
             startedAt, OffsetDateTime.now(java.time.ZoneId.systemDefault()), areaWidth, areaHeight,
             stats.goalsReachedProperty().get(), stats.goalsToReach(), stats.mistakes(),
-            stats.durationsBetweenGoals(startNanos), trace.trace());
+            stats.durationsBetweenGoals(startNanos), recordPositions ? trace.trace() : GazeTrace.notRecorded());
         trace = null;
-        statistics.save(record);
+        // Saved once only, even if the session were closed twice.
+        StatsService target = statistics;
+        statistics = null;
+        target.save(record);
     }
 
     /** Weak reference to the game instance, to check in tests that nothing keeps it after {@link #close()}. */

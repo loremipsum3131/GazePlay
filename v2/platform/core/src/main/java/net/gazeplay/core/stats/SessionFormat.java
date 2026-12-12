@@ -28,7 +28,9 @@ import java.util.Set;
  * }</pre>
  * {@code t} is in milliseconds since {@code start}, {@code x} and {@code y} in fraction of the game area,
  * {@code channel} is {@code gaze} (eye tracker) or {@code mouse} (pointer). {@code points} comes last and is
- * streamed when read.
+ * streamed when read. A game recorded as a summary only ({@code STATS_RECORDING=summary}, ADR-0012) has neither
+ * {@code samples} nor {@code points}: it is read with a trace that is not {@linkplain GazeTrace#recorded()
+ * recorded}.
  * <p>
  * Read, version 1 ({@code <timestamp>-replayData.json} of GazePlay 1.x, {@code Stats.buildSavedDataJSON}):
  * game name, variant, seed, life cycle, goals, mistakes, durations between goals and
@@ -80,6 +82,12 @@ public final class SessionFormat {
         }
         json.endArray().endObject();
         GazeTrace trace = record.trace();
+        if (!trace.recorded()) {
+            // STATS_RECORDING=summary (ADR-0012): neither samples nor points.
+            json.endObject();
+            out.flush();
+            return;
+        }
         json.name("samples").beginObject()
             .name("rateHz").value(TraceRecorder.RATE_HZ)
             .name("truncated").value(trace.truncated())
@@ -151,6 +159,10 @@ public final class SessionFormat {
         Map<?, ?> results = object(root, "results");
         if (root.get("samples") instanceof Map<?, ?> samples && Boolean.TRUE.equals(samples.get("truncated"))) {
             points.markTruncated();
+        }
+        if (!root.containsKey("samples") && !root.containsKey(POINTS)) {
+            // Summary only (ADR-0012): no position was recorded, which is not the same as none seen.
+            points.markNotRecorded();
         }
         return new SessionRecord(VERSION, id, legacyName, string(game, "variant"), optionalLong(game, "seed"),
             start, end, nonNegative(area, "width"), nonNegative(area, "height"),

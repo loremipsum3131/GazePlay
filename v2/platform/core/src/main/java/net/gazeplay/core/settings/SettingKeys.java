@@ -23,6 +23,10 @@ public final class SettingKeys {
     public static final String PROGRESS_BAR_SIZE = "PROGRESS_BAR_SIZE";
     /** v2 only: {@code false}, {@code true} or {@code keyboard}. */
     public static final String GAZE_DRIVEN_CURSOR = "GAZE_DRIVEN_CURSOR";
+    /** v2 only (ADR-0012): {@code full} (default), {@code summary} or {@code none}. */
+    public static final String STATS_RECORDING = "STATS_RECORDING";
+    /** v2 only (ADR-0012): days the v2 sessions are kept, {@code 0} (default) for forever. */
+    public static final String STATS_RETENTION_DAYS = "STATS_RETENTION_DAYS";
     /** Name of a named profile, written by v1 when it creates the profile. */
     public static final String USER_NAME = "USER_NAME";
     /** Picture of a named profile (absolute path). */

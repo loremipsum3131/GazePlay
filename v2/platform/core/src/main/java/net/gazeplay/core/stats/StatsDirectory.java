@@ -21,11 +21,16 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -58,6 +63,7 @@ public final class StatsDirectory {
         Pattern.compile("\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2}(-\\d{1,3})?(-session|-replayData)\\.json");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
+    private static final int TIMESTAMP_LENGTH = "yyyy-MM-dd-HH-mm-ss".length();
 
     private final Path directory;
     /** Folder {@link #directory} must lie in, links resolved ({@code ~/GazePlay}). */
@@ -347,6 +353,87 @@ public final class StatsDirectory {
         });
         log.info("{} statistics files deleted from {}", count[0], directory);
         return count[0];
+    }
+
+    /**
+     * Deletes the v2 sessions ({@code -session.json}) that started before {@code cutoff} ({@code STATS_RETENTION_DAYS},
+     * ADR-0012), then the day and game folders left empty. The start is that of the file name (local time), so
+     * no file is read. Only regular files named as v2 sessions, in {@code <game>/<yyyy-MM-dd>/} folders, are
+     * deleted: v1 files ({@code -replayData.json}, images, CSV), files of unknown name and links are never
+     * touched, and links are never followed. A file that cannot be deleted is logged and skipped. Stops early,
+     * with what was deleted, when the thread is interrupted.
+     *
+     * @return the number of files deleted
+     * @throws IOException when the directory is a link, leads out of the GazePlay folder or cannot be listed
+     */
+    public int purgeSessionsBefore(Instant cutoff) throws IOException {
+        Objects.requireNonNull(cutoff, "cutoff");
+        checkDirectory();
+        int count = 0;
+        for (Path game : children(directory)) {
+            if (!Files.isDirectory(game, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            boolean emptiedDay = false;
+            for (Path day : childrenOrNone(game)) {
+                if (Thread.currentThread().isInterrupted()) {
+                    log.info("{} old statistics files deleted from {} (interrupted)", count, directory);
+                    return count;
+                }
+                if (!Files.isDirectory(day, LinkOption.NOFOLLOW_LINKS)
+                    || !DATE_FOLDER.matcher(day.getFileName().toString()).matches()) {
+                    continue;
+                }
+                int deletedHere = 0;
+                for (Path file : childrenOrNone(day)) {
+                    Optional<Instant> start = sessionStart(file.getFileName().toString());
+                    if (start.isPresent() && start.get().isBefore(cutoff)
+                        && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                        try {
+                            Files.delete(checkConfined(file));
+                            deletedHere++;
+                        } catch (IOException e) {
+                            // One file that cannot be deleted never keeps the others.
+                            log.warn("Old statistics file not deleted {}: {}", file, e.getMessage());
+                        }
+                    }
+                }
+                count += deletedHere;
+                // Only folders this purge emptied: an empty folder left by someone else stays.
+                emptiedDay |= deletedHere > 0 && deleteIfEmpty(day);
+            }
+            if (emptiedDay) {
+                deleteIfEmpty(game);
+            }
+        }
+        log.info("{} statistics files older than {} deleted from {}", count, cutoff, directory);
+        return count;
+    }
+
+    /** Start of a v2 session from its file name ({@code yyyy-MM-dd-HH-mm-ss[-n]-session.json}), local time. */
+    static Optional<Instant> sessionStart(String fileName) {
+        if (!fileName.endsWith(SESSION_SUFFIX) || !FILE_NAME.matcher(fileName).matches()) {
+            return Optional.empty();
+        }
+        try {
+            LocalDateTime start = LocalDateTime.parse(fileName.substring(0, TIMESTAMP_LENGTH), TIMESTAMP);
+            return Optional.of(start.atZone(ZoneId.systemDefault()).toInstant());
+        } catch (DateTimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Deletes {@code folder} (never a link) when nothing is left in it; returns whether it was deleted. */
+    private boolean deleteIfEmpty(Path folder) {
+        try {
+            if (Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS) && children(folder).isEmpty()) {
+                Files.delete(checkConfined(folder));
+                return true;
+            }
+        } catch (IOException e) {
+            log.warn("Statistics folder not deleted {}: {}", folder, e.getMessage());
+        }
+        return false;
     }
 
     /** Fails unless {@code path} lies in the directory once normalized, and no part of it is a symbolic link. */

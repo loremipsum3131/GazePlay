@@ -1,5 +1,6 @@
 package net.gazeplay.core.settings;
 
+import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.sdk.Settings;
 
 import java.util.Objects;
@@ -14,9 +15,11 @@ import java.util.Objects;
  * @param gazeCursor {@code GAZE_DRIVEN_CURSOR} (v2 only, ignored by v1), default {@link GazeCursor#OFF}: whether
  *                   the mouse pointer is moved by the user's gaze through another program (Tobii Dynavox TD
  *                   Control), which may also click where the user looks
+ * @param statistics {@code STATS_RECORDING} and {@code STATS_RETENTION_DAYS} (v2 only, ADR-0012), default
+ *                   {@link StatsPolicy#DEFAULT}: the full trace, kept forever, as v1
  */
 public record AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
-                          GazeCursor gazeCursor) {
+                          GazeCursor gazeCursor, StatsPolicy statistics) {
 
     /**
      * Pointer moved by the gaze through another program that may click after a fixation ({@code GAZE_DRIVEN_CURSOR}).
@@ -49,6 +52,12 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         this(game, eyeTracker, quitKey, filesDirectory, GazeCursor.OFF);
     }
 
+    /** Settings with the default statistics policy (v1 behaviour). */
+    public AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
+                       GazeCursor gazeCursor) {
+        this(game, eyeTracker, quitKey, filesDirectory, gazeCursor, StatsPolicy.DEFAULT);
+    }
+
     /** Whether the pointer is moved by the gaze through another program. */
     public boolean gazeDrivenCursor() {
         return gazeCursor != GazeCursor.OFF;
@@ -56,7 +65,7 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
 
     /** The same settings with {@link #gazeCursor()} set (command-line override). */
     public AppSettings withGazeCursor(GazeCursor value) {
-        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value);
+        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value, statistics);
     }
 
     public AppSettings {
@@ -65,5 +74,6 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         Objects.requireNonNull(quitKey, "quitKey");
         Objects.requireNonNull(filesDirectory, "filesDirectory");
         Objects.requireNonNull(gazeCursor, "gazeCursor");
+        Objects.requireNonNull(statistics, "statistics");
     }
 }

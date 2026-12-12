@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,7 +21,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Statistics of the current profile, off the JavaFX thread, on two background threads:
  * <ul>
- *   <li>writes ({@link #save}, {@link #exportZip}, {@link #deleteAll}) run in order on their own thread, so
+ *   <li>writes ({@link #save}, {@link #exportZip}, {@link #deleteAll}, {@link #purge}) run in order on their own thread, so
  *       that a game saved just before a deletion is deleted too, and an export never sees a half-deleted
  *       directory; {@link #close()} waits for them;</li>
  *   <li>reads ({@link #list}, {@link #load}, {@link #submit}) run on another thread and can be cancelled
@@ -88,6 +90,30 @@ public final class StatsService implements AutoCloseable {
     }
 
     /**
+     * Deletes the v2 sessions older than {@code policy}'s retention ({@code STATS_RETENTION_DAYS}, ADR-0012), on the
+     * writing thread, after the writes already asked for; v1 files are never deleted. Does nothing when the
+     * retention is unlimited. Completes with the number of files deleted; failures are logged.
+     */
+    public CompletableFuture<Integer> purge(StatsPolicy policy) {
+        return purge(policy, Instant.now());
+    }
+
+    /** {@link #purge(StatsPolicy)} at {@code now} (tests). */
+    CompletableFuture<Integer> purge(StatsPolicy policy, Instant now) {
+        Objects.requireNonNull(policy, "policy");
+        if (!policy.purges()) {
+            return CompletableFuture.completedFuture(0);
+        }
+        Instant cutoff = now.minus(Duration.ofDays(policy.retentionDays()));
+        log.info("Deleting the statistics of {} older than {} days", directory.path(), policy.retentionDays());
+        return write(() -> directory.purgeSessionsBefore(cutoff)).whenComplete((count, failure) -> {
+            if (failure != null) {
+                log.error("Cannot delete the old statistics of {}", directory.path(), failure);
+            }
+        });
+    }
+
+    /**
      * Runs a read or a computation on the reading thread (heat maps: never on the JavaFX thread). It is
      * interrupted, and its future cancelled, by {@link #cancelReads()} and {@link #close()}.
      */
@@ -117,8 +143,9 @@ public final class StatsService implements AutoCloseable {
     /** Cancels the reads pending or running (interrupting them): their futures complete as cancelled. */
     public void cancelReads() {
         reads.forEach((run, result) -> {
-            run.cancel(true);
+            // The future first: the interrupted read would otherwise complete it with its InterruptedException.
             result.cancel(false);
+            run.cancel(true);
         });
     }
 
