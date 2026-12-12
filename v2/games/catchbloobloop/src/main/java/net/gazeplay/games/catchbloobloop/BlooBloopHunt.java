@@ -64,6 +64,8 @@ final class BlooBloopHunt {
     static final String FRONT_KEY = "catchbloobloop.front";
     /** Property of the holder asking for a hiding place behind a foreground element next time (tests only). */
     static final String FORCE_BEHIND_KEY = "catchbloobloop.forceBehind";
+    /** Property of the holder asking for a hiding place at an edge or in a corner next time (tests only). */
+    static final String FORCE_EDGE_KEY = "catchbloobloop.forceEdge";
     /** Property of the holder giving the {@link Hideouts.Kind} of the current hiding place, absent otherwise. */
     static final String HIDEOUT_KEY = "catchbloobloop.hideout";
     /** Largest box, as a fraction of the short side of the area, whatever the size preference. */
@@ -113,6 +115,8 @@ final class BlooBloopHunt {
     private final Timeline vanish = new Timeline();
     private final Timeline show = new Timeline();
     private final Timeline fanfare = new Timeline();
+    /** "Peekaboo" of a BlooBloop hiding behind an element: he leans out a little more, then back. */
+    private final Timeline peek = new Timeline();
     private final DoubleProperty flightProgress = new SimpleDoubleProperty(this, "flightProgress");
     private final DoubleProperty landingProgress = new SimpleDoubleProperty(this, "landingProgress");
     private final DoubleProperty friskProgress = new SimpleDoubleProperty(this, "friskProgress");
@@ -135,6 +139,8 @@ final class BlooBloopHunt {
     private Group foreground;
     /** In front of the foreground at his current place (no place clear of the elements was found). */
     private boolean frontOfForeground;
+    /** The element he last hid behind, -1 when his last place was not behind an element. */
+    private int lastElement = -1;
     private boolean profileHalo;
     private double ghostDx;
     private double ghostDy;
@@ -277,6 +283,7 @@ final class BlooBloopHunt {
                 event -> context.audio().note(TickleNotes.FANFARE_PROGRAM, key)));
         }
         context.scope().animate(fanfare);
+        context.scope().animate(peek);
 
         // Wind-up (squash backwards), then the crossing: fast start, gentle arrival.
         Interpolator windUp = curves.outCubic();
@@ -446,6 +453,7 @@ final class BlooBloopHunt {
     private void startTickling() {
         setPhase();
         gesture.stop();
+        peek.stop();
         if (show.getStatus() != javafx.animation.Animation.Status.STOPPED) {
             // Ends the appearance at once (fully shown) before shaking.
             show.jumpTo(show.getCycleDuration());
@@ -553,6 +561,7 @@ final class BlooBloopHunt {
 
     /** A new normal place in the area as it is now (out of any hiding place). */
     private void placeAgain() {
+        peek.stop();
         setHideout(null);
         setTarget(new Hideouts.Box(0, 0, side, side));
         moveTo(Spots.next(context.random(), context.widthProperty().get(), context.heightProperty().get(), extent(),
@@ -563,6 +572,7 @@ final class BlooBloopHunt {
 
     private void caught() {
         setPhase();
+        peek.stop();
         stopShake();
         gesture.stop();
         gauge.setVisible(false);
@@ -775,9 +785,22 @@ final class BlooBloopHunt {
         double height = context.heightProperty().get();
         boolean flightDue = cycle.flightDue();
         boolean forceBehind = holder.getProperties().remove(FORCE_BEHIND_KEY) != null;
-        Hideouts.Hideout next = !flightDue && (forceBehind || Hideouts.chooses(context.random(), hideout != null))
-            ? Hideouts.next(context.random(), width, height, side, menu(), Scenery.covers(context), place, forceBehind)
-            : null;
+        boolean forceEdge = holder.getProperties().remove(FORCE_EDGE_KEY) != null;
+        List<Hideouts.Box> covers = Scenery.covers(context);
+        Hideouts.Plan plan = flightDue ? Hideouts.Plan.NORMAL
+            : forceBehind ? Hideouts.Plan.BEHIND
+            : forceEdge ? Hideouts.Plan.EDGE : Hideouts.plan(context.random(), !covers.isEmpty());
+        Hideouts.Hideout next = null;
+        if (plan == Hideouts.Plan.BEHIND) {
+            // Never twice in a row behind the same element.
+            next = Hideouts.next(context.random(), width, height, side, menu(), covers, place, Hideouts.Family.BEHIND,
+                lastElement);
+        }
+        if (next == null && plan != Hideouts.Plan.NORMAL) {
+            next = Hideouts.next(context.random(), width, height, side, menu(), covers, place, Hideouts.Family.EDGE,
+                -1);
+        }
+        lastElement = next == null ? -1 : next.element();
         if (next != null) {
             setHideout(next);
             moveTo(next.centre());
@@ -874,6 +897,30 @@ final class BlooBloopHunt {
 
     // ------------------------------------------------------------------------------------------------ waiting
 
+    /**
+     * Behind an element: he leans out further (away from the element) with a wink, holds, then comes back. The
+     * drawing only: his gaze target never moves.
+     */
+    private void peekaboo() {
+        double out = side * 0.10;
+        double dx = hideout.kind() == Hideouts.Kind.BEHIND_TOP ? 0 : -hideout.kind().outX * out;
+        double dy = hideout.kind() == Hideouts.Kind.BEHIND_TOP ? -out : 0;
+        double lean = baseTilt() + Math.signum(baseTilt()) * 10;
+        peek.getKeyFrames().setAll(
+            new KeyFrame(Duration.ZERO, new KeyValue(mascot.translateXProperty(), 0),
+                new KeyValue(mascot.translateYProperty(), 0), new KeyValue(mascot.rotateProperty(), baseTilt())),
+            new KeyFrame(Duration.millis(380), event -> mascot.play(MascotAnimation.WINK),
+                new KeyValue(mascot.translateXProperty(), dx, curves.backOut()),
+                new KeyValue(mascot.translateYProperty(), dy, curves.backOut()),
+                new KeyValue(mascot.rotateProperty(), lean, curves.backOut())),
+            new KeyFrame(Duration.millis(950), new KeyValue(mascot.translateXProperty(), dx),
+                new KeyValue(mascot.translateYProperty(), dy), new KeyValue(mascot.rotateProperty(), lean)),
+            new KeyFrame(Duration.millis(1300), new KeyValue(mascot.translateXProperty(), 0, curves.outCubic()),
+                new KeyValue(mascot.translateYProperty(), 0, curves.outCubic()),
+                new KeyValue(mascot.rotateProperty(), baseTilt(), curves.outCubic())));
+        peek.playFromStart();
+    }
+
     /** A single gesture now and then while he waits (never a permanent movement, none with reduced motion). */
     private void scheduleGesture(int millis) {
         if (reducedMotion) {
@@ -885,6 +932,11 @@ final class BlooBloopHunt {
 
     private void playGesture() {
         if (cycle.phase() != CatchCycle.Phase.WAITING) {
+            return;
+        }
+        if (hideout != null && hideout.kind().behind()) {
+            peekaboo();
+            scheduleGesture(3000 + context.random().nextInt(2000));
             return;
         }
         boolean wink = mascot.eyesOpen() && context.random().nextBoolean();

@@ -1,12 +1,10 @@
 package net.gazeplay.games.catchbloobloop;
 
-import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Scale;
 import net.gazeplay.games.catchbloobloop.logic.Cover;
 import net.gazeplay.games.catchbloobloop.logic.Foreground;
 import net.gazeplay.games.catchbloobloop.logic.Hideouts;
@@ -16,27 +14,25 @@ import net.gazeplay.sdk.GameContext;
 import java.util.List;
 
 /**
- * The backdrop of the game, in depth: a clear meadow by day (light background style) or a garden at night (dark
- * style), covering the whole area without being stretched, behind everything; cut-out foreground elements standing on
- * the bottom, drawn above BlooBloop (he hides behind them). A plain colour, and no foreground, when the backgrounds are
- * turned off. Transparent to the mouse, never gaze targets.
+ * The backdrop of the game, in depth, entirely drawn with JavaFX shapes (sharp at any resolution): a sunny meadow by
+ * day (light background style) or a garden at night (dark style), covering the whole area without being stretched,
+ * behind everything ({@link SceneryArt}); foreground elements standing on the bottom, drawn above BlooBloop (he hides
+ * behind them, {@link ForegroundArt}). A plain colour, and no foreground, when the backgrounds are turned off.
+ * Transparent to the mouse, never gaze targets.
  */
 final class Scenery {
 
-    /** Style class of the picture (tests). */
+    /** Style class of the backdrop drawing (tests). */
     static final String PICTURE_STYLE = "catchbloobloop-scenery";
-    static final String DAY = "images/day.jpg";
-    static final String NIGHT = "images/night.jpg";
-    /** Size of both pictures. */
-    static final double PICTURE_WIDTH = 1536;
-    static final double PICTURE_HEIGHT = 1024;
-    /** Colours of the pictures (measured): the sky above the horizon, the grass below. */
-    static final Color DAY_SKY = Color.web("#33E9FB");
-    static final Color DAY_GRASS = Color.web("#75D91E");
-    static final Color NIGHT_SKY = Color.web("#3216BB");
-    static final Color NIGHT_GRASS = Color.web("#52C026");
-    /** The horizon, as a fraction of the height (the grass below). */
-    static final double HORIZON = 0.55;
+    /** Property of each foreground element giving the space it covers, glow included (tests). */
+    static final String COVER_KEY = "catchbloobloop.cover";
+    /** Property of each foreground element giving its opaque box in the game area (tests). */
+    static final String BOX_KEY = "catchbloobloop.box";
+    /** Colours of the drawings (middle of their gradients): the sky above the horizon, the grass below. */
+    static final Color DAY_SKY = Color.web("#2ACDF1");
+    static final Color DAY_GRASS = Color.web("#74D025");
+    static final Color NIGHT_SKY = Color.web("#2A1AA3");
+    static final Color NIGHT_GRASS = Color.web("#4EC024");
     /** Plain colours when the backgrounds are turned off. */
     static final Color DARK_PLAIN = Color.web("#1E2B45");
     static final Color LIGHT_PLAIN = Color.web("#EAF2FA");
@@ -50,12 +46,25 @@ final class Scenery {
         return context.settings().backgroundStyle() == BackgroundStyle.LIGHT;
     }
 
+    /** The scale that makes the drawing cover a {@code width} x {@code height} area. */
+    private static double scale(double width, double height) {
+        return Cover.scale(SceneryArt.WIDTH, SceneryArt.HEIGHT, Math.max(width, 1), Math.max(height, 1));
+    }
+
+    /** The horizon of the drawing in the area as it is now. */
+    static double horizon(GameContext context) {
+        double width = context.widthProperty().get();
+        double height = context.heightProperty().get();
+        double scale = scale(width, height);
+        return (height - SceneryArt.HEIGHT * scale) / 2 + SceneryArt.HORIZON * SceneryArt.HEIGHT * scale;
+    }
+
     /** The colour behind BlooBloop's centre at height {@code y} of the area (for the choice of his outline). */
     static Color backdropAt(GameContext context, double y) {
         if (!context.settings().backgroundEnabled()) {
             return light(context) ? LIGHT_PLAIN : DARK_PLAIN;
         }
-        boolean sky = y < HORIZON * context.heightProperty().get();
+        boolean sky = y < horizon(context);
         if (light(context)) {
             return sky ? DAY_SKY : DAY_GRASS;
         }
@@ -70,9 +79,9 @@ final class Scenery {
         return light(context) ? Foreground.DAY : Foreground.NIGHT;
     }
 
-    /** The opaque boxes of the foreground elements in the game area as it is now. */
+    /** The space the foreground elements cover in the game area as it is now (opaque boxes and glows). */
     static List<Hideouts.Box> covers(GameContext context) {
-        return Foreground.layout(elements(context), context.widthProperty().get(), context.heightProperty().get());
+        return Foreground.covers(elements(context), context.widthProperty().get(), context.heightProperty().get());
     }
 
     /**
@@ -83,19 +92,12 @@ final class Scenery {
         Group group = new Group();
         group.setMouseTransparent(true);
         List<Foreground.Element> elements = elements(context);
-        double width = context.widthProperty().get();
-        double height = context.heightProperty().get();
         for (Foreground.Element element : elements) {
-            // Decoded at its largest size on this screen, never above its own (no blur from an upscaled copy).
-            double h = element.heightRatio() * Math.max(height, 1);
-            ImageView view = new ImageView(context.assets().image(element.path(), Math.ceil(h * element.aspect()),
-                Math.ceil(h)));
-            view.setSmooth(true);
-            view.setMouseTransparent(true);
-            view.getStyleClass().add(FOREGROUND_STYLE);
-            group.getChildren().add(view);
+            Group drawing = ForegroundArt.draw(element);
+            drawing.getStyleClass().add(FOREGROUND_STYLE);
+            group.getChildren().add(drawing);
         }
-        layOut(group, elements, width, height);
+        layOut(group, elements, context.widthProperty().get(), context.heightProperty().get());
         context.scope().listen(context.widthProperty(), (observable, before, now) -> layOut(group, elements,
             now.doubleValue(), context.heightProperty().get()));
         context.scope().listen(context.heightProperty(), (observable, before, now) -> layOut(group, elements,
@@ -106,12 +108,18 @@ final class Scenery {
     private static void layOut(Group group, List<Foreground.Element> elements, double width, double height) {
         List<Hideouts.Box> boxes = Foreground.layout(elements, width, height);
         for (int i = 0; i < boxes.size(); i++) {
-            ImageView view = (ImageView) group.getChildren().get(i);
+            Group drawing = (Group) group.getChildren().get(i);
             Hideouts.Box box = boxes.get(i);
-            view.setLayoutX(box.x());
-            view.setLayoutY(box.y());
-            view.setFitWidth(box.width());
-            view.setFitHeight(box.height());
+            // Maps the bounds the drawing really draws (glows aside) exactly onto its box: what the game reasons with
+            // (hiding places, gaze targets) is what the player sees.
+            javafx.geometry.Bounds drawn = ForegroundArt.opaqueBounds(drawing);
+            drawing.setLayoutX(box.x());
+            drawing.setLayoutY(box.y());
+            drawing.getTransforms().setAll(new Scale(box.width() / drawn.getWidth(), box.height() / drawn.getHeight(), 0,
+                0), new javafx.scene.transform.Translate(-drawn.getMinX(), -drawn.getMinY()));
+            drawing.getProperties().put(BOX_KEY, box);
+            drawing.getProperties().put(COVER_KEY, Foreground.covers(List.of(elements.get(i)), width, height)
+                .getFirst());
         }
     }
 
@@ -121,35 +129,30 @@ final class Scenery {
         Rectangle plain = new Rectangle();
         plain.widthProperty().bind(context.widthProperty());
         plain.heightProperty().bind(context.heightProperty());
-        plain.setFill(context.settings().backgroundStyle() == BackgroundStyle.LIGHT ? LIGHT_PLAIN : DARK_PLAIN);
+        plain.setFill(light(context) ? LIGHT_PLAIN : DARK_PLAIN);
         plain.setMouseTransparent(true);
         root.getChildren().addFirst(plain);
         if (!context.settings().backgroundEnabled()) {
             return;
         }
-        String path = context.settings().backgroundStyle() == BackgroundStyle.LIGHT ? DAY : NIGHT;
-        // Decoded at the size it is shown (never above its own size): no upscaled copy kept in memory.
-        double scale = Math.min(1, Cover.scale(PICTURE_WIDTH, PICTURE_HEIGHT, context.widthProperty().get(),
-            context.heightProperty().get()));
-        Image image = context.assets().image(path, Math.ceil(PICTURE_WIDTH * scale),
-            Math.ceil(PICTURE_HEIGHT * scale));
-        ImageView picture = new ImageView(image);
-        picture.setSmooth(true);
-        picture.setMouseTransparent(true);
+        Group art = SceneryArt.backdrop(context, light(context), context.settings().mascot().reducedMotion());
+        Group picture = new Group(art);
         picture.getStyleClass().add(PICTURE_STYLE);
-        fit(picture, context.widthProperty().get(), context.heightProperty().get());
+        picture.setMouseTransparent(true);
+        fit(picture, art, context.widthProperty().get(), context.heightProperty().get());
         context.scope().listen(context.widthProperty(),
-            (observable, before, now) -> fit(picture, now.doubleValue(), context.heightProperty().get()));
+            (observable, before, now) -> fit(picture, art, now.doubleValue(), context.heightProperty().get()));
         context.scope().listen(context.heightProperty(),
-            (observable, before, now) -> fit(picture, context.widthProperty().get(), now.doubleValue()));
+            (observable, before, now) -> fit(picture, art, context.widthProperty().get(), now.doubleValue()));
         root.getChildren().add(1, picture);
     }
 
-    private static void fit(ImageView picture, double width, double height) {
-        Image image = picture.getImage();
-        Cover.Crop crop = Cover.crop(image.getWidth(), image.getHeight(), width, height);
-        picture.setViewport(new Rectangle2D(crop.x(), crop.y(), crop.width(), crop.height()));
-        picture.setFitWidth(width);
-        picture.setFitHeight(height);
+    /** Scales the drawing to cover the area (centred, cut at the edges, never stretched) and clips it to the area. */
+    private static void fit(Group picture, Group art, double width, double height) {
+        double scale = scale(width, height);
+        art.getTransforms().setAll(new Scale(scale, scale, 0, 0));
+        art.setLayoutX((width - SceneryArt.WIDTH * scale) / 2);
+        art.setLayoutY((height - SceneryArt.HEIGHT * scale) / 2);
+        picture.setClip(new Rectangle(0, 0, width, height));
     }
 }
