@@ -31,7 +31,7 @@
 | `goosegame` | GooseGame | 13 | 934 | 1.3 |  | legacy |
 | `horses` | Horses, Horses Simplified | 13 | 867 | 0.8 |  | legacy |
 | `labyrinth` | Labyrinth | 16 | 1770 | 4.4 | vide | legacy |
-| `ladder` | Ladder | 5 | 435 | 0.0 |  | legacy |
+| `ladder` | Ladder | 5 | 435 | 0.0 |  | **porté** (`v2/games/ladder`, sans variante) ; aucun écart de règle (durée d'un segment = `ANIMATION_SPEED_RATIO` / 2 s, bizarrerie v1 conservée : plus rapide = plus lent) ; limiteur v1 non porté ; ressources 93 → 27 Ko (personnage 44 → 10 Ko en palette, vignette 49 → 18 Ko) |
 | `literacy` | Letters | 6 | 635 | 1.2 |  | **porté** (`v2/games/literacy`, 2x2 à 3x3, voix française ou anglaise) ; `QUESTION_LENGTH` de l'utilisateur, catégories v1 (sélection, mémorisation, lecture) ; vignette 376 → 24 Ko, sons inchangés (1,26 Mo, déjà compressés) |
 | `magiccards` | MagicCards | 6 | 543 | 4.7 |  | **porté** (`v2/games/magiccards`, grilles 2x2 à 3x3, images de `images/magiccards` ou par défaut) ; écarts : couleur de jauge non lue, score affiché et limiteur v1 non portés ; ressources 483 → 144 Ko |
 | `magicpotions` | Potions | 8 | 702 | 6.9 |  | **porté** (`v2/games/magicpotions`) ; incohérence v1 conservée : pendant un versement, la souris est bloquée mais pas le tracker ; limiteur v1 non porté ; ressources 3,25 → 0,50 Mo |
