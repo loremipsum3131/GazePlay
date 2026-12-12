@@ -22,13 +22,10 @@ import org.gradle.process.ExecOperations
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
 import javax.inject.Inject
-import kotlin.io.path.isRegularFile
-import kotlin.io.path.name
 
 // Tasks of the gazeplay.packaging convention (ADR-0006): jlink runtime, jpackage image and installers.
 // Every JDK tool comes from the Java toolchain of the build (javaHome), never from the PATH.
@@ -162,12 +159,7 @@ abstract class JLinkRuntime : DefaultTask() {
     }
 }
 
-/**
- * The application image (jpackage --type app-image), then, when a GazePlay 1.x distribution is given
- * (ADR-0010), its copy in {@code legacy/} next to the application jars with its SHA-256 manifest
- * {@code legacy.sha256}. The 1.x distribution is added after jpackage on purpose: jpackage puts every jar of
- * its input directory, sub-directories included, on the class path of the application.
- */
+/** The application image (jpackage --type app-image). */
 abstract class JPackageImage : DefaultTask() {
 
     @get:Internal
@@ -218,12 +210,6 @@ abstract class JPackageImage : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val icon: RegularFileProperty
 
-    /** Root of a GazePlay 1.x distribution ({@code lib/gazeplay-core-*.jar}, {@code lib/jre}), or nothing. */
-    @get:InputDirectory
-    @get:Optional
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val legacyDistribution: DirectoryProperty
-
     @get:OutputDirectory
     abstract val destination: DirectoryProperty
 
@@ -258,65 +244,12 @@ abstract class JPackageImage : DefaultTask() {
                 args("--icon", icon.get().asFile.absolutePath)
             }
         }
-        val image = imageOf(output, appName.get(), target)
-        if (legacyDistribution.isPresent) {
-            val appDir = appDirectoryOf(image, target)
-            addLegacy(legacyDistribution.get().asFile.toPath(), appDir.toPath(), target)
-            if (target.isMacOs) {
-                // The bundle changed after jpackage: ad-hoc signature again (Developer ID signing: open point).
-                exec.exec { commandLine("codesign", "--force", "--deep", "--sign", "-", image.absolutePath) }
-            }
-        }
-    }
-
-    private fun addLegacy(source: Path, appDir: Path, target: PackagingPlatform) {
-        val lib = source.resolve("lib")
-        val cores = lib.toFile().listFiles { file -> file.name.matches(Regex("gazeplay-core-.*\\.jar")) }.orEmpty()
-        val java = lib.resolve("jre").resolve("bin").resolve("java" + target.exe)
-        if (cores.size != 1 || !java.isRegularFile()) {
-            throw GradleException("$source is not a GazePlay 1.x distribution for ${target.id}: expected one " +
-                "lib/gazeplay-core-*.jar and lib/jre/bin/java${target.exe}")
-        }
-        val legacy = appDir.resolve("legacy")
-        // Symbolic links are copied as the files they point to: the manifest lists exactly what is shipped.
-        fs.copy {
-            from(source)
-            into(legacy)
-        }
-        val manifest = appDir.resolve("legacy" + LEGACY_MANIFEST_SUFFIX)
-        writeLegacyManifest(legacy, manifest)
-        logger.lifecycle("GazePlay 1.x distribution {} added to the image, manifest {}", source, manifest)
     }
 
     companion object {
-        /** Same suffix as net.gazeplay.legacy.LegacyManifest.SUFFIX (legacy-bridge). */
-        const val LEGACY_MANIFEST_SUFFIX = ".sha256"
-
         /** The application in the jpackage output directory. */
         fun imageOf(output: File, appName: String, platform: PackagingPlatform): File =
             output.resolve(if (platform.isMacOs) "$appName.app" else appName)
-
-        /** Directory of the application jars in an image: where the application looks for legacy/. */
-        fun appDirectoryOf(image: File, platform: PackagingPlatform): File = when {
-            platform.isMacOs -> image.resolve("Contents/app")
-            platform.isWindows -> image.resolve("app")
-            else -> image.resolve("lib/app")
-        }
-
-        /** sha256sum format, sorted, '/' separators: the format read by LegacyManifest. */
-        fun writeLegacyManifest(legacy: Path, manifest: Path) {
-            val lines = Files.walk(legacy).use { files ->
-                files.filter { Files.isRegularFile(it, LinkOption.NOFOLLOW_LINKS) }
-                    .map { file -> legacy.relativize(file).joinToString("/") { it.name } to file }
-                    .sorted(compareBy { it.first })
-                    .map { (relative, file) -> "${sha256(file)}  $relative" }
-                    .toList()
-            }
-            if (lines.isEmpty()) {
-                throw GradleException("Empty GazePlay 1.x distribution: $legacy")
-            }
-            Files.write(manifest, lines)
-        }
     }
 }
 
