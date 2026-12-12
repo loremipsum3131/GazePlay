@@ -56,9 +56,10 @@ gazeplayPackaging {
     // Measured with jdeps --print-module-deps on the packaged jars (2026-12-11): java.desktop (javax.imageio,
     // also required by javafx.base), java.logging and java.naming (logback). java.xml comes with java.desktop,
     // jdk.unsupported with javafx.graphics. jdk.localedata: month names and number formats of the GazePlay
-    // languages (MessageFormat, DateTimeFormatter), reduced to those languages by `locales`.
+    // languages (MessageFormat, DateTimeFormatter), reduced to those languages by `locales`. java.net.http
+    // (2026-12-12, ADR-0017): the pictures of "Let's sing" (HttpThumbnailFetcher); TLS is in java.base since JDK 22.
     // checkRuntimeModules fails the packaging when jdeps finds a module missing here.
-    jdkModules = listOf("java.base", "java.desktop", "java.logging", "java.naming", "jdk.localedata")
+    jdkModules = listOf("java.base", "java.desktop", "java.logging", "java.naming", "java.net.http", "jdk.localedata")
     javafxModules = listOf("javafx.base", "javafx.graphics", "javafx.controls", "javafx.media")
     // The 21 languages of GazePlay (v1 translations).
     locales = listOf("en", "ar", "be", "de", "el", "es", "fi", "fr", "hi", "hr", "id", "it", "ja", "ms", "nl", "pl",

@@ -26,6 +26,10 @@ import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.session.DefaultGameScope;
 import net.gazeplay.core.session.GameSession;
 import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.core.sing.HttpThumbnailFetcher;
+import net.gazeplay.core.sing.SingThumbnails;
+import net.gazeplay.core.sing.SingVideo;
+import net.gazeplay.core.sing.YouTubeLinks;
 import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.legacy.LegacyCatalog;
 import net.gazeplay.legacy.LegacyGame;
@@ -69,6 +73,11 @@ final class Navigator {
     /** Thumbnails are about 2:1; the box keeps every tile the same size, loaded or not. */
     private static final double THUMBNAIL_HEIGHT = THUMBNAIL_WIDTH / 2;
     private static final long SCREEN_CHANGE_GUARD_NANOS = 400_000_000L;
+    private static final String MENU_ID = "menu";
+    /** Tiles of the "Let's sing" screen: large, a 16:9 picture. */
+    private static final double SONG_TILE_WIDTH = 400;
+    private static final double SONG_PICTURE_WIDTH = SONG_TILE_WIDTH - 24;
+    private static final double SONG_PICTURE_HEIGHT = SONG_PICTURE_WIDTH * 9 / 16;
 
     private final StackPane root;
     /** Replaced by the settings screen: the next screen and the next game use the new settings. */
@@ -110,6 +119,17 @@ final class Navigator {
         net.gazeplay.core.session.MidiAudio audio = new net.gazeplay.core.session.MidiAudio(volume);
         return new MascotStudio.Sound(audio, audio::close);
     };
+    /** Opens the videos of "Let's sing" (ADR-0017): the default browser in the application, a fake in tests. */
+    private VideoBrowser videoBrowser = VideoBrowser.NONE;
+    /** Downloads the pictures of the videos; null: YouTube's picture server, through the JDK's HTTP client. */
+    private SingThumbnails.Fetcher thumbnailFetcher;
+    /** The HTTP client created for the pictures, or null: created only once "Let's sing" is on and shown. */
+    private HttpThumbnailFetcher httpFetcher;
+    /** The pictures of the videos, or null: created the first time the "Let's sing" screen is shown. */
+    private SingThumbnails songPictures;
+    /** Starts the browser (never on the JavaFX thread); created when needed. */
+    private java.util.concurrent.ExecutorService browserStarter;
+    private final SongLaunchGuard songGuard = new SongLaunchGuard();
 
     Navigator(StackPane root, AppSettings settings, BundleTranslations texts, GameCatalog catalog,
               Optional<LegacyGames> legacy, FxGazeService gaze, StatsService statistics) {
@@ -161,6 +181,15 @@ final class Navigator {
             header.getStyleClass().add("category-title");
             categories.getChildren().addAll(header, tiles);
         }
+        if (settings.sing().enabled()) {
+            // "Let's sing" first, selected like a game (ADR-0017); absent while the profile has not turned it on.
+            Node sing = tileWith(texts.text("sing.title"), SingPictures.notes(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
+                this::showSongs, true, DwellSpec.button(settings.game().fixationLength()), TILE_WIDTH);
+            sing.setId("menu-sing");
+            Label header = new Label(texts.text("menu.sing.category"));
+            header.getStyleClass().add("category-title");
+            categories.getChildren().addAll(0, List.of(header, new FlowPane(16, 16, sing)));
+        }
         if (entries.isEmpty()) {
             // Every game hidden by the settings (HIDDEN_GAMES), or none installed.
             Label empty = new Label(texts.text(catalog.games().isEmpty() ? "menu.noGames" : "menu.allHidden"));
@@ -192,6 +221,7 @@ final class Navigator {
         VBox top = new VBox(4, heading, scrollBar(scroll, -1));
         top.setPadding(new Insets(24, 24, 0, 24));
         BorderPane menu = new BorderPane(scroll, top, null, scrollBar(scroll, +1), null);
+        menu.setId(MENU_ID);
         content.getChildren().setAll(menu);
     }
 
@@ -638,6 +668,15 @@ final class Navigator {
         if (folderLister != null) {
             folderLister.shutdownNow();
         }
+        if (browserStarter != null) {
+            browserStarter.shutdownNow();
+        }
+        if (songPictures != null) {
+            songPictures.close();
+        }
+        if (httpFetcher != null) {
+            httpFetcher.close();
+        }
     }
 
     /** Ends the running GazePlay 1.x game, if any (the menu comes back when its process has ended). */
@@ -665,6 +704,184 @@ final class Navigator {
         screen.setAlignment(Pos.CENTER);
         screen.setPadding(new Insets(48));
         content.getChildren().setAll(screen);
+    }
+
+    /**
+     * "Let's sing" (ADR-0017): a large tile per video of the profile, selected by gaze or click like the games,
+     * and "Back". Choosing a video opens it in the web browser. Never shown while the profile has it off.
+     */
+    void showSongs() {
+        if (!settings.sing().enabled()) {
+            showMenu();
+            return;
+        }
+        resetScreen();
+        Label title = new Label(texts.text("sing.title"));
+        title.getStyleClass().add("screen-title");
+        FlowPane tiles = new FlowPane(16, 16);
+        tiles.setPadding(new Insets(24));
+        tiles.setAlignment(Pos.CENTER);
+        tiles.getStyleClass().add("sing-videos");
+        List<SingVideo> videos = settings.sing().videos();
+        for (SingVideo video : videos) {
+            Node tile = tileWith(video.title(), songPicture(video), () -> playSong(video), true,
+                DwellSpec.button(settings.game().fixationLength()), SONG_TILE_WIDTH);
+            tile.getStyleClass().add("sing-video");
+            tile.setId("sing-video-" + video.id());
+            tiles.getChildren().add(tile);
+        }
+        if (videos.isEmpty()) {
+            Label none = new Label(texts.text("sing.empty"));
+            none.getStyleClass().addAll("tile-label", "sing-empty");
+            none.setWrapText(true);
+            tiles.getChildren().add(none);
+        }
+        Node back = tile(texts.text("variant.back"), null, this::showMenu, true);
+        back.getStyleClass().add("sing-back");
+        tiles.getChildren().add(back);
+        ScrollPane scroll = new ScrollPane(tiles);
+        scroll.setFitToWidth(true);
+        scroll.getStyleClass().add("menu-scroll");
+        VBox.setVgrow(scroll, javafx.scene.layout.Priority.ALWAYS);
+        VBox screen = new VBox(8, title, scrollBar(scroll, -1), scroll, scrollBar(scroll, +1));
+        screen.setPadding(new Insets(24));
+        screen.setId("sing-screen");
+        content.getChildren().setAll(screen);
+    }
+
+    /**
+     * The picture of {@code video}: the drawn notes, covered by its YouTube picture once read from the profile
+     * folder or downloaded (in the background, only on this screen, only with "Let's sing" on). The 4:3 picture
+     * fills the 16:9 box, its letterbox bands cut off.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored") // SingThumbnails logs its failures and gives an empty result.
+    private Node songPicture(SingVideo video) {
+        StackPane box = SingPictures.notes(SONG_PICTURE_WIDTH, SONG_PICTURE_HEIGHT);
+        box.setClip(new javafx.scene.shape.Rectangle(SONG_PICTURE_WIDTH, SONG_PICTURE_HEIGHT));
+        SingThumbnails pictures = songPictures();
+        if (pictures == null) {
+            return box;
+        }
+        DefaultGameScope shownOn = screenScope;
+        pictures.thumbnail(video.id()).thenAccept(file -> file.ifPresent(path -> {
+            // Decoded in the background by JavaFX (fit to the width: the height is cut by the clip).
+            Image image = new Image(path.toUri().toString(), SONG_PICTURE_WIDTH, 0, true, true, true);
+            Platform.runLater(() -> {
+                if (shownOn != screenScope || shownOn.isClosed()) {
+                    return;
+                }
+                ImageView view = new ImageView(image);
+                view.setFitWidth(SONG_PICTURE_WIDTH);
+                view.setPreserveRatio(true);
+                view.getStyleClass().add("sing-thumbnail");
+                box.getChildren().add(view);
+            });
+        }));
+        return box;
+    }
+
+    /** The pictures of the videos, created the first time they are needed; null without a profile folder. */
+    private SingThumbnails songPictures() {
+        if (songPictures == null && settingsService != null) {
+            SingThumbnails.Fetcher fetcher = thumbnailFetcher;
+            if (fetcher == null) {
+                httpFetcher = new HttpThumbnailFetcher();
+                fetcher = httpFetcher;
+            }
+            songPictures = new SingThumbnails(settingsService.profile().profile().directory(), fetcher);
+        }
+        return songPictures;
+    }
+
+    /**
+     * Opens {@code video} in the web browser, once per decision ({@link SongLaunchGuard}), and shows a screen
+     * without gaze targets meanwhile: the player looks at the browser, whose window may lie over GazePlay's,
+     * and the eye tracker's positions must never select a tile under it.
+     */
+    private void playSong(SingVideo video) {
+        if (!settings.sing().enabled() || !songGuard.tryLaunch(System.nanoTime())) {
+            return;
+        }
+        java.net.URI address = YouTubeLinks.playUrl(video.id());
+        showSongPlaying(video);
+        DefaultGameScope shownOn = screenScope;
+        if (browserStarter == null) {
+            browserStarter = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "gazeplay-sing-browser");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        VideoBrowser browser = videoBrowser;
+        try {
+            browserStarter.execute(() -> {
+                try {
+                    browser.open(address);
+                    log.info("Video {} opened in the web browser", video.id());
+                } catch (java.io.IOException | RuntimeException e) {
+                    log.warn("Video {} not opened", video.id(), e);
+                    Platform.runLater(() -> {
+                        showNotice(texts.text("sing.notOpened"));
+                        if (shownOn == screenScope && !shownOn.isClosed()) {
+                            showSongs();
+                        }
+                    });
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            log.debug("Video not opened: the application is closing");
+        }
+    }
+
+    /**
+     * While a video plays in the browser: its title, how to come back, and a click-only button back to the songs
+     * (the quit key leaves to the home screen). When GazePlay's window gets the focus back (the caregiver closed the
+     * browser), the songs come back by themselves.
+     */
+    private void showSongPlaying(SingVideo video) {
+        resetScreen();
+        Label playing = new Label(texts.text("sing.playing", video.title()));
+        playing.getStyleClass().add("screen-title");
+        playing.setWrapText(true);
+        Label hint = new Label(texts.text("sing.playingHint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        Node back = tile(texts.text("sing.backToList"), null, this::showSongs, false);
+        back.getStyleClass().add("sing-back-to-list");
+        VBox screen = new VBox(32, playing, hint, back);
+        screen.setAlignment(Pos.CENTER);
+        screen.setPadding(new Insets(48));
+        screen.setId("sing-playing");
+        content.getChildren().setAll(screen);
+        if (root.getScene() != null && root.getScene().getWindow() != null) {
+            javafx.stage.Window window = root.getScene().getWindow();
+            boolean[] left = {false};
+            DefaultGameScope shownOn = screenScope;
+            javafx.beans.value.ChangeListener<Boolean> focus = (observable, before, focused) -> {
+                if (!focused) {
+                    left[0] = true;
+                } else if (left[0] && shownOn == screenScope && !shownOn.isClosed()) {
+                    showSongs();
+                }
+            };
+            window.focusedProperty().addListener(focus);
+            screenScope.add(() -> window.focusedProperty().removeListener(focus));
+        }
+    }
+
+    /** The browser that opens the videos of "Let's sing" (the application's default browser). */
+    void openVideosWith(VideoBrowser browser) {
+        videoBrowser = browser;
+    }
+
+    /** Another way to download the pictures of the videos (tests: never the network). */
+    void downloadSongPicturesWith(SingThumbnails.Fetcher fetcher) {
+        thumbnailFetcher = fetcher;
+    }
+
+    /** The screen shown: {@code menu}, {@code sing-screen}, {@code sing-playing}... (tests). */
+    String shownScreen() {
+        return content.getChildren().isEmpty() ? "" : String.valueOf(content.getChildren().get(0).getId());
     }
 
     /**
@@ -751,7 +968,7 @@ final class Navigator {
     }
 
     private boolean isMenu() {
-        return content.getChildren().get(0) instanceof BorderPane pane && pane.getCenter() instanceof ScrollPane;
+        return MENU_ID.equals(content.getChildren().get(0).getId());
     }
 
     /** Shows a message for a few seconds without blocking anything. */
@@ -771,21 +988,32 @@ final class Navigator {
 
     /** {@link #tile(String, Image, Runnable, boolean)} with the fixation {@code spec} when {@code byGaze}. */
     private Node tile(String label, Image image, Runnable action, boolean byGaze, DwellSpec spec) {
-        VBox tile = new VBox(8);
-        tile.getStyleClass().add("tile");
-        tile.setAlignment(Pos.CENTER);
-        tile.setPrefWidth(TILE_WIDTH);
+        StackPane box = null;
         if (image != null) {
             ImageView view = new ImageView(image);
             view.setFitWidth(THUMBNAIL_WIDTH);
             view.setFitHeight(THUMBNAIL_HEIGHT);
             view.setPreserveRatio(true);
             // Fixed box: a thumbnail still loading must never resize the tile and slide others under the gaze.
-            StackPane box = new StackPane(view);
+            box = new StackPane(view);
             box.setMinSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
             box.setPrefSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
             box.setMaxSize(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
-            tile.getChildren().add(box);
+        }
+        return tileWith(label, box, action, byGaze, spec, TILE_WIDTH);
+    }
+
+    /**
+     * A selectable tile of {@code width} with {@code picture} (a node of fixed size, or null) above its label: the
+     * rules of {@link #tile(String, Image, Runnable, boolean)}.
+     */
+    private Node tileWith(String label, Node picture, Runnable action, boolean byGaze, DwellSpec spec, double width) {
+        VBox tile = new VBox(8);
+        tile.getStyleClass().add("tile");
+        tile.setAlignment(Pos.CENTER);
+        tile.setPrefWidth(width);
+        if (picture != null) {
+            tile.getChildren().add(picture);
         }
         Label name = new Label(label);
         name.getStyleClass().add("tile-label");

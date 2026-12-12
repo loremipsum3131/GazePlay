@@ -174,3 +174,18 @@
     -fx-font-size: 22px;
     -fx-font-weight: bold;
 }
+/* "Let's sing" (ADR-0017): drawn notes until the picture of a video is there. */
+.sing-picture {
+    -fx-background-color: linear-gradient(to bottom right, #ffd23f, #ff8fab);
+    -fx-background-radius: 12;
+}
+.sing-video .tile-label {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.sing-empty {
+    -fx-max-width: 640;
+}
+#settings-sing-enabled {
+    -fx-text-fill: #f2f4f8;
+}
