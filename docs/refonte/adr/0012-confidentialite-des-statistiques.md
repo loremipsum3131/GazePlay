@@ -1,6 +1,6 @@
 # ADR-0012 — Enregistrement et conservation des statistiques par profil
 
-- Statut : **Proposée** (implémentée sur `refonte/v2-stats-privacy`, en attente de validation)
+- Statut : **Acceptée** (validée par l'utilisateur le 2026-12-12)
 - Date : 2026-12-12
 - Complète : [ADR-0011](0011-format-des-statistiques.md) (format et stockage des statistiques v2)
 

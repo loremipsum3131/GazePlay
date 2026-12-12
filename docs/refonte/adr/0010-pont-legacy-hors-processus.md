@@ -1,6 +1,6 @@
 # ADR-0010 — Le pont legacy lance la distribution 1.x dans son propre processus
 
-- Statut : **Proposée** (implémentée sur `refonte/v2-socle`, en attente de validation)
+- Statut : **Acceptée** (validée par l'utilisateur le 2026-12-12 ; pont transitoire, à retirer quand tous les jeux v1 seront portés)
 - Date : 2026-12-11
 - Remplace : le point « legacy-bridge consomme les jars v1 » de l'ADR-0009 et le §6 de `GAME-SDK.md`
 
