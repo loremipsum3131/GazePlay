@@ -1,7 +1,9 @@
 package net.gazeplay.core.session;
 
 import javafx.application.Platform;
+import javafx.scene.image.Image;
 import net.gazeplay.core.data.GameDataStore;
+import net.gazeplay.core.media.PngImages;
 import net.gazeplay.sdk.GameStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,8 +18,8 @@ import java.util.function.Consumer;
 
 /**
  * {@link GameStorage} of a game session: the profile's {@link GameDataStore} for this game, or, without one (tests,
- * game harness), texts kept in memory for the session only. Results come back on the JavaFX thread while the session
- * is open.
+ * game harness), texts and pictures kept in memory for the session only. Results come back on the JavaFX thread
+ * while the session is open.
  */
 final class SessionStorage implements GameStorage {
 
@@ -28,6 +30,7 @@ final class SessionStorage implements GameStorage {
     private GameDataStore store;
     /** Without a store: nothing written to disk. */
     private final Map<String, String> memory = new HashMap<>();
+    private final Map<String, PngImages.Pixels> memoryImages = new HashMap<>();
 
     SessionStorage(String gameId, BooleanSupplier open) {
         this.gameId = gameId;
@@ -76,15 +79,58 @@ final class SessionStorage implements GameStorage {
             : store.loadV1Statistics(folder, fileName), then);
     }
 
+    @Override
+    @SuppressWarnings("FutureReturnValueIgnored") // GameDataStore.saveImage logs its failures
+    public void saveImage(String key, Image image) {
+        checkKey(key);
+        // Copied now (JavaFX thread): the game may go on drawing on its picture.
+        PngImages.Pixels pixels = PngImages.copy(image, MAX_IMAGE_PIXELS);
+        if (store == null) {
+            memoryImages.put(key, pixels);
+        } else {
+            store.saveImage(gameId, key, pixels);
+        }
+    }
+
+    @Override
+    public void loadImage(String key, double maxWidth, double maxHeight, Consumer<Optional<Image>> then) {
+        Objects.requireNonNull(then, "then");
+        checkKey(key);
+        checkSize(maxWidth, maxHeight);
+        if (store == null) {
+            PngImages.Pixels pixels = memoryImages.get(key);
+            deliver(CompletableFuture.completedFuture(Optional.ofNullable(pixels).map(PngImages.Pixels::toImage)), then);
+        } else {
+            deliver(store.loadImage(gameId, key, maxWidth, maxHeight), then);
+        }
+    }
+
+    @Override
+    public void loadV1Image(String settingKey, double maxWidth, double maxHeight, Consumer<Optional<Image>> then) {
+        Objects.requireNonNull(then, "then");
+        if (settingKey == null || !V1_SETTING_PATTERN.matcher(settingKey).matches()) {
+            throw new IllegalArgumentException("Invalid v1 setting (" + V1_SETTING_PATTERN + "): " + settingKey);
+        }
+        checkSize(maxWidth, maxHeight);
+        deliver(store == null ? CompletableFuture.completedFuture(Optional.empty())
+            : store.loadV1Image(settingKey, maxWidth, maxHeight), then);
+    }
+
     private static void checkKey(String key) {
         if (key == null || !KEY_PATTERN.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid key (" + KEY_PATTERN + "): " + key);
         }
     }
 
+    private static void checkSize(double maxWidth, double maxHeight) {
+        if (!(maxWidth > 0) || !(maxHeight > 0) || Double.isInfinite(maxWidth) || Double.isInfinite(maxHeight)) {
+            throw new IllegalArgumentException("Invalid size " + maxWidth + " x " + maxHeight);
+        }
+    }
+
     /** Hands the result to the game on the JavaFX thread, later (never during the call), while the game is on. */
     @SuppressWarnings("FutureReturnValueIgnored") // the result is handed over in the callback
-    private void deliver(CompletableFuture<Optional<String>> result, Consumer<Optional<String>> then) {
+    private <T> void deliver(CompletableFuture<Optional<T>> result, Consumer<Optional<T>> then) {
         result.whenComplete((value, failure) -> Platform.runLater(() -> {
             if (!open.getAsBoolean()) {
                 return;

@@ -40,6 +40,9 @@ public final class GameHarness implements AutoCloseable {
     private GameSession session;
     private GameDataStore gameData;
     private int fileDialogs;
+    private final java.util.concurrent.atomic.AtomicInteger printDialogs = new java.util.concurrent.atomic.AtomicInteger();
+    /** Width and height of each page printed. */
+    private final List<int[]> printed = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean ended;
 
     private GameHarness() {
@@ -61,27 +64,58 @@ public final class GameHarness implements AutoCloseable {
      *                         {@code data/<id>/<key>.txt}, or null: data kept in memory for the game only
      * @param gazeDrivenCursor clicks ignored by {@link net.gazeplay.sdk.Caregiver#onClick}, as with
      *                         {@code GAZE_DRIVEN_CURSOR}
+     * @param filesDirectory   the user's files directory ({@code FILE_DIR}, a temporary folder of the test) read by
+     *                         {@link GameContext#userFiles} and {@link GameContext#userImages}, or null: empty
+     * @param variantFolder    the folder chosen with a {@link net.gazeplay.sdk.UserFolderVariant}, or null
+     * @param printer          whether a printer exists (the scripted printer accepts every page; never a real one)
      */
     public record Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
-                          boolean gazeDrivenCursor) {
+                          boolean gazeDrivenCursor, java.nio.file.Path filesDirectory, String variantFolder,
+                          boolean printer) {
 
-        /** Nothing chosen, data in memory, clicks accepted. */
-        public static final Options DEFAULT = new Options(null, null, null, false);
+        /** Nothing chosen, data in memory, clicks accepted, a printer. */
+        public static final Options DEFAULT = new Options(null, null, null, false, null, null, true);
+
+        /** The options of the first SDK extensions. */
+        public Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
+                       boolean gazeDrivenCursor) {
+            this(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, null, null, true);
+        }
 
         public Options withVariantNumber(int number) {
-            return new Options(number, chosenFile, profileDirectory, gazeDrivenCursor);
+            return new Options(number, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory, variantFolder,
+                printer);
         }
 
         public Options withChosenFile(java.nio.file.Path file) {
-            return new Options(variantNumber, file, profileDirectory, gazeDrivenCursor);
+            return new Options(variantNumber, file, profileDirectory, gazeDrivenCursor, filesDirectory, variantFolder,
+                printer);
         }
 
         public Options withProfileDirectory(java.nio.file.Path directory) {
-            return new Options(variantNumber, chosenFile, directory, gazeDrivenCursor);
+            return new Options(variantNumber, chosenFile, directory, gazeDrivenCursor, filesDirectory, variantFolder,
+                printer);
         }
 
         public Options withGazeDrivenCursor() {
-            return new Options(variantNumber, chosenFile, profileDirectory, true);
+            return new Options(variantNumber, chosenFile, profileDirectory, true, filesDirectory, variantFolder,
+                printer);
+        }
+
+        public Options withFilesDirectory(java.nio.file.Path directory) {
+            return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, directory, variantFolder,
+                printer);
+        }
+
+        public Options withVariantFolder(String folder) {
+            return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory, folder,
+                printer);
+        }
+
+        /** No printer: {@link net.gazeplay.sdk.Caregiver#print} reports that nothing was printed. */
+        public Options withoutPrinter() {
+            return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory,
+                variantFolder, false);
         }
     }
 
@@ -100,8 +134,35 @@ public final class GameHarness implements AutoCloseable {
             parkPointer(harness.stage);
             harness.gazeService = new FxGazeService(Optional.of(harness.gaze));
             harness.gazeService.start();
-            harness.session = new GameSession(descriptor, variant, settings, harness.gazeService, root,
-                () -> harness.ended = true, 42L);
+            harness.session = new GameSession(descriptor, variant, settings, options.filesDirectory(),
+                harness.gazeService, root, () -> harness.ended = true, 42L);
+            if (options.variantFolder() != null) {
+                harness.session.setVariantFolder(options.variantFolder());
+            }
+            boolean printer = options.printer();
+            harness.session.setPrinting(() -> {
+                if (!printer) {
+                    return Optional.empty();
+                }
+                return Optional.of(new net.gazeplay.core.session.Printing.Job() {
+                    @Override
+                    public boolean showDialog(javafx.stage.Window owner) {
+                        harness.printDialogs.incrementAndGet();
+                        return true;
+                    }
+
+                    @Override
+                    public boolean print(javafx.scene.image.Image image) {
+                        harness.printed.add(new int[] {(int) image.getWidth(), (int) image.getHeight()});
+                        return true;
+                    }
+
+                    @Override
+                    public void cancel() {
+                        // nothing to give up
+                    }
+                });
+            });
             if (options.variantNumber() != null) {
                 harness.session.setVariantNumber(options.variantNumber());
             }
@@ -368,6 +429,21 @@ public final class GameHarness implements AutoCloseable {
         return new javafx.scene.input.MouseEvent(type, x, y, screen.getX(), screen.getY(),
             click ? javafx.scene.input.MouseButton.PRIMARY : javafx.scene.input.MouseButton.NONE, click ? 1 : 0,
             false, false, false, false, false, false, false, false, false, true, null);
+    }
+
+    /** How many print dialogs the game opened ({@link net.gazeplay.sdk.Caregiver#print}). */
+    public int printDialogs() {
+        return printDialogs.get();
+    }
+
+    /** Width and height (pixels) of each picture printed, in order. */
+    public List<int[]> printedPages() {
+        return List.copyOf(printed);
+    }
+
+    /** The reports the game wrote ({@link GameContext#report()}), as CSV texts, kept in memory by the harness. */
+    public List<String> reports() {
+        return FxToolkit.call(session::reports);
     }
 
     /** How many file dialogs the game opened ({@link net.gazeplay.sdk.Caregiver#chooseImage}, {@code chooseFile}). */

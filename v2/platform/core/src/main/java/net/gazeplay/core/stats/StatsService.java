@@ -69,6 +69,19 @@ public final class StatsService implements AutoCloseable {
         });
     }
 
+    /**
+     * Writes the report of a game ({@link net.gazeplay.sdk.Report}, ADR-0015) next to its sessions, in order with the
+     * other writes (a deletion asked for afterwards deletes it too). Failures are logged.
+     */
+    public CompletableFuture<Path> saveReport(String legacyName, String gameId, java.time.OffsetDateTime time,
+                                              String csv) {
+        return write(() -> directory.saveReport(legacyName, gameId, time, csv)).whenComplete((path, failure) -> {
+            if (failure != null) {
+                log.error("Cannot save the report of {}", gameId, failure);
+            }
+        });
+    }
+
     /** Summaries of the profile's games, most recent first. */
     public CompletableFuture<List<StatsDirectory.StoredSession>> list() {
         return submit(directory::list);

@@ -55,12 +55,16 @@ public final class StatsDirectory {
 
     static final String SESSION_SUFFIX = "-session.json";
     static final String V1_SUFFIX = "-replayData.json";
+    /** Reports of results written by games ({@link net.gazeplay.sdk.Report}, ADR-0015). */
+    static final String REPORT_SUFFIX = "-report.csv";
     private static final String EXPORT_PREFIX = ".gazeplay-export-";
 
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final Pattern DATE_FOLDER = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final Pattern FILE_NAME =
         Pattern.compile("\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2}(-\\d{1,3})?(-session|-replayData)\\.json");
+    private static final Pattern REPORT_NAME =
+        Pattern.compile("\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2}(-\\d{1,3})?-report\\.csv");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
     private static final int TIMESTAMP_LENGTH = "yyyy-MM-dd-HH-mm-ss".length();
@@ -148,6 +152,41 @@ public final class StatsDirectory {
         }
     }
 
+    /**
+     * Writes the report {@code csv} of a game ({@link net.gazeplay.sdk.Report}, ADR-0015) as
+     * {@code <game>/<yyyy-MM-dd>/<yyyy-MM-dd-HH-mm-ss>[-n]-report.csv}, UTF-8, atomically, next to the sessions: the
+     * export and the deletion of the statistics include it, and so does the purge of old statistics.
+     *
+     * @param legacyName v1 name of the game (folder name), or empty
+     * @param gameId     v2 identifier, the folder name when {@code legacyName} is not a plain name
+     * @param time       when the report was made (local time of the name)
+     * @return the file written
+     */
+    public Path saveReport(String legacyName, String gameId, java.time.OffsetDateTime time, String csv)
+        throws IOException {
+        Objects.requireNonNull(csv, "csv");
+        Path folder = directory.resolve(folderName(legacyName, gameId)).resolve(DAY.format(time));
+        checkDirectory();
+        checkConfined(folder);
+        Files.createDirectories(folder);
+        Path temporary = Files.createTempFile(folder, ".report-", ".tmp");
+        try {
+            Files.writeString(temporary, csv, StandardCharsets.UTF_8);
+            String timestamp = TIMESTAMP.format(time);
+            for (int attempt = 0; attempt < 100; attempt++) {
+                Path target = folder.resolve(timestamp + (attempt == 0 ? "" : "-" + attempt) + REPORT_SUFFIX);
+                if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                    move(temporary, target);
+                    log.info("Report saved to {}", target);
+                    return target;
+                }
+            }
+            throw new IOException("Too many reports at " + timestamp);
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
     private static void move(Path from, Path to) throws IOException {
         try {
             Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
@@ -158,13 +197,18 @@ public final class StatsDirectory {
 
     /** The v1 name of the game when it is a plain name, else its v2 identifier (always a plain name). */
     static String folderName(SessionRecord record) {
-        if (SAFE_NAME.matcher(record.legacyName()).matches()) {
-            return record.legacyName();
+        return folderName(record.legacyName(), record.gameId());
+    }
+
+    /** The v1 name of the game when it is a plain name, else its v2 identifier (always a plain name). */
+    static String folderName(String legacyName, String gameId) {
+        if (legacyName != null && SAFE_NAME.matcher(legacyName).matches()) {
+            return legacyName;
         }
-        if (SAFE_NAME.matcher(record.gameId()).matches()) {
-            return record.gameId();
+        if (gameId != null && SAFE_NAME.matcher(gameId).matches()) {
+            return gameId;
         }
-        throw new IllegalArgumentException("No usable folder name for " + record.gameId());
+        throw new IllegalArgumentException("No usable folder name for " + gameId);
     }
 
     /**
@@ -358,7 +402,8 @@ public final class StatsDirectory {
     }
 
     /**
-     * Deletes the v2 sessions ({@code -session.json}) that started before {@code cutoff} ({@code STATS_RETENTION_DAYS},
+     * Deletes the v2 sessions ({@code -session.json}) and reports ({@code -report.csv}) that started before
+     * {@code cutoff} ({@code STATS_RETENTION_DAYS},
      * ADR-0012), then the day and game folders left empty. The start is that of the file name (local time), so
      * no file is read. Only regular files named as v2 sessions, in {@code <game>/<yyyy-MM-dd>/} folders, are
      * deleted: v1 files ({@code -replayData.json}, images, CSV), files of unknown name and links are never
@@ -412,9 +457,13 @@ public final class StatsDirectory {
         return count;
     }
 
-    /** Start of a v2 session from its file name ({@code yyyy-MM-dd-HH-mm-ss[-n]-session.json}), local time. */
+    /**
+     * Start of a v2 session from its file name ({@code yyyy-MM-dd-HH-mm-ss[-n]-session.json}), or time of a report
+     * ({@code ...-report.csv}, ADR-0015), local time.
+     */
     static Optional<Instant> sessionStart(String fileName) {
-        if (!fileName.endsWith(SESSION_SUFFIX) || !FILE_NAME.matcher(fileName).matches()) {
+        boolean session = fileName.endsWith(SESSION_SUFFIX) && FILE_NAME.matcher(fileName).matches();
+        if (!session && !REPORT_NAME.matcher(fileName).matches()) {
             return Optional.empty();
         }
         try {
