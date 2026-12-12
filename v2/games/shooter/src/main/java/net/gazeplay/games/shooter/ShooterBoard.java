@@ -68,6 +68,12 @@ final class ShooterBoard {
     private static final int FLASH = 5;
     private static final Duration SHOT_FADE = Duration.millis(500);
     private static final Duration RECOIL = Duration.millis(100);
+    /**
+     * Delay of the "pointer already over the new target" check: one frame. JavaFX updates {@code hover} only at the
+     * pulse after a node moves; checked at once, a pointer resting where the previous target was shot would shoot
+     * the next one, which leaves the cage elsewhere.
+     */
+    private static final java.time.Duration NEXT_FRAME = java.time.Duration.ofMillis(1);
     private static final double RECOILED_SCALE = 0.7;
 
     private final GameContext context;
@@ -337,6 +343,8 @@ final class ShooterBoard {
         private final ParallelTransition flight;
         private final ParallelTransition vanish;
         private boolean shot;
+        /** Incremented at each flight, so that a hover check scheduled for an earlier flight does nothing. */
+        private int flightNumber;
         private net.gazeplay.sdk.GazeRegistration gaze;
 
         private Slot() {
@@ -379,7 +387,8 @@ final class ShooterBoard {
          * new node for each target, so a gaze or a pointer resting at the cage exit shot each target leaving it:
          * the registration is renewed at each flight (the tracker then reports ENTERED for a gaze already
          * there) and a pointer already over the target shoots it, as JavaFX does not re-enter a node it did not
-         * leave.
+         * leave. That check waits one frame: JavaFX recomputes {@code hover} for the new position only at the next
+         * pulse (checked at once, a pointer resting where the previous target was shot would shoot this one).
          */
         private void arm() {
             if (gaze != null) {
@@ -390,9 +399,12 @@ final class ShooterBoard {
                     shoot(this);
                 }
             });
-            if (node.isHover() && !shot) {
-                shoot(this);
-            }
+            int flight = ++flightNumber;
+            context.scope().after(NEXT_FRAME, () -> {
+                if (flight == flightNumber && !shot && node.isHover()) {
+                    shoot(this);
+                }
+            });
         }
 
         /** A new target: first colour only, original size, at the cage. */
