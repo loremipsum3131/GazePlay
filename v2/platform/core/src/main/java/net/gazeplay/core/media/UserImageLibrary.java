@@ -196,6 +196,30 @@ public final class UserImageLibrary implements UserImages {
         return decode(url, new Size(maxWidth, maxHeight, true));
     }
 
+    /**
+     * Decodes a picture already read ({@code name}: its file name, for the logs), to fit {@code maxWidth} x
+     * {@code maxHeight}, natural proportions kept: the headers checked and the pixels decoded from the same bytes, so
+     * that the file cannot change in between. Null when it cannot be used. Any thread.
+     */
+    public static Image decodeFitting(byte[] bytes, String name, double maxWidth, double maxHeight) {
+        if (tooLarge(() -> new java.io.ByteArrayInputStream(bytes))) {
+            log.warn("Image {} cannot be decoded safely (unreadable header, more than {} pixels or {} frames): ignored",
+                name, MAX_PIXELS, MAX_FRAMES);
+            return null;
+        }
+        try {
+            Image image = new Image(new java.io.ByteArrayInputStream(bytes), maxWidth, maxHeight, true, true);
+            if (image.isError()) {
+                log.warn("Cannot decode {}: ignored", name);
+                return null;
+            }
+            return image;
+        } catch (RuntimeException | OutOfMemoryError e) {
+            log.warn("Cannot decode {}: {}", name, e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     /** Decodes one picture; null when it cannot be used. Any thread (JavaFX images may be created off it). */
     private static Image decode(URL url, Size size) {
         if (tooLarge(url)) {
@@ -229,7 +253,12 @@ public final class UserImageLibrary implements UserImages {
      * JPEG, PNG, GIF and BMP, is readable by ImageIO).
      */
     static boolean tooLarge(URL url) {
-        try (InputStream input = url.openStream(); ImageInputStream stream = ImageIO.createImageInputStream(input)) {
+        return tooLarge(url::openStream);
+    }
+
+    /** {@link #tooLarge(URL)} for the bytes {@code source} opens. */
+    private static boolean tooLarge(Source source) {
+        try (InputStream input = source.open(); ImageInputStream stream = ImageIO.createImageInputStream(input)) {
             Iterator<ImageReader> readers = stream == null ? null : ImageIO.getImageReaders(stream);
             if (readers == null || !readers.hasNext()) {
                 return true;
@@ -267,6 +296,12 @@ public final class UserImageLibrary implements UserImages {
     }
 
     private record Size(double width, double height, boolean keepRatio) {
+    }
+
+    /** Opens the bytes of a picture. */
+    @FunctionalInterface
+    private interface Source {
+        InputStream open() throws java.io.IOException;
     }
 
     private record Pending(URL url, String key, Size size, Future<Image> image) {

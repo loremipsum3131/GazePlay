@@ -571,7 +571,8 @@ final class Navigator {
 
     /**
      * The folder a v1 setting of the profile names ({@link net.gazeplay.sdk.UserFolderVariant#legacyFolderSetting()}),
-     * if it exists; empty without a setting or a profile. Background thread.
+     * if it is an existing folder; empty without a setting or a profile. Background thread (the variant screen's
+     * lister).
      */
     private static Optional<java.nio.file.Path> legacyFolder(net.gazeplay.core.data.GameDataStore store,
                                                              String setting) {
@@ -579,12 +580,14 @@ final class Navigator {
             return Optional.empty();
         }
         try {
-            return store.loadV1Folder(setting).get(LEGACY_FOLDER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+            // The folder is looked at here, on the lister's thread, never on the store's (game data, high scores).
+            return store.loadV1Folder(setting).get(LEGACY_FOLDER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                .filter(net.gazeplay.core.files.UserFolders::isFolder);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Optional.empty();
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
-            log.warn("v1 folder {} not read: {}", setting, e.getMessage());
+            log.warn("v1 folder {} not read: {}", setting, e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

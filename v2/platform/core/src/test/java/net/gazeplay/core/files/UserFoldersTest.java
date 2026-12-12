@@ -126,6 +126,43 @@ class UserFoldersTest {
     }
 
     @Test
+    void theLogsNeverNameTheFolderOfTheUser() throws IOException {
+        // A path names the user (C:\Users\Léo\...): only file names and exception classes are logged.
+        Path v1 = Files.createDirectories(files.resolve("Léo/where-is-it"));
+        Path outside = Files.createDirectories(files.resolve("outside"));
+        Files.writeString(outside.resolve("secret.csv"), "x");
+        try {
+            Files.createSymbolicLink(v1.resolve("questions.csv"), outside.resolve("secret.csv"));
+            Files.createSymbolicLink(v1.resolve("images"), outside);
+        } catch (UnsupportedOperationException | IOException e) {
+            assumeTrue(false, "symbolic links not supported");
+        }
+        ch.qos.logback.classic.Logger root = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+            .getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logs =
+            new ch.qos.logback.core.read.ListAppender<>();
+        logs.start();
+        root.addAppender(logs);
+        try {
+            UserFolders folder = UserFolders.at(v1);
+            assertThat(folder.read("questions.csv", 100)).isNull();
+            assertThat(folder.list("images", false, 10)).isEmpty();
+            assertThat(folder.regularFile("images/secret.csv", 100)).isNull();
+        } finally {
+            root.detachAppender(logs);
+        }
+        assertThat(logs.list).isNotEmpty();
+        for (ch.qos.logback.classic.spi.ILoggingEvent event : logs.list) {
+            String logged = event.getFormattedMessage()
+                + (event.getThrowableProxy() == null ? "" : event.getThrowableProxy().getMessage());
+            assertThat(logged).doesNotContain(files.toString()).doesNotContain("Léo");
+        }
+        assertThatThrownBy(() -> ConfinedPaths.requireNoLinkBelow(v1, v1.resolve("images/secret.csv")))
+            .isInstanceOf(IOException.class)
+            .satisfies(e -> assertThat(e.getMessage()).doesNotContain(files.toString()).doesNotContain("Léo"));
+    }
+
+    @Test
     void checksExtensions() {
         UserFolders.requireExtension("a/b.WAV", java.util.List.of("wav", "mp3"));
         assertThatThrownBy(() -> UserFolders.requireExtension("a/b.exe", java.util.List.of("wav")))

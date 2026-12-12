@@ -71,6 +71,18 @@ public final class UserFolders {
     }
 
     /**
+     * Whether {@code folder} (a v1 folder, {@link #at}) is an existing folder. Blocking I/O, maybe slow (a disk
+     * waking up): never on the JavaFX thread, nor on a thread whose work must not wait.
+     */
+    public static boolean isFolder(Path folder) {
+        try {
+            return Files.isDirectory(folder);
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
+    /**
      * The sub-folder {@code name} of this folder ({@link UserFolderVariant}: the folder chosen on the variant screen),
      * confined to the same files directory; no I/O.
      *
@@ -167,7 +179,7 @@ public final class UserFolders {
         } catch (NoSuchFileException | NotDirectoryException e) {
             return List.of();
         } catch (IOException | RuntimeException e) {
-            log.warn("Folder {} of the user's files not read: {}", folder.getFileName(), e.getMessage());
+            log.warn("Folder {} of the user's files not read: {}", folder.getFileName(), e.getClass().getSimpleName());
             return List.of();
         }
     }
@@ -196,7 +208,7 @@ public final class UserFolders {
             log.info("User file {} missing", name);
             return null;
         } catch (IOException | RuntimeException e) {
-            log.warn("User file {} not read: {}", name, e.getMessage());
+            log.warn("User file {} not read: {}", name, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -215,7 +227,7 @@ public final class UserFolders {
             }
             return bytes;
         } catch (IOException | RuntimeException e) {
-            log.warn("User file {} not read: {}", file.getFileName(), e.getMessage());
+            log.warn("User file {} not read: {}", file.getFileName(), e.getClass().getSimpleName());
             return null;
         }
     }

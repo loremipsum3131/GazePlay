@@ -9,7 +9,6 @@ import net.gazeplay.sdk.UserFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.MalformedURLException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -76,7 +75,7 @@ final class SessionUserFiles implements UserFiles {
     public void list(String path, Consumer<List<String>> then) {
         Objects.requireNonNull(then, "then");
         check(path);
-        inBackground(() -> folder() == null ? List.of() : folder().list(path, false, MAX_ENTRIES), then);
+        inBackground(() -> folder() == null ? List.of() : folder().list(path, false, MAX_ENTRIES), then, List.of());
     }
 
     @Override
@@ -84,7 +83,15 @@ final class SessionUserFiles implements UserFiles {
         Objects.requireNonNull(then, "then");
         check(path);
         inBackground(() -> Optional.ofNullable(folder() == null ? null : folder().read(path, MAX_TEXT_BYTES))
-            .flatMap(bytes -> decode(bytes, path)), then);
+            .flatMap(bytes -> decode(bytes, path, false)), then, Optional.empty());
+    }
+
+    @Override
+    public void readLegacyText(String path, Consumer<Optional<String>> then) {
+        Objects.requireNonNull(then, "then");
+        check(path);
+        inBackground(() -> Optional.ofNullable(folder() == null ? null : folder().read(path, MAX_TEXT_BYTES))
+            .flatMap(bytes -> decode(bytes, path, true)), then, Optional.empty());
     }
 
     @Override
@@ -96,16 +103,13 @@ final class SessionUserFiles implements UserFiles {
             throw new IllegalArgumentException("Invalid size " + maxWidth + " x " + maxHeight);
         }
         inBackground(() -> {
-            Path file = folder() == null ? null : folder().regularFile(path, MAX_MEDIA_BYTES);
-            if (file == null) {
-                return Optional.empty();
+            // One opening (links refused, bounded): the headers checked and the pixels decoded from the same bytes.
+            byte[] bytes = folder() == null ? null : folder().read(path, MAX_MEDIA_BYTES);
+            if (bytes == null) {
+                return Optional.<Image>empty();
             }
-            try {
-                return Optional.ofNullable(UserImageLibrary.decodeFitting(file.toUri().toURL(), maxWidth, maxHeight));
-            } catch (MalformedURLException e) {
-                return Optional.empty();
-            }
-        }, then);
+            return Optional.ofNullable(UserImageLibrary.decodeFitting(bytes, lastName(path), maxWidth, maxHeight));
+        }, then, Optional.empty());
     }
 
     @Override
@@ -114,19 +118,42 @@ final class SessionUserFiles implements UserFiles {
         check(path);
         UserFolders.requireExtension(path, SOUND_EXTENSIONS);
         inBackground(() -> {
-            Path file = folder() == null ? null : folder().regularFile(path, MAX_MEDIA_BYTES);
-            if (file == null) {
+            Path file = folder() == null ? null : folder().regularFile(path, MAX_SOUND_BYTES);
+            Object before = file == null ? null : stamp(file);
+            if (before == null) {
                 return Optional.<AudioClip>empty();
             }
+            AudioClip clip;
             try {
                 // Loads and decodes the whole sound: in the background, never on the JavaFX thread.
-                return Optional.of(new AudioClip(file.toUri().toString()));
+                clip = new AudioClip(file.toUri().toString());
             } catch (RuntimeException e) {
                 // Unsupported format, no codec (Linux without libav): the game goes on without this sound.
-                log.warn("User sound {} not loaded: {}", file.getFileName(), e.getMessage());
+                log.warn("User sound {} not loaded: {}", file.getFileName(), e.getClass().getSimpleName());
                 return Optional.<AudioClip>empty();
             }
-        }, clip -> then.accept(clip.map(this::handOver)));
+            // AudioClip opens the file itself: checked again, the same file (no link put in meanwhile, same size).
+            Path again = folder().regularFile(path, MAX_SOUND_BYTES);
+            if (again == null || !before.equals(stamp(again))) {
+                log.warn("User sound {} ignored: changed while it was loaded", file.getFileName());
+                return Optional.<AudioClip>empty();
+            }
+            return Optional.of(clip);
+        }, (Optional<AudioClip> clip) -> then.accept(clip.map(this::handOver)), Optional.<AudioClip>empty());
+    }
+
+    /** Identity of a regular file (key, size, modification time), links not followed; null when unreadable. */
+    private static Object stamp(Path file) {
+        try {
+            java.nio.file.attribute.BasicFileAttributes attributes = java.nio.file.Files.readAttributes(file,
+                java.nio.file.attribute.BasicFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isRegularFile()) {
+                return null;
+            }
+            return List.of(String.valueOf(attributes.fileKey()), attributes.size(), attributes.lastModifiedTime());
+        } catch (java.io.IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** The folder, looked up once; background thread only (the single worker of the session). */
@@ -157,7 +184,7 @@ final class SessionUserFiles implements UserFiles {
         };
     }
 
-    private static Optional<String> decode(byte[] bytes, String path) {
+    private static Optional<String> decode(byte[] bytes, String path, boolean windowsFallback) {
         try {
             String text = StandardCharsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -166,6 +193,10 @@ final class SessionUserFiles implements UserFiles {
             // A byte-order mark written by some editors (Windows Notepad) is not part of the text.
             return Optional.of(text.startsWith("\uFEFF") ? text.substring(1) : text);
         } catch (CharacterCodingException e) {
+            if (windowsFallback) {
+                log.info("User file {} is not UTF-8: read as Windows-1252", lastName(path));
+                return Optional.of(new String(bytes, java.nio.charset.Charset.forName("windows-1252")));
+            }
             log.warn("User file {} ignored: not UTF-8 text", lastName(path));
             return Optional.empty();
         }
@@ -181,21 +212,26 @@ final class SessionUserFiles implements UserFiles {
         UserFolders.checkPath(path);
     }
 
-    /** Runs {@code work} in the background; its result goes to {@code then} on the JavaFX thread if the game is on. */
-    private <T> void inBackground(Supplier<T> work, Consumer<T> then) {
+    /**
+     * Runs {@code work} in the background; its result goes to {@code then} on the JavaFX thread if the game is on.
+     * An unexpected failure of {@code work} gives {@code failed}: the game is always answered (only a failure of the
+     * virtual machine itself is not caught).
+     */
+    private <T> void inBackground(Supplier<T> work, Consumer<T> then, T failed) {
         try {
             worker.get().execute(() -> {
                 T result;
                 try {
                     result = work.get();
-                } catch (RuntimeException e) {
-                    log.warn("User file not read: {}", e.getMessage());
-                    return;
+                } catch (RuntimeException | LinkageError | AssertionError e) {
+                    log.warn("User file not read: {}", e.getClass().getSimpleName());
+                    result = failed;
                 }
+                T delivered = result;
                 Platform.runLater(() -> {
                     if (open.getAsBoolean()) {
                         try {
-                            then.accept(result);
+                            then.accept(delivered);
                         } catch (RuntimeException e) {
                             log.error("Error in the game while receiving a user file", e);
                         }

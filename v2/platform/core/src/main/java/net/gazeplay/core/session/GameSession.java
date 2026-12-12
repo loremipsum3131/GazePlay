@@ -423,12 +423,13 @@ public final class GameSession implements GameContext, AutoCloseable {
         return () -> {
             try {
                 return store.loadV1Folder(setting).get(V1_FOLDER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                    .filter(net.gazeplay.core.files.UserFolders::isFolder)
                     .map(net.gazeplay.core.files.UserFolders::at).orElse(null);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return null;
             } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
-                log.warn("v1 folder {} not read: {}", setting, e.getMessage());
+                log.warn("v1 folder {} not read: {}", setting, e.getClass().getSimpleName());
                 return null;
             }
         };

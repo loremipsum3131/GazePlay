@@ -13,7 +13,8 @@ import java.util.Locale;
  * before anything is read, written, created or deleted there. The GazePlay folder itself may be a link (a home
  * folder moved to another disk); what lies below it may not.
  * <p>
- * Blocking I/O: never on the JavaFX thread.
+ * Blocking I/O: never on the JavaFX thread. The messages of its exceptions name files, never a full path (paths name
+ * the user and may be logged).
  */
 public final class ConfinedPaths {
 
@@ -32,7 +33,7 @@ public final class ConfinedPaths {
         Path folder = root.toAbsolutePath().normalize();
         Path target = path.toAbsolutePath().normalize();
         if (!target.startsWith(folder)) {
-            throw new IOException("Outside " + folder + ": " + path);
+            throw new IOException("Outside its folder: " + path.getFileName());
         }
         Path deepest = null;
         for (Path part = target; part != null && part.startsWith(folder) && !part.equals(folder);
@@ -44,7 +45,7 @@ public final class ConfinedPaths {
                 continue;
             }
             if (attributes.isSymbolicLink()) {
-                throw new IOException("Link in a path of " + folder + ": " + part);
+                throw new IOException("Link in the path of " + target.getFileName() + ": " + part.getFileName());
             }
             if (deepest == null) {
                 deepest = part;
@@ -58,7 +59,7 @@ public final class ConfinedPaths {
         // Case-insensitive file systems (Windows, macOS) give the real case of every name.
         if (!real.equals(expected) && !real.toString().toLowerCase(Locale.ROOT)
             .equals(expected.toString().toLowerCase(Locale.ROOT))) {
-            throw new IOException("Outside " + folder + " once links are resolved: " + path);
+            throw new IOException("Outside its folder once links are resolved: " + path.getFileName());
         }
     }
 

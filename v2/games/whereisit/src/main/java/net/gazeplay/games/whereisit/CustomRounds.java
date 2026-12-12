@@ -67,22 +67,36 @@ final class CustomRounds implements RoundSource {
             int card = index;
             // Decoded at the size shown: the card, or the whole screen for the card to find (it grows at the end).
             double scale = card == round.winner() ? grid.zoom() : 1;
-            files.image(round.pictures().get(card), grid.cardWidth() * scale, grid.cardHeight() * scale, image -> {
-                pictures[card] = image.orElse(null);
-                done.run();
-            });
+            request(done, () -> files.image(round.pictures().get(card), grid.cardWidth() * scale,
+                grid.cardHeight() * scale, image -> always(done, () -> pictures[card] = image.orElse(null))));
         }
         for (int index = 0; index < pictograms.length; index++) {
             int pictogram = index;
-            files.image(round.pictograms().get(pictogram), PICTOGRAM_SIZE, PICTOGRAM_SIZE, image -> {
-                pictograms[pictogram] = image.orElse(null);
-                done.run();
-            });
+            request(done, () -> files.image(round.pictograms().get(pictogram), PICTOGRAM_SIZE, PICTOGRAM_SIZE,
+                image -> always(done, () -> pictograms[pictogram] = image.orElse(null))));
         }
-        sound(round.sound(), found -> {
-            sound.value = found;
+        request(done, () -> sound(round.sound(), found -> always(done, () -> sound.value = found)));
+    }
+
+    /**
+     * Asks for a file; when the request itself fails (a name the SDK refuses), counts it as answered with nothing, so
+     * that the round is never left waiting.
+     */
+    private static void request(Runnable done, Runnable ask) {
+        try {
+            ask.run();
+        } catch (IllegalArgumentException e) {
             done.run();
-        });
+        }
+    }
+
+    /** Handles an answer, then counts it, even if handling it failed. */
+    private static void always(Runnable done, Runnable handle) {
+        try {
+            handle.run();
+        } finally {
+            done.run();
+        }
     }
 
     /** A value filled in by a callback (JavaFX thread). */
@@ -131,23 +145,14 @@ final class CustomRounds implements RoundSource {
             };
             for (String name : names) {
                 // A file of images/ lists nothing: left out, as v1 kept only the folders holding a picture.
-                files.list(CustomRoundPlanner.IMAGES + "/" + name, inside -> {
-                    listing.put(name, inside);
-                    done.run();
-                });
+                request(done, () -> files.list(CustomRoundPlanner.IMAGES + "/" + name,
+                    inside -> always(done, () -> listing.put(name, inside))));
             }
-            files.readText(CustomRoundPlanner.QUESTIONS, text -> {
-                questions.value = text.map(CustomQuestions::parse).orElse(CustomQuestions.NONE);
-                done.run();
-            });
-            files.list(CustomRoundPlanner.SOUNDS, found -> {
-                sounds.value = found;
-                done.run();
-            });
-            files.list(CustomRoundPlanner.PICTOGRAMS, found -> {
-                pictograms.value = found;
-                done.run();
-            });
+            // v1 read it as UTF-8; Excel saves it in Windows-1252 ("ANSI"), read as such rather than garbled.
+            files.readLegacyText(CustomRoundPlanner.QUESTIONS, text -> always(done,
+                () -> questions.value = text.map(CustomQuestions::parse).orElse(CustomQuestions.NONE)));
+            files.list(CustomRoundPlanner.SOUNDS, found -> always(done, () -> sounds.value = found));
+            files.list(CustomRoundPlanner.PICTOGRAMS, found -> always(done, () -> pictograms.value = found));
         });
     }
 }
