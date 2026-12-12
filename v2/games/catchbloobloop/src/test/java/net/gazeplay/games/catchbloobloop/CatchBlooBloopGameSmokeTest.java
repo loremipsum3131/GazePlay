@@ -727,4 +727,83 @@ class CatchBlooBloopGameSmokeTest {
         }
         assertThat(total).isLessThanOrEqualTo(420_000);
     }
+
+    /** Centre of the gaze target in its own coordinates. */
+    private static double[] localCentre(GameHarness harness) {
+        Node area = harness.find(CatchBlooBloopGameSmokeTest::isGazeArea);
+        return FxToolkit.call(() -> new double[] {area.getBoundsInLocal().getCenterX(),
+            area.getBoundsInLocal().getCenterY()});
+    }
+
+    /** Whether his box overlaps an element, whether he is drawn above the foreground, whether he hides behind one. */
+    private static boolean[] depth(GameHarness harness) {
+        MascotView view = (MascotView) harness.find(candidate -> candidate instanceof MascotView);
+        return FxToolkit.call(() -> {
+            javafx.scene.layout.Pane root = harness.context().root();
+            Node holder = view.getParent();
+            javafx.geometry.BoundingBox box = new javafx.geometry.BoundingBox(holder.getLayoutX() + 0.5,
+                holder.getLayoutY() + 0.5, view.getSize() - 1, view.getSize() - 1);
+            List<Node> elements = List.copyOf(root.lookupAll("." + Scenery.FOREGROUND_STYLE));
+            boolean overlaps = elements.stream().anyMatch(element -> root.sceneToLocal(
+                element.localToScene(element.getBoundsInLocal())).intersects(box));
+            List<Node> layers = root.getChildrenUnmodifiable();
+            boolean above = layers.indexOf(holder) > layers.indexOf(elements.getFirst().getParent());
+            Object kind = holder.getProperties().get(BlooBloopHunt.HIDEOUT_KEY);
+            boolean behind = kind instanceof net.gazeplay.games.catchbloobloop.logic.Hideouts.Kind hiding
+                && hiding.behind();
+            return new boolean[] {overlaps, above, behind};
+        });
+    }
+
+    /**
+     * A large BlooBloop on a small day screen: no normal place is clear of the elements, so he stands over one; he is
+     * then drawn in front of the foreground, never hidden by it (unless he hides behind it on purpose).
+     */
+    @Test
+    void aLargeBlooBloopOnASmallScreenIsNeverHiddenByAnElementAtANormalPlace() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.LARGE,
+            settings(true, BackgroundStyle.LIGHT, MascotPreferences.DEFAULT))) {
+            resize(harness, 1024, 768);
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            harness.waitFor(Duration.ofMillis(500));
+            int goals = 0;
+            int overlapping = 0;
+            for (int round = 0; round < 5; round++) {
+                boolean[] depth = depth(harness);
+                if (depth[0] && !depth[2]) {
+                    overlapping++;
+                    assertThat(depth[1]).as("over an element at a normal place: in front of the foreground").isTrue();
+                }
+                if (depth[2]) {
+                    assertThat(depth[1]).as("hiding behind an element").isFalse();
+                }
+                catchOnce(harness, ++goals);
+                waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
+                harness.waitFor(Duration.ofMillis(300));
+            }
+            assertThat(overlapping).as("the situation of the guardian's reserve happened").isPositive();
+        }
+    }
+
+    /**
+     * Eye-tracker mode with a mouse left still on him (pointer channel, never moving nor leaving): the still pointer
+     * never catches him, the eye tracker does.
+     */
+    @Test
+    void aStillMouseOnHimNeverStopsTheEyeTrackerFromCatchingHim() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM, FAST)) {
+            catchOnce(harness, 1);
+            waitForPhase(harness, Phase.HIDDEN, REAPPEARANCE);
+            // The mouse rests where he is about to reappear (it was there before him).
+            double[] centre = localCentre(harness);
+            harness.pointer(CatchBlooBloopGameSmokeTest::isGazeArea, GazeEventType.ENTERED, centre[0], centre[1]);
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            harness.waitFor(Duration.ofMillis(900));
+            assertThat(harness.goalsReached()).as("the still mouse alone never catches him").isEqualTo(1);
+            assertThat(gaugeShown(harness)).isFalse();
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+            assertThat(harness.goalsReached()).as("the eye tracker catches him").isEqualTo(2);
+            harness.pointer(CatchBlooBloopGameSmokeTest::isGazeArea, GazeEventType.EXITED, -20, -20);
+        }
+    }
 }

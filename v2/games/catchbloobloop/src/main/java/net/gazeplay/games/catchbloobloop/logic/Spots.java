@@ -108,7 +108,7 @@ public final class Spots {
         if (farthestClear != null) {
             return farthestClear;
         }
-        // No room clear of the foreground: in front of it (he is drawn behind it, his target stays reachable).
+        // No room clear of the foreground: over an element (the game then draws him in front of the foreground).
         return farthestBesideMenu != null ? farthestBesideMenu : new Spot(minX, maxY);
     }
 

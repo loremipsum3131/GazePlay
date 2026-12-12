@@ -60,6 +60,8 @@ final class BlooBloopHunt {
     static final String GHOST_STYLE = "catchbloobloop-ghost";
     /** Property of the holder giving the current {@link CatchCycle.Phase} (tests). */
     static final String PHASE_KEY = "catchbloobloop.phase";
+    /** Property of the holder telling whether he is drawn in front of the foreground at his place (tests). */
+    static final String FRONT_KEY = "catchbloobloop.front";
     /** Property of the holder asking for a hiding place behind a foreground element next time (tests only). */
     static final String FORCE_BEHIND_KEY = "catchbloobloop.forceBehind";
     /** Property of the holder giving the {@link Hideouts.Kind} of the current hiding place, absent otherwise. */
@@ -131,6 +133,8 @@ final class BlooBloopHunt {
     private Spots.Spot place;
     private Hideouts.Hideout hideout;
     private Group foreground;
+    /** In front of the foreground at his current place (no place clear of the elements was found). */
+    private boolean frontOfForeground;
     private boolean profileHalo;
     private double ghostDx;
     private double ghostDy;
@@ -184,6 +188,7 @@ final class BlooBloopHunt {
         mood = Moods.next(context.random(), null);
         mascot.setEmotion(mood);
         moveTo(Spots.next(context.random(), width, height, extent(), null, menu(), Scenery.covers(context)));
+        updateDepth();
         setPhase();
         step.setDuration(FIRST_APPEARANCE);
         step.setOnFinished(event -> appear());
@@ -543,7 +548,7 @@ final class BlooBloopHunt {
         Hideouts.Box box = new Hideouts.Box(left, top, target.getWidth(), target.getHeight());
         return left >= -0.5 && top >= -0.5 && left + target.getWidth() <= width + 0.5
             && top + target.getHeight() <= height + 0.5
-            && Scenery.covers(context).stream().noneMatch(cover -> cover.intersects(box));
+            && (frontOfForeground || Scenery.covers(context).stream().noneMatch(cover -> cover.intersects(box)));
     }
 
     /** A new normal place in the area as it is now (out of any hiding place). */
@@ -552,6 +557,7 @@ final class BlooBloopHunt {
         setTarget(new Hideouts.Box(0, 0, side, side));
         moveTo(Spots.next(context.random(), context.widthProperty().get(), context.heightProperty().get(), extent(),
             place, menu(), Scenery.covers(context)));
+        updateDepth();
         restDrawing();
     }
 
@@ -721,7 +727,7 @@ final class BlooBloopHunt {
     }
 
     private void endFrisk() {
-        inFront(false);
+        updateDepth();
         restDrawing();
         mascot.stopAnimations();
         mood = Moods.next(context.random(), mood);
@@ -788,6 +794,7 @@ final class BlooBloopHunt {
             boolean amazed = flightDue && mood != Emotion.AMAZED;
             mood = amazed ? Emotion.AMAZED : Moods.next(context.random(), mood);
         }
+        updateDepth();
         // At rest (full size, leaning if hiding) before the next appearance: the target is already where he will be.
         restDrawing();
         mascot.setEmotion(mood);
@@ -846,7 +853,19 @@ final class BlooBloopHunt {
         mascot.setBackdrop(Scenery.backdropAt(context, centreY));
     }
 
-    /** BlooBloop in front of the foreground (flying), or behind it (everywhere else: he can hide behind it). */
+    /**
+     * Behind the foreground (he can hide behind it), unless a normal place could only be found over an element
+     * (small area, large BlooBloop): then in front of it, so that he is seen whole; back behind it at the next place
+     * clear of the elements.
+     */
+    private void updateDepth() {
+        Hideouts.Box box = new Hideouts.Box(holder.getLayoutX(), holder.getLayoutY(), side, side);
+        frontOfForeground = hideout == null && Scenery.covers(context).stream().anyMatch(box::intersects);
+        inFront(frontOfForeground);
+        holder.getProperties().put(FRONT_KEY, frontOfForeground);
+    }
+
+    /** BlooBloop in front of the foreground (flying, or no clear place), or behind it (he can hide behind it). */
     private void inFront(boolean front) {
         var children = context.root().getChildren();
         children.remove(holder);
