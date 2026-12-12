@@ -22,9 +22,20 @@ public final class PuzzleBoard {
 
     /**
      * v1 {@code createCards}: the empty square takes a random cell, then tiles 1 to 8 each take a random remaining
-     * cell. As in v1, half of the deals cannot be solved.
+     * cell. Unlike v1, where half of the deals could not be solved, a deal that cannot be solved, or that is already
+     * solved, is drawn again: every puzzle can be finished (decision of 2026-12-12).
      */
     public static PuzzleBoard deal(RandomGenerator random) {
+        while (true) {
+            PuzzleBoard board = draw(random);
+            if (board.solvable() && !board.solved()) {
+                return board;
+            }
+        }
+    }
+
+    /** One v1 draw: the empty square first, then tiles 1 to 8, each in a random free cell. */
+    private static PuzzleBoard draw(RandomGenerator random) {
         PuzzleBoard board = new PuzzleBoard();
         List<Integer> free = new ArrayList<>();
         for (int cell = 0; cell < SIZE * SIZE; cell++) {
@@ -69,6 +80,29 @@ public final class PuzzleBoard {
         int here = cell(tile);
         cells[tile - 1] = cell(EMPTY);
         cells[EMPTY - 1] = here;
+    }
+
+    /**
+     * Whether the tiles can be slid back into their cells. A move swaps the empty square with a neighbour: it changes
+     * the parity of the arrangement and of the empty square's distance to its own cell (the last one) together, so
+     * the puzzle can be solved exactly when both parities are equal.
+     */
+    public boolean solvable() {
+        int[] tileInCell = new int[SIZE * SIZE];
+        for (int tile = 1; tile <= EMPTY; tile++) {
+            tileInCell[cell(tile)] = tile;
+        }
+        int inversions = 0;
+        for (int i = 0; i < tileInCell.length; i++) {
+            for (int j = i + 1; j < tileInCell.length; j++) {
+                if (tileInCell[i] > tileInCell[j]) {
+                    inversions++;
+                }
+            }
+        }
+        int empty = cell(EMPTY);
+        int distance = (SIZE - 1 - empty / SIZE) + (SIZE - 1 - empty % SIZE);
+        return inversions % 2 == distance % 2;
     }
 
     /** v1 {@code isGameOver}: every tile, the empty square included, is in its cell. */

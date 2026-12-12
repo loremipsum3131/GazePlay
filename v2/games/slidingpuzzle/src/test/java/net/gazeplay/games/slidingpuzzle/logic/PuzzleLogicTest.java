@@ -25,6 +25,28 @@ class PuzzleLogicTest {
     }
 
     @Test
+    void everyDealCanBeSolvedAndIsNotSolvedYet() {
+        RandomGenerator random = RandomGenerator.of("L64X128MixRandom");
+        for (int i = 0; i < 200; i++) {
+            PuzzleBoard board = PuzzleBoard.deal(random);
+            assertThat(board.solvable()).isTrue();
+            assertThat(board.solved()).isFalse();
+        }
+    }
+
+    @Test
+    void solvabilityFollowsTheParityRule() {
+        // Solved board, then the empty square moved twice: solvable.
+        PuzzleBoard solved = PuzzleBoard.of(0, 1, 2, 3, 4, 5, 6, 7, 8);
+        assertThat(solved.solvable()).isTrue();
+        solved.move(8);
+        solved.move(5);
+        assertThat(solved.solvable()).isTrue();
+        // Tiles 1 and 2 swapped, empty square in its cell: the classic impossible puzzle.
+        assertThat(PuzzleBoard.of(1, 0, 2, 3, 4, 5, 6, 7, 8).solvable()).isFalse();
+    }
+
+    @Test
     void onlyTilesNextToTheEmptySquareMove() {
         // Empty square in the middle (cell 4); tile 1 in cell 0 ... tile 4 in cell 3, tile 5 in cell 8.
         PuzzleBoard board = PuzzleBoard.of(0, 1, 2, 3, 8, 5, 6, 7, 4);
