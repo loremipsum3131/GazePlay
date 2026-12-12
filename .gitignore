@@ -29,3 +29,6 @@ __pycache__/
 
 # Read-only checkout of GazePlay 1.x (git worktree add .v1 developMain), reference for porting
 /.v1/
+
+# Local test builds (never committed)
+/dist/
