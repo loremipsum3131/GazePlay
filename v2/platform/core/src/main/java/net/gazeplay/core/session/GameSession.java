@@ -60,7 +60,14 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final SessionAudio audio;
     private final SessionCaregiver caregiver;
     private final SessionStorage storage;
+    private final SessionReport report;
     private Integer variantNumber;
+    private String variantFolder;
+    private final java.util.Map<String, SessionUserFiles> userFiles = new java.util.HashMap<>();
+    /** Reads of the user's files ({@link #userFiles}), created at the first one. */
+    private java.util.concurrent.ExecutorService userFilesWorker;
+    /** Sounds of the user's files handed to the game, stopped at the end. */
+    private final java.util.List<javafx.scene.media.AudioClip> userSounds = new java.util.ArrayList<>();
     private final Translations translations;
     private final SessionStats stats = new SessionStats();
     private final RandomGenerator random;
@@ -114,6 +121,7 @@ public final class GameSession implements GameContext, AutoCloseable {
             new MidiNotes(settings.effectsVolume()));
         this.caregiver = new SessionCaregiver(scope, root, () -> !closed);
         this.storage = new SessionStorage(descriptor.id(), () -> !closed);
+        this.report = new SessionReport(descriptor, () -> !closed);
         this.translations = BundleTranslations.forGame(loader, settings.locale(), descriptor.resourceRoots());
         this.random = new SplittableRandom(seed);
         this.filesDirectory = filesDirectory;
@@ -135,6 +143,30 @@ public final class GameSession implements GameContext, AutoCloseable {
      */
     public void setVariantNumber(int number) {
         this.variantNumber = number;
+    }
+
+    /**
+     * The user's folder chosen with the variant on the variant screen ({@link net.gazeplay.sdk.UserFolderVariant});
+     * ignored when the variant takes none. Call before {@link #start()}; without it, {@link #variantFolder()} is
+     * empty.
+     *
+     * @throws IllegalArgumentException for a name that is not a plain folder name
+     */
+    public void setVariantFolder(String folder) {
+        if (folder != null && !net.gazeplay.sdk.UserFiles.NAME_PATTERN.matcher(folder).matches()) {
+            throw new IllegalArgumentException("Invalid folder name: " + folder);
+        }
+        this.variantFolder = folder;
+    }
+
+    /** The printers of {@link net.gazeplay.sdk.Caregiver#print} (default: the system's; tests: a scripted one). */
+    public void setPrinting(Printing printing) {
+        caregiver.setPrinting(printing);
+    }
+
+    /** The reports kept in memory when no statistics are recorded in a profile (tests, game harness). */
+    public java.util.List<String> reports() {
+        return report.reports();
     }
 
     /**
@@ -198,6 +230,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         Objects.requireNonNull(statistics, "statistics");
         Objects.requireNonNull(recording, "recording");
         this.statistics = recording == StatsPolicy.Recording.NONE ? null : statistics;
+        report.recordIn(statistics, recording != StatsPolicy.Recording.NONE);
         this.recordPositions = recording.positions();
         if (recording != StatsPolicy.Recording.FULL) {
             log.info("Statistics of {}: {}", descriptor.id(), recording.value());
@@ -321,6 +354,38 @@ public final class GameSession implements GameContext, AutoCloseable {
         return variantNumber == null ? number.defaultValue() : number.clamp(variantNumber);
     }
 
+    @Override
+    public java.util.Optional<String> variantFolder() {
+        if (GameDescriptor.userFolderOf(variant) == null) {
+            throw new IllegalStateException("Variant " + variant + " of " + descriptor.id() + " takes no user folder");
+        }
+        return java.util.Optional.ofNullable(variantFolder);
+    }
+
+    @Override
+    public net.gazeplay.sdk.UserFiles userFiles(String folder) {
+        scope.ensureOpen();
+        if (folder == null || !net.gazeplay.sdk.UserFolderVariant.FOLDER_PATTERN.matcher(folder).matches()) {
+            throw new IllegalArgumentException("Invalid folder name (" + net.gazeplay.sdk.UserFolderVariant.FOLDER_PATTERN
+                + "): " + folder);
+        }
+        return userFiles.computeIfAbsent(folder, f -> new SessionUserFiles(
+            filesDirectory == null ? null : new net.gazeplay.core.files.UserFolders(filesDirectory, f),
+            settings.effectsVolume(), () -> !closed, this::userFilesWorker, userSounds));
+    }
+
+    private java.util.concurrent.ExecutorService userFilesWorker() {
+        if (userFilesWorker == null) {
+            userFilesWorker = SessionUserFiles.newWorker();
+        }
+        return userFilesWorker;
+    }
+
+    @Override
+    public net.gazeplay.sdk.Report report() {
+        return report;
+    }
+
     /** Whether the game paused the background music (tests). */
     boolean backgroundMusicPaused() {
         return audio.backgroundMusicPaused();
@@ -412,6 +477,11 @@ public final class GameSession implements GameContext, AutoCloseable {
         saveStatistics();
         audio.close();
         caregiver.close();
+        SessionUserFiles.stopAll(userSounds);
+        if (userFilesWorker != null) {
+            userFilesWorker.shutdownNow();
+        }
+        userFiles.clear();
         assets.clear();
         userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::close);
         userImages.clear();
@@ -422,6 +492,89 @@ public final class GameSession implements GameContext, AutoCloseable {
 
     private final class SessionGaze implements GazeInteractions {
 
+        /** Nodes with at least one gaze registration of the game, with their number of registrations. */
+        private final java.util.IdentityHashMap<Node, Integer> targets = new java.util.IdentityHashMap<>();
+        /** Open modal layers, oldest first. */
+        private final java.util.List<ModalLayer> modals = new java.util.ArrayList<>();
+
+        /** A layer made modal by {@link #modal}, and the targets it disabled. */
+        private static final class ModalLayer {
+            private final Node layer;
+            private final java.util.Set<Node> disabled =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+            ModalLayer(Node layer) {
+                this.layer = layer;
+            }
+
+            /**
+             * Whether the layer covers {@code node}: neither in the layer nor one of its ancestors (disabling an
+             * ancestor, such as the game area followed by the gaze, would disable the layer itself with it).
+             */
+            @SuppressWarnings("ReferenceEquality") // the very nodes of the scene graph
+            boolean covers(Node node) {
+                for (Node parent = node; parent != null; parent = parent.getParent()) {
+                    if (parent == layer) {
+                        return false;
+                    }
+                }
+                for (Node ancestor = layer.getParent(); ancestor != null; ancestor = ancestor.getParent()) {
+                    if (ancestor == node) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            /** Disables {@code node} if this layer covers it and it is enabled. */
+            void disable(Node node) {
+                if (covers(node) && !node.isDisable()) {
+                    node.setDisable(true);
+                    disabled.add(node);
+                }
+            }
+        }
+
+        @Override
+        public GazeRegistration modal(Node layer) {
+            Objects.requireNonNull(layer, "layer");
+            scope.ensureOpen();
+            ModalLayer modal = new ModalLayer(layer);
+            modals.add(modal);
+            new java.util.ArrayList<>(targets.keySet()).forEach(modal::disable);
+            Runnable[] release = new Runnable[1];
+            release[0] = () -> {
+                scope.remove(release[0]);
+                if (!modals.remove(modal)) {
+                    return;
+                }
+                for (Node node : modal.disabled) {
+                    // Still covered by another open layer: that layer enables it when it closes.
+                    java.util.Optional<ModalLayer> other = modals.stream().filter(open -> open.covers(node)).findFirst();
+                    if (other.isPresent()) {
+                        other.get().disabled.add(node);
+                    } else if (node.isDisable()) {
+                        node.setDisable(false);
+                    }
+                }
+                modal.disabled.clear();
+            };
+            scope.add(release[0]);
+            return release[0]::run;
+        }
+
+        /** A new registration on {@code node}: disabled by the open modal layers that cover it. */
+        private void track(Node node) {
+            targets.merge(node, 1, Integer::sum);
+            for (ModalLayer modal : modals) {
+                modal.disable(node);
+            }
+        }
+
+        private void untrack(Node node) {
+            targets.computeIfPresent(node, (key, count) -> count == 1 ? null : count - 1);
+        }
+
         @Override
         public DwellRegistration onDwell(Node node, Runnable action) {
             return onDwell(node, DwellSpec.of(settings.fixationLength()), action);
@@ -431,7 +584,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         public DwellRegistration onDwell(Node node, DwellSpec spec, Runnable action) {
             scope.ensureOpen();
             DwellRegistration registration = gazeService.registerDwell(node, spec, action);
-            Runnable release = scope(registration);
+            Runnable release = scope(node, registration);
             return new DwellRegistration() {
                 @Override
                 public javafx.beans.property.ReadOnlyDoubleProperty progressProperty() {
@@ -449,7 +602,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         public GazeRegistration onGaze(Node node, NodeGazeHandler handler) {
             scope.ensureOpen();
             GazeRegistration registration = gazeService.register(node, handler);
-            Runnable release = scope(registration);
+            Runnable release = scope(node, registration);
             return release::run;
         }
 
@@ -457,7 +610,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         public GazeRegistration onGaze(Node node, net.gazeplay.sdk.ChannelGazeHandler handler) {
             scope.ensureOpen();
             GazeRegistration registration = gazeService.register(node, handler);
-            Runnable release = scope(registration);
+            Runnable release = scope(node, registration);
             return release::run;
         }
 
@@ -465,11 +618,17 @@ public final class GameSession implements GameContext, AutoCloseable {
          * Registers the registration in the scope and returns what closing it does: close it and leave the scope,
          * so that a game registering a new target per round does not make the scope grow for the whole game.
          */
-        private Runnable scope(GazeRegistration registration) {
+        private Runnable scope(Node node, GazeRegistration registration) {
+            track(node);
+            boolean[] released = new boolean[1];
             Runnable[] release = new Runnable[1];
             release[0] = () -> {
                 scope.remove(release[0]);
                 registration.close();
+                if (!released[0]) {
+                    released[0] = true;
+                    untrack(node);
+                }
             };
             scope.add(release[0]);
             return release[0];

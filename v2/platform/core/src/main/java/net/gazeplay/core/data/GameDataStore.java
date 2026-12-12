@@ -1,6 +1,10 @@
 package net.gazeplay.core.data;
 
+import javafx.scene.image.Image;
 import net.gazeplay.core.files.ConfinedPaths;
+import net.gazeplay.core.media.PngImages;
+import net.gazeplay.core.media.UserImageLibrary;
+import net.gazeplay.core.settings.LegacySettingsReader;
 import net.gazeplay.sdk.GameDescriptor;
 import net.gazeplay.sdk.GameStorage;
 import org.slf4j.Logger;
@@ -15,11 +19,15 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -30,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Data the games keep for one profile (ADR-0014): {@code <profile>/data/<game id>/<key>.txt}, UTF-8 text written
- * atomically, the folder where v1 kept the user data of its games ({@code GazePlayDirectories.getUserDataFolder}:
+ * atomically, and {@code <key>.png} pictures, the folder where v1 kept the user data of its games ({@code GazePlayDirectories.getUserDataFolder}:
  * {@code ~/GazePlay/data} for the default profile, {@code ~/GazePlay/profiles/<name>/data} otherwise). Also reads,
  * without ever writing them, the files v1 games kept in the profile's statistics folder (high scores).
  * <p>
@@ -46,6 +54,13 @@ public final class GameDataStore implements AutoCloseable {
     static final long MAX_FILE_BYTES = 4L * GameStorage.MAX_CHARS;
     static final String DATA_FOLDER = "data";
     static final String STATISTICS_FOLDER = "statistics";
+    static final String SETTINGS_FILE = "GazePlay.properties";
+    static final String TEXT_SUFFIX = ".txt";
+    static final String IMAGE_SUFFIX = ".png";
+    /** Extensions of the pictures read. */
+    static final List<String> IMAGE_EXTENSIONS = List.of("png", "jpg", "jpeg", "gif", "bmp");
+    /** A settings file larger than this is not read for a picture. */
+    private static final long MAX_SETTINGS_BYTES = 1024L * 1024;
     private static final long CLOSE_TIMEOUT_SECONDS = 10;
 
     private final Path profile;
@@ -93,8 +108,143 @@ public final class GameDataStore implements AutoCloseable {
         return submit(() -> read(file));
     }
 
+    /**
+     * Replaces the picture of game {@code gameId} under {@code key}, {@code <profile>/data/<gameId>/<key>.png},
+     * atomically; failures are logged.
+     */
+    public CompletableFuture<Void> saveImage(String gameId, String key, PngImages.Pixels pixels) {
+        Path file = dataFile(gameId, key, IMAGE_SUFFIX);
+        Objects.requireNonNull(pixels, "pixels");
+        CompletableFuture<Void> done = submit(() -> {
+            prepareWrite(file);
+            PngImages.writeAtomically(pixels, file);
+            return null;
+        });
+        return done.whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                log.error("Cannot save the picture {} of game {}", key, gameId, failure);
+            }
+        });
+    }
+
+    /** The picture of game {@code gameId} under {@code key}, decoded to fit; empty when none or unusable. */
+    public CompletableFuture<Optional<Image>> loadImage(String gameId, String key, double maxWidth,
+                                                        double maxHeight) {
+        Path file = dataFile(gameId, key, IMAGE_SUFFIX);
+        checkSize(maxWidth, maxHeight);
+        return submit(() -> readImage(profile, file, maxWidth, maxHeight));
+    }
+
+    /**
+     * The picture a v1 setting of the profile ({@code GazePlay.properties}) points to, read only, used only when it
+     * lies in the profile's data folder (links refused); empty otherwise.
+     */
+    public CompletableFuture<Optional<Image>> loadV1Image(String settingKey, double maxWidth, double maxHeight) {
+        Objects.requireNonNull(settingKey, "settingKey");
+        if (!GameStorage.V1_SETTING_PATTERN.matcher(settingKey).matches()) {
+            throw new IllegalArgumentException("Invalid v1 setting (" + GameStorage.V1_SETTING_PATTERN + "): "
+                + settingKey);
+        }
+        checkSize(maxWidth, maxHeight);
+        return submit(() -> v1ImageFile(settingKey)
+            .flatMap(found -> readImage(found.root(), found.file(), maxWidth, maxHeight)));
+    }
+
+    /** A file of the profile's data folder and the folder it is confined to. */
+    private record Confined(Path root, Path file) {
+    }
+
+    /**
+     * The file named by the v1 setting {@code settingKey}, when it is an absolute path in the profile's data folder
+     * (as seen from the profile folder, or from its real folder when the profile folder is a link). The path is never
+     * logged: it names the user.
+     */
+    private Optional<Confined> v1ImageFile(String settingKey) {
+        Path settings = profile.resolve(SETTINGS_FILE);
+        try {
+            ConfinedPaths.requireNoLinkBelow(profile, settings);
+            if (!Files.isRegularFile(settings, LinkOption.NOFOLLOW_LINKS)
+                || Files.size(settings) > MAX_SETTINGS_BYTES) {
+                return Optional.empty();
+            }
+        } catch (IOException e) {
+            log.warn("Settings of the profile not read for {}: {}", settingKey, e.getMessage());
+            return Optional.empty();
+        }
+        String value = LegacySettingsReader.load(settings).getProperty(settingKey);
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+        Path file;
+        try {
+            file = Path.of(value.strip());
+        } catch (InvalidPathException e) {
+            log.info("v1 setting {} ignored: not a path", settingKey);
+            return Optional.empty();
+        }
+        if (!file.isAbsolute()) {
+            // v1 default: a resource of the 1.x (data/colors/images/...), not a file of the user.
+            return Optional.empty();
+        }
+        Path normalized = file.normalize();
+        List<Path> roots = new ArrayList<>(List.of(profile));
+        try {
+            roots.add(profile.toRealPath());
+        } catch (IOException e) {
+            log.debug("Profile folder not resolved: {}", e.getMessage());
+        }
+        for (Path root : roots) {
+            Path data = root.resolve(DATA_FOLDER);
+            if (normalized.startsWith(data) && !normalized.equals(data)) {
+                return Optional.of(new Confined(root, normalized));
+            }
+        }
+        log.warn("v1 setting {} ignored: its picture is not in the profile's data folder", settingKey);
+        return Optional.empty();
+    }
+
+    /** A picture of {@code root}, decoded to fit; empty (logged with its name) when it cannot be used. */
+    private static Optional<Image> readImage(Path root, Path file, double maxWidth, double maxHeight) {
+        String name = String.valueOf(file.getFileName());
+        try {
+            ConfinedPaths.requireNoLinkBelow(root, file);
+            BasicFileAttributes attributes;
+            try {
+                attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            } catch (NoSuchFileException e) {
+                return Optional.empty();
+            }
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (!attributes.isRegularFile()
+                || IMAGE_EXTENSIONS.stream().noneMatch(extension -> lower.endsWith("." + extension))) {
+                log.warn("Picture {} ignored: not a regular PNG, JPEG, GIF or BMP file", name);
+                return Optional.empty();
+            }
+            if (attributes.size() > GameStorage.MAX_IMAGE_BYTES) {
+                log.warn("Picture {} ignored: {} bytes, more than {}", name, attributes.size(),
+                    GameStorage.MAX_IMAGE_BYTES);
+                return Optional.empty();
+            }
+            return Optional.ofNullable(UserImageLibrary.decodeFitting(file.toUri().toURL(), maxWidth, maxHeight));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Picture {} not read: {}", name, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private static void checkSize(double maxWidth, double maxHeight) {
+        if (!(maxWidth > 0) || !(maxHeight > 0) || Double.isInfinite(maxWidth) || Double.isInfinite(maxHeight)) {
+            throw new IllegalArgumentException("Invalid size " + maxWidth + " x " + maxHeight);
+        }
+    }
+
     /** {@code <profile>/data/<gameId>/<key>.txt}, after checking the names. */
     Path dataFile(String gameId, String key) {
+        return dataFile(gameId, key, TEXT_SUFFIX);
+    }
+
+    /** {@code <profile>/data/<gameId>/<key><suffix>}, after checking the names. */
+    Path dataFile(String gameId, String key, String suffix) {
         Objects.requireNonNull(gameId, "gameId");
         Objects.requireNonNull(key, "key");
         if (!GameDescriptor.ID_PATTERN.matcher(gameId).matches()) {
@@ -103,7 +253,7 @@ public final class GameDataStore implements AutoCloseable {
         if (!GameStorage.KEY_PATTERN.matcher(key).matches()) {
             throw new IllegalArgumentException("Invalid key (" + GameStorage.KEY_PATTERN + "): " + key);
         }
-        return profile.resolve(DATA_FOLDER).resolve(gameId).resolve(key + ".txt");
+        return profile.resolve(DATA_FOLDER).resolve(gameId).resolve(key + suffix);
     }
 
     private static void checkV1Name(String name) {
@@ -172,17 +322,22 @@ public final class GameDataStore implements AutoCloseable {
         }
     }
 
-    /** Writes {@code text} to a temporary file of the same folder, then moves it over {@code file}. */
-    private void write(Path file, String text) throws IOException {
-        Path folder = file.getParent();
+    /** Creates the folder of {@code file}, confined, and checks that {@code file} may be replaced. */
+    private void prepareWrite(Path file) throws IOException {
         ConfinedPaths.requireNoLinkBelow(profile, file);
-        Files.createDirectories(folder);
+        Files.createDirectories(file.getParent());
         // Checked again once created: a link put there meanwhile is never written through.
         ConfinedPaths.requireNoLinkBelow(profile, file);
         if (Files.isSymbolicLink(file) || (Files.exists(file, LinkOption.NOFOLLOW_LINKS)
             && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))) {
             throw new IOException("Not a regular file: " + file.getFileName());
         }
+    }
+
+    /** Writes {@code text} to a temporary file of the same folder, then moves it over {@code file}. */
+    private void write(Path file, String text) throws IOException {
+        Path folder = file.getParent();
+        prepareWrite(file);
         Path temporary = Files.createTempFile(folder, ".data-", ".tmp");
         try {
             try (Writer out = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {

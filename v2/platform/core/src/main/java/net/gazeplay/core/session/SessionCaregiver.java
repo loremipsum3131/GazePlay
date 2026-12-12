@@ -7,6 +7,7 @@ import javafx.scene.image.Image;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Window;
+import net.gazeplay.core.media.PngImages;
 import net.gazeplay.core.media.UserImageLibrary;
 import net.gazeplay.sdk.Caregiver;
 import org.slf4j.Logger;
@@ -18,6 +19,7 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
@@ -47,6 +49,9 @@ final class SessionCaregiver implements Caregiver {
     /** True while an {@link #onClick} action runs: file dialogs open only then. */
     private boolean inClick;
     private ExecutorService reader;
+    /** Writes and prints: never interrupted (a picture the caregiver saves is written whole). */
+    private ExecutorService writer;
+    private Printing printing = Printing.SYSTEM;
 
     SessionCaregiver(DefaultGameScope scope, Node root, java.util.function.BooleanSupplier open) {
         this.scope = scope;
@@ -187,10 +192,171 @@ final class SessionCaregiver implements Caregiver {
         }
     }
 
-    /** Stops the background reads; their results are dropped. */
+    @Override
+    public void saveImage(String title, String suggestedName, Image image, Consumer<Boolean> onDone) {
+        Objects.requireNonNull(title, "title");
+        Objects.requireNonNull(onDone, "onDone");
+        if (suggestedName == null || !SUGGESTED_NAME_PATTERN.matcher(suggestedName).matches()) {
+            throw new IllegalArgumentException("Invalid suggested name (" + SUGGESTED_NAME_PATTERN + "): "
+                + suggestedName);
+        }
+        requireClick();
+        // Copied now: the game may go on drawing while the dialog is open and the file is written.
+        PngImages.Pixels pixels = PngImages.copy(image, MAX_IMAGE_PIXELS);
+        String offered = suggestedName.toLowerCase(Locale.ROOT).endsWith(".png") ? suggestedName
+            : suggestedName + ".png";
+        Optional<Path> chosen = fileChoice.chooseSave(owner(), title, offered, "PNG", "png");
+        if (chosen.isEmpty()) {
+            deliverLater(false, onDone);
+            return;
+        }
+        // Exactly where the caregiver chose: never another name nor another folder.
+        Path target = chosen.get().toAbsolutePath().normalize();
+        inWriter(() -> {
+            try {
+                PngImages.writeAtomically(pixels, target);
+                log.info("Picture saved as {}", target.getFileName());
+                return true;
+            } catch (IOException | RuntimeException e) {
+                log.warn("Picture not saved as {}: {}", target.getFileName(), e.getMessage());
+                return false;
+            }
+        }, onDone);
+    }
+
+    @Override
+    public void print(Image image, Consumer<Boolean> onDone) {
+        Objects.requireNonNull(onDone, "onDone");
+        requireClick();
+        // Checked now (size, loaded); the printer gets a copy, never the game's picture being drawn.
+        Image copy = PngImages.copy(image, MAX_IMAGE_PIXELS).toImage();
+        startPrinting(copy, onDone);
+    }
+
+    @Override
+    public void print(Node node, Consumer<Boolean> onDone) {
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(onDone, "onDone");
+        requireClick();
+        javafx.geometry.Bounds bounds = node.getBoundsInParent();
+        if (Math.ceil(bounds.getWidth()) * Math.ceil(bounds.getHeight()) > MAX_IMAGE_PIXELS) {
+            throw new IllegalArgumentException("Node larger than " + MAX_IMAGE_PIXELS + " pixels");
+        }
+        javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
+        parameters.setFill(javafx.scene.paint.Color.WHITE);
+        startPrinting(node.snapshot(parameters, null), onDone);
+    }
+
+    /** Looks for the printer in the background, asks the caregiver (JavaFX thread), prints in the background. */
+    private void startPrinting(Image image, Consumer<Boolean> onDone) {
+        Printing printer = printing;
+        Window owner = owner();
+        inWriter(() -> {
+            Optional<Printing.Job> job;
+            try {
+                job = printer.createJob();
+            } catch (RuntimeException e) {
+                log.warn("No printer: {}", e.getMessage());
+                job = Optional.empty();
+            }
+            if (job.isEmpty()) {
+                log.info("Nothing printed: no printer");
+                deliverLater(false, onDone);
+                return null;
+            }
+            Printing.Job printing = job.get();
+            Platform.runLater(() -> askAndPrint(printing, owner, image, onDone));
+            return null;
+        }, ignored -> { });
+    }
+
+    private void askAndPrint(Printing.Job job, Window owner, Image image, Consumer<Boolean> onDone) {
+        boolean confirmed;
+        try {
+            confirmed = open.getAsBoolean() && job.showDialog(owner);
+        } catch (RuntimeException e) {
+            log.warn("Print dialog failed: {}", e.getMessage());
+            confirmed = false;
+        }
+        if (!confirmed) {
+            job.cancel();
+            log.info("Nothing printed: cancelled");
+            deliverLater(false, onDone);
+            return;
+        }
+        // Confirmed by the caregiver: printed even if the game ends meanwhile (only the answer is dropped).
+        inWriter(() -> {
+            try {
+                return job.print(image);
+            } catch (RuntimeException e) {
+                log.warn("Printing failed: {}", e.getMessage());
+                return false;
+            }
+        }, onDone);
+    }
+
+    /** Dialogs open only from a click of the caregiver. */
+    private void requireClick() {
+        scope.ensureOpen();
+        if (!inClick) {
+            throw new IllegalStateException("A dialog opens only from a Caregiver.onClick action: "
+                + "a dialog opened by gaze could not be closed by gaze");
+        }
+    }
+
+    private Window owner() {
+        return root.getScene() == null ? null : root.getScene().getWindow();
+    }
+
+    /** The printers (default: the system's; tests: a scripted printer). */
+    void setPrinting(Printing printing) {
+        this.printing = Objects.requireNonNull(printing, "printing");
+    }
+
+    /** Hands {@code value} to {@code then} on the JavaFX thread, later, while the game is on. */
+    private <T> void deliverLater(T value, Consumer<T> then) {
+        Platform.runLater(() -> {
+            if (open.getAsBoolean()) {
+                try {
+                    then.accept(value);
+                } catch (RuntimeException e) {
+                    log.error("Error in the game while receiving the outcome of a caregiver action", e);
+                }
+            }
+        });
+    }
+
+    /**
+     * Runs {@code work} on the writing thread: writes and prints the caregiver asked for complete even if the game
+     * ends meanwhile ({@link #close()} does not interrupt them); a non-null result goes to {@code then}.
+     */
+    private <T> void inWriter(java.util.function.Supplier<T> work, Consumer<T> then) {
+        if (writer == null) {
+            writer = Executors.newSingleThreadExecutor(task -> {
+                Thread thread = new Thread(task, "gazeplay-caregiver-output");
+                thread.setDaemon(true);
+                return thread;
+            });
+        }
+        try {
+            writer.execute(() -> {
+                T result = work.get();
+                if (result != null) {
+                    deliverLater(result, then);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            log.debug("Caregiver action ignored: the game has ended");
+        }
+    }
+
+    /** Stops the background reads (their results are dropped); lets the writes and prints already asked for end. */
     void close() {
         if (reader != null) {
             reader.shutdownNow();
+        }
+        if (writer != null) {
+            writer.shutdown();
         }
     }
 }

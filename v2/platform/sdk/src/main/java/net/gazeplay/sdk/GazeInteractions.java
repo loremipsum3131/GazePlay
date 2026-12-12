@@ -28,4 +28,32 @@ public interface GazeInteractions {
      * targets receive are exactly those of {@code onGaze(node, handler)}.
      */
     GazeRegistration onGaze(Node node, ChannelGazeHandler handler);
+
+    /**
+     * Makes {@code layer} modal for the gaze until the returned registration is closed (or the game ends): every gaze
+     * target of the game outside {@code layer} and not one of its ancestors (registered with this object, before or
+     * during the modal period) is disabled ({@link Node#setDisable}), so that neither the eye tracker nor the pointer
+     * selects anything behind it, and enabled again when the registration is closed if it is still disabled; when
+     * another open modal layer still covers it, closing that layer enables it. A target already disabled when the
+     * layer opens stays disabled.
+     * <p>
+     * Rules for the game: while the layer is open, do not change the {@code disable} flag of the targets it covers
+     * (a target the game disables meanwhile is enabled again when the layer closes): change it after closing the
+     * layer. Put the layer's targets in the layer <em>before</em> calling this (whether a target is covered is decided
+     * when the layer opens or when the target is registered). A nested layer must descend from the previous one: a
+     * sibling layer would see the targets of the first one disabled.
+     * <p>
+     * For an overlay built inside {@link GameContext#root()} (v1 colors: the custom colour dialog, a second window in
+     * v1): add {@code layer} last, give it a background that covers the game area (the pointer then never reaches the
+     * nodes behind), put and register its own targets, then call this.
+     * <p>
+     * Why this is needed: as in v1, the eye tracker reaches every target under the gaze whatever is drawn above it,
+     * and only the target's <em>own</em> {@code disable} flag stops it (disabling a parent does not), so an overlay
+     * alone would let a fixation select a target hidden behind it. Disabled JavaFX controls look disabled. A target
+     * enabled again under a gaze that has not moved starts its fixation, as any target enabled under the gaze
+     * (GAZE-COMPAT §2 bis).
+     *
+     * @param layer the node whose targets stay active (it and its descendants)
+     */
+    GazeRegistration modal(Node layer);
 }
