@@ -27,6 +27,7 @@ import net.gazeplay.sdk.GameContext;
 import net.gazeplay.sdk.GazeChannel;
 import net.gazeplay.sdk.mascot.Emotion;
 import net.gazeplay.sdk.mascot.MascotAnimation;
+import net.gazeplay.sdk.mascot.MascotRole;
 import net.gazeplay.sdk.mascot.MascotView;
 
 import java.util.ArrayList;
@@ -99,13 +100,11 @@ final class BlooBloopHunt {
         Color backdrop = Scenery.backdrop(context);
 
         double shortSide = Math.min(width, height);
-        mascot = MascotView.forGame(context, variant.ratio() * shortSide);
+        // He is the game itself: shown even when the profile turned the companion mascot off.
+        mascot = MascotView.forGame(context, variant.ratio() * shortSide, MascotRole.GAME_TARGET);
+        // Sized once, before any gaze registration (never resized during a fixation).
         side = Math.min(mascot.getSize(), MAX_RATIO * shortSide);
         mascot.setSize(side);
-        // He is the game itself: shown even when the profile hides the decorative mascot of the other games
-        // (until the engine offers a "game target" role that ignores MASCOT_ENABLED).
-        mascot.setVisible(true);
-        mascot.setManaged(true);
         // The dominant colour of the backdrop (sky): the engine chooses a dark or light outline from it.
         mascot.setBackdrop(backdrop);
         // Interactive through the engine's API; the game registers the gaze area itself because it needs the
