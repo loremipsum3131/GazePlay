@@ -42,6 +42,55 @@ class GameDataStoreTest {
     }
 
     @Test
+    void readsTheFolderOfAV1SettingWithoutWritingAnything() throws Exception {
+        Path profile = Files.createDirectories(temp.resolve("GazePlay"));
+        GameDataStore data = open(profile);
+        assertThat(data.loadV1Folder("WHERE_IS_IT_DIR").get(10, TimeUnit.SECONDS)).isEmpty();
+
+        Path folder = Files.createDirectories(temp.resolve("Où est-ce"));
+        java.util.Properties settings = new java.util.Properties();
+        settings.setProperty("WHERE_IS_IT_DIR", folder.toAbsolutePath() + "/sub/..");
+        settings.setProperty("EMPTY", " ");
+        settings.setProperty("RELATIVE", "data/whereisit");
+        Path missing = temp.resolve("missing").toAbsolutePath();
+        settings.setProperty("MISSING", missing.toString());
+        Path file = Files.writeString(temp.resolve("file.txt"), "x").toAbsolutePath();
+        settings.setProperty("FILE", file.toString());
+        settings.setProperty("UNC", "\\\\host\\share\\where-is-it");
+        settings.setProperty("UNC_V1", "//host/share/where-is-it");
+        settings.setProperty("DEVICE", "\\\\?\\C:\\where-is-it");
+        settings.setProperty("DEVICE_DOT", "\\\\.\\pipe\\x");
+        settings.setProperty("ROOT", temp.getRoot().toString());
+        try (java.io.Writer out = Files.newBufferedWriter(profile.resolve("GazePlay.properties"),
+            StandardCharsets.ISO_8859_1)) {
+            settings.store(out, null);
+        }
+        byte[] before = Files.readAllBytes(profile.resolve("GazePlay.properties"));
+
+        // Anywhere, as v1 allows it (as FILE_DIR), normalized.
+        assertThat(data.loadV1Folder("WHERE_IS_IT_DIR").get(10, TimeUnit.SECONDS))
+            .contains(folder.toAbsolutePath().normalize());
+        // Network and device paths are never contacted, a whole volume never offered.
+        for (String unusable : new String[] {"EMPTY", "RELATIVE", "ABSENT", "UNC", "UNC_V1", "DEVICE", "DEVICE_DOT",
+            "ROOT"}) {
+            assertThat(data.loadV1Folder(unusable).get(10, TimeUnit.SECONDS)).as(unusable).isEmpty();
+        }
+        // The folder itself is not looked at on the store's thread: the caller checks it on its own.
+        assertThat(data.loadV1Folder("MISSING").get(10, TimeUnit.SECONDS)).contains(missing);
+        assertThat(net.gazeplay.core.files.UserFolders.isFolder(missing)).isFalse();
+        assertThat(net.gazeplay.core.files.UserFolders.isFolder(file)).isFalse();
+        assertThat(net.gazeplay.core.files.UserFolders.isFolder(folder)).isTrue();
+        assertThat(GameDataStore.isNetworkOrDevicePath("\\\\host\\share")).isTrue();
+        assertThat(GameDataStore.isNetworkOrDevicePath("/\\host")).isTrue();
+        assertThat(GameDataStore.isNetworkOrDevicePath("C:\\Users\\Léo\\where-is-it")).isFalse();
+        assertThat(GameDataStore.isNetworkOrDevicePath("C:/Users/Léo/where-is-it")).isFalse();
+        assertThat(GameDataStore.isNetworkOrDevicePath("/home/leo/where-is-it")).isFalse();
+        assertThatThrownBy(() -> data.loadV1Folder("where_is_it_dir")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(Files.readAllBytes(profile.resolve("GazePlay.properties"))).isEqualTo(before);
+        assertThat(profile.resolve("data")).doesNotExist();
+    }
+
+    @Test
     void savesUnderDataOfTheGameAndReadsItBackInOrder() throws Exception {
         Path profile = temp.resolve("GazePlay");
         GameDataStore data = open(profile);

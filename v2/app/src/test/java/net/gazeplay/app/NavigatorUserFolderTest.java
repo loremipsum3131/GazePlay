@@ -62,8 +62,33 @@ class NavigatorUserFolderTest {
         }
     }
 
+    /** As v1 WhereIsIt: the folders of whereisit/, and the one folder of the v1 setting WHERE_IS_IT_DIR. */
+    public enum Custom implements UserFolderVariant {
+        GRID;
+
+        @Override
+        public String userFolder() {
+            return "whereisit";
+        }
+
+        @Override
+        public String legacyFolderSetting() {
+            return "WHERE_IS_IT_DIR";
+        }
+    }
+
+    @GazePlayGame(id = "custom", category = GameCategory.SELECTION, variants = Custom.class)
+    public static final class CustomGame implements Game<Custom> {
+        @Override
+        public void start(GameContext context, Custom variant) {
+            STARTED_WITH.add(context.variantFolder().orElse("-"));
+        }
+    }
+
     @TempDir
     Path temp;
+
+    private net.gazeplay.core.data.GameDataStore gameData;
 
     private Stage stage;
     private StackPane root;
@@ -99,6 +124,66 @@ class NavigatorUserFolderTest {
             stage.close();
         });
         statistics.close();
+        if (gameData != null) {
+            gameData.close();
+        }
+    }
+
+    /** A profile whose v1 settings name {@code folder} in {@code WHERE_IS_IT_DIR}, given to the navigator. */
+    private void v1Profile(Path folder) throws java.io.IOException {
+        Path profile = Files.createDirectories(temp.resolve("GazePlay"));
+        java.util.Properties settings = new java.util.Properties();
+        settings.setProperty("WHERE_IS_IT_DIR", folder.toAbsolutePath().toString());
+        try (java.io.OutputStream out = Files.newOutputStream(profile.resolve("GazePlay.properties"))) {
+            settings.store(out, null);
+        }
+        gameData = new net.gazeplay.core.data.GameDataStore(profile);
+        FxToolkit.run(() -> navigator.storeGameDataIn(gameData));
+    }
+
+    private void press(int tile) {
+        FxToolkit.run(() -> {
+            Node node = root.lookupAll(".variant-folder").stream().toList().get(tile);
+            Event.fireEvent(node, new MouseEvent(MouseEvent.MOUSE_PRESSED, 1, 1, 1, 1, MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, false, false, true, null));
+        });
+    }
+
+    @Test
+    void theV1FolderOfTheProfileComesFirstAndIsKeptForPlayingAgain() throws Exception {
+        Path files = temp.resolve("files");
+        Files.createDirectories(files.resolve("whereisit/Animaux"));
+        Path v1 = Files.createDirectories(temp.resolve("Où est-ce"));
+        open(files);
+        v1Profile(v1);
+        GameDescriptor game = GameDescriptor.of(CustomGame.class);
+        FxToolkit.run(() -> navigator.chooseGame(game));
+        waitFor(() -> folderTiles().size() == 2);
+        assertThat(folderTiles()).containsExactly("Où est-ce", "Animaux");
+        assertThat(FxToolkit.call(() -> root.lookupAll(".variant-legacy-folder").size())).isEqualTo(1);
+        TimeUnit.MILLISECONDS.sleep(450);
+        press(0);
+        assertThat(STARTED_WITH).containsExactly("Où est-ce");
+        // Play again: the same folder.
+        FxToolkit.run(() -> navigator.startGame(game, Custom.GRID));
+        assertThat(STARTED_WITH).containsExactly("Où est-ce", "Où est-ce");
+        // A folder of the files directory chosen next replaces it.
+        FxToolkit.run(() -> navigator.chooseGame(game));
+        waitFor(() -> folderTiles().size() == 2);
+        TimeUnit.MILLISECONDS.sleep(450);
+        press(1);
+        assertThat(STARTED_WITH).containsExactly("Où est-ce", "Où est-ce", "Animaux");
+    }
+
+    @Test
+    void theV1FolderAloneIsOfferedWithoutTheMessage() throws Exception {
+        Path v1 = Files.createDirectories(temp.resolve("where-is-it"));
+        open(temp.resolve("empty-files"));
+        v1Profile(v1);
+        FxToolkit.run(() -> navigator.chooseGame(GameDescriptor.of(CustomGame.class)));
+        waitFor(() -> folderTiles().size() == 1);
+        assertThat(folderTiles()).containsExactly("where-is-it");
+        assertThat(FxToolkit.call(() -> root.lookup(".variant-no-folder"))).isNull();
     }
 
     private List<String> folderTiles() {

@@ -6,6 +6,7 @@ import javafx.scene.Group;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
 import javafx.scene.shape.Rectangle;
 import net.gazeplay.sdk.DwellRegistration;
@@ -24,6 +25,8 @@ final class PictureCard extends Group {
     static final String WINNER_STYLE = "whereisit-card-winner";
     /** Style class of the gauges. */
     static final String GAUGE_STYLE = "whereisit-gauge";
+    /** Style class of the transparent area of a card whose picture could not be read. */
+    static final String EMPTY_STYLE = "whereisit-empty-card";
     /** Style class of the cross of a wrong choice. */
     static final String ERROR_STYLE = "whereisit-error";
 
@@ -36,15 +39,25 @@ final class PictureCard extends Group {
     private DwellRegistration dwell;
 
     /**
+     * @param image     the picture, or null when it could not be read: the card shows nothing (as v1 showed an
+     *                  unreadable picture of the caregiver's folder) but a transparent area of the whole card keeps it
+     *                  selectable everywhere, by the mouse (picking) and the eye tracker (bounds)
      * @param stretched whether the picture fills the card (v1 "COLORS" types) instead of keeping its proportions
      */
     PictureCard(int index, boolean winner, Image image, boolean stretched, Image errorImage, double x, double y,
                 double width, double height) {
         this.index = index;
         this.winner = winner;
-        this.picture = stretched ? stretchedView(image, x, y, width, height) : fittedView(image, x, y, width, height);
+        this.picture = stretched || image == null ? stretchedView(image, x, y, width, height)
+            : fittedView(image, x, y, width, height);
         this.gauge = gauge(width, height);
         this.error = error(errorImage);
+        if (image == null) {
+            Rectangle area = new Rectangle(x, y, width, height);
+            area.setFill(Color.TRANSPARENT);
+            area.getStyleClass().add(EMPTY_STYLE);
+            getChildren().add(area);
+        }
         getChildren().addAll(picture, gauge, error);
         getStyleClass().add(STYLE);
         if (winner) {

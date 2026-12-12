@@ -2,7 +2,7 @@ package net.gazeplay.games.whereisit.logic;
 
 /**
  * The kinds of round of the WhereIsIt games (v1 {@code WhereIsItGameType}, without {@code CUSTOMIZED}, whose
- * pictures come from the user's folder and which has no v2 game). Each type names the v1
+ * pictures come from the caregiver's folder: see {@code CustomRoundPlanner}). Each type names the v1
  * resources folder (used by the v1 variant filter, see {@link RoundPlanner}) and the v1 variant of its
  * {@code variants.json}.
  */

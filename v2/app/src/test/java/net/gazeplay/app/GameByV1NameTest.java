@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * {@code --game <v1 name>}: GazePlay 1.x command lines and shortcuts keep starting the same game, now always a
  * v2 game (the GazePlay 1.x bridge, ADR-0010, is retired). The names are those of the 1.x menu, frozen here when
- * the bridge was removed, plus the two evaluation games; the customized WhereIsIt has no v2 game.
+ * the bridge was removed, plus the two evaluation games and the customized WhereIsIt ({@code WhereIsIt}).
  */
 class GameByV1NameTest {
 
@@ -32,7 +32,7 @@ class GameByV1NameTest {
         "ShootTheRobots", "Simon", "SoundsOfLife", "SpaceGame", "SpotDifference", "SprintFinish",
         "SprintFinishMouse", "SurviveAgainstRobots", "SurviveAgainstRobotsMouse", "TicTacToe", "TowerDefense",
         "TrainSwitches", "WhacAMole", "WhereIsTheAnimal", "WhereIsTheColor", "WhereIsTheFlag", "WhereIsTheLetter",
-        "WhereIsTheNumber", "WhereIsTheShape", "WhereIsTheSound"})
+        "WhereIsTheNumber", "WhereIsTheShape", "WhereIsTheSound", "WhereIsIt"})
     void everyV1GameNameStartsAV2Game(String v1Name) {
         Optional<GameDescriptor> game = CATALOG.find(v1Name);
 
@@ -45,6 +45,7 @@ class GameByV1NameTest {
     @Test
     void aV2IdStillWorksAndAnUnknownNameFindsNothing() {
         assertThat(CATALOG.find("bubbles")).map(GameDescriptor::legacyName).contains("ColoredBubbles");
-        assertThat(CATALOG.find("WhereIsIt")).as("customized WhereIsIt: no v2 game").isEmpty();
+        assertThat(CATALOG.find("WhereIsIt")).map(GameDescriptor::id).contains("whereisit-custom");
+        assertThat(CATALOG.find("NoSuchGame")).isEmpty();
     }
 }

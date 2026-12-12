@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * <p>
  * Every read runs in the background (never on the JavaFX thread), in call order; the result comes back on the
  * JavaFX thread unless the game has ended. A file that cannot be used (missing, too large, wrong format, link,
- * corrupted) gives an empty result, logged with its name only. Released when the game ends.
+ * corrupted) gives an empty result, logged with its name only; so does an unexpected failure of the read: the game is
+ * always answered. Released when the game ends.
  */
 public interface UserFiles {
 
@@ -32,8 +33,11 @@ public interface UserFiles {
     /** Largest text file read (1 MiB). */
     long MAX_TEXT_BYTES = 1024L * 1024;
 
-    /** Largest picture or sound file read (16 MiB). */
+    /** Largest picture file read (16 MiB). */
     long MAX_MEDIA_BYTES = 16L * 1024 * 1024;
+
+    /** Largest sound file read (4 MiB: a spoken question, a short sound; loaded whole in memory). */
+    long MAX_SOUND_BYTES = 4L * 1024 * 1024;
 
     /** Most entries returned by {@link #list}. */
     int MAX_ENTRIES = 1000;
@@ -61,6 +65,15 @@ public interface UserFiles {
     void readText(String path, Consumer<Optional<String>> then);
 
     /**
+     * As {@link #readText}, for a text file the user may have saved with a Windows editor in its "ANSI" encoding (v1
+     * {@code questions.csv} saved by Excel): UTF-8 when it is valid UTF-8, otherwise read as Windows-1252 (logged
+     * with the file name only, never its content).
+     *
+     * @throws IllegalArgumentException for an invalid path
+     */
+    void readLegacyText(String path, Consumer<Optional<String>> then);
+
+    /**
      * The picture {@code path} ({@link #IMAGE_EXTENSIONS}, at most {@link #MAX_MEDIA_BYTES}), decoded to fit
      * {@code maxWidth} x {@code maxHeight}, natural proportions kept; empty when unusable (also: too many pixels).
      *
@@ -69,7 +82,7 @@ public interface UserFiles {
     void image(String path, double maxWidth, double maxHeight, Consumer<Optional<Image>> then);
 
     /**
-     * The sound {@code path} ({@link #SOUND_EXTENSIONS}, at most {@link #MAX_MEDIA_BYTES}), loaded and ready to play
+     * The sound {@code path} ({@link #SOUND_EXTENSIONS}, at most {@link #MAX_SOUND_BYTES}), loaded and ready to play
      * at the user's effects volume; empty when unusable (also: no codec). Sounds are stopped when the game ends.
      *
      * @throws IllegalArgumentException for an invalid path or extension

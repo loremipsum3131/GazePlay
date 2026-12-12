@@ -76,6 +76,17 @@ public interface GameContext {
      */
     UserFiles userFiles(String folder);
 
+    /**
+     * Read-only access to the folder chosen with the variant ({@link UserFolderVariant}), paths relative to it:
+     * {@code <files directory>/<userFolder()>/<variantFolder()>/}, or the v1 folder of
+     * {@link UserFolderVariant#legacyFolderSetting()} when the caregiver chose it, or when the game was started
+     * without a chosen folder (command line) and that setting names one. When there is no folder at all, every read
+     * gives nothing: the game should then say that no folder was chosen.
+     *
+     * @throws IllegalStateException when the variant is not a {@link UserFolderVariant} with a folder
+     */
+    UserFiles variantFiles();
+
     /** Report of the results, written next to the profile's statistics (ADR-0015). */
     Report report();
 

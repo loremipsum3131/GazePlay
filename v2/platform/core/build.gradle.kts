@@ -11,5 +11,7 @@ dependencies {
     implementation(libs.slf4j.api)
 
     testImplementation(project(":platform:sdk-testkit"))
+    // Logs captured by the tests that check no personal path is logged.
+    testImplementation(libs.logback.classic)
     testAnnotationProcessor(project(":platform:sdk-processor"))
 }

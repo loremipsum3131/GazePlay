@@ -150,6 +150,82 @@ public final class GameDataStore implements AutoCloseable {
             .flatMap(found -> readImage(found.root(), found.file(), maxWidth, maxHeight)));
     }
 
+    /**
+     * The folder a v1 setting of the profile ({@code GazePlay.properties}) names (v1 WhereIsIt:
+     * {@code WHERE_IS_IT_DIR}, a folder the caregiver chose anywhere on the computer, as {@code FILE_DIR}): empty when
+     * the setting is missing, blank, not an absolute path, a network or device path ({@code \\host\share},
+     * {@code //host/share}, {@code \\?\}, {@code \\.\}: never contacted) or the root of a volume. Only the
+     * settings file is read: the folder itself is not looked at here, so that a slow disk never holds up this store's
+     * thread (game data, high scores); check it on another thread with
+     * {@link net.gazeplay.core.files.UserFolders#isFolder}. The folder may be a link, as v1 allows it; what is read
+     * below it is confined by {@link net.gazeplay.core.files.UserFolders#at}. The path is never logged: it names the
+     * user.
+     *
+     * @throws IllegalArgumentException for an invalid key ({@link GameStorage#V1_SETTING_PATTERN})
+     */
+    public CompletableFuture<Optional<Path>> loadV1Folder(String settingKey) {
+        Objects.requireNonNull(settingKey, "settingKey");
+        if (!GameStorage.V1_SETTING_PATTERN.matcher(settingKey).matches()) {
+            throw new IllegalArgumentException("Invalid v1 setting (" + GameStorage.V1_SETTING_PATTERN + "): "
+                + settingKey);
+        }
+        return submit(() -> v1Path(settingKey).filter(folder -> {
+            if (folder.getNameCount() > 0) {
+                return true;
+            }
+            log.info("v1 setting {} ignored: the root of a volume", settingKey);
+            return false;
+        }));
+    }
+
+    /**
+     * The absolute path, normalized, a v1 setting of the profile holds; empty when the settings cannot be read, or
+     * when the setting is missing, blank, invalid or relative (a v1 default: a resource of the 1.x, not a file of
+     * the user).
+     */
+    private Optional<Path> v1Path(String settingKey) {
+        Path settings = profile.resolve(SETTINGS_FILE);
+        try {
+            ConfinedPaths.requireNoLinkBelow(profile, settings);
+            if (!Files.isRegularFile(settings, LinkOption.NOFOLLOW_LINKS)
+                || Files.size(settings) > MAX_SETTINGS_BYTES) {
+                return Optional.empty();
+            }
+        } catch (IOException e) {
+            log.warn("Settings of the profile not read for {}: {}", settingKey, e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+        String value = LegacySettingsReader.load(settings).getProperty(settingKey);
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+        if (isNetworkOrDevicePath(value.strip())) {
+            log.info("v1 setting {} ignored: a network or device path", settingKey);
+            return Optional.empty();
+        }
+        Path file;
+        try {
+            file = Path.of(value.strip());
+        } catch (InvalidPathException e) {
+            log.info("v1 setting {} ignored: not a path", settingKey);
+            return Optional.empty();
+        }
+        return file.isAbsolute() ? Optional.of(file.normalize()) : Optional.empty();
+    }
+
+    /**
+     * Whether {@code path} is a network (UNC) or device path: it starts with two separators, {@code \\host\share},
+     * {@code //host/share} (v1 wrote Windows paths with {@code /}), {@code \\?\...}, {@code \\.\...}. Opening one
+     * would contact another computer (and send the user's Windows credentials) or a device.
+     */
+    public static boolean isNetworkOrDevicePath(String path) {
+        return path.length() >= 2 && isSeparator(path.charAt(0)) && isSeparator(path.charAt(1));
+    }
+
+    private static boolean isSeparator(char c) {
+        return c == '\\' || c == '/';
+    }
+
     /** A file of the profile's data folder and the folder it is confined to. */
     private record Confined(Path root, Path file) {
     }
@@ -160,38 +236,16 @@ public final class GameDataStore implements AutoCloseable {
      * logged: it names the user.
      */
     private Optional<Confined> v1ImageFile(String settingKey) {
-        Path settings = profile.resolve(SETTINGS_FILE);
-        try {
-            ConfinedPaths.requireNoLinkBelow(profile, settings);
-            if (!Files.isRegularFile(settings, LinkOption.NOFOLLOW_LINKS)
-                || Files.size(settings) > MAX_SETTINGS_BYTES) {
-                return Optional.empty();
-            }
-        } catch (IOException e) {
-            log.warn("Settings of the profile not read for {}: {}", settingKey, e.getMessage());
+        Optional<Path> path = v1Path(settingKey);
+        if (path.isEmpty()) {
             return Optional.empty();
         }
-        String value = LegacySettingsReader.load(settings).getProperty(settingKey);
-        if (value == null || value.isBlank()) {
-            return Optional.empty();
-        }
-        Path file;
-        try {
-            file = Path.of(value.strip());
-        } catch (InvalidPathException e) {
-            log.info("v1 setting {} ignored: not a path", settingKey);
-            return Optional.empty();
-        }
-        if (!file.isAbsolute()) {
-            // v1 default: a resource of the 1.x (data/colors/images/...), not a file of the user.
-            return Optional.empty();
-        }
-        Path normalized = file.normalize();
+        Path normalized = path.get();
         List<Path> roots = new ArrayList<>(List.of(profile));
         try {
             roots.add(profile.toRealPath());
         } catch (IOException e) {
-            log.debug("Profile folder not resolved: {}", e.getMessage());
+            log.debug("Profile folder not resolved: {}", e.getClass().getSimpleName());
         }
         for (Path root : roots) {
             Path data = root.resolve(DATA_FOLDER);
@@ -227,7 +281,7 @@ public final class GameDataStore implements AutoCloseable {
             }
             return Optional.ofNullable(UserImageLibrary.decodeFitting(file.toUri().toURL(), maxWidth, maxHeight));
         } catch (IOException | RuntimeException e) {
-            log.warn("Picture {} not read: {}", name, e.getMessage());
+            log.warn("Picture {} not read: {}", name, e.getClass().getSimpleName());
             return Optional.empty();
         }
     }
@@ -317,7 +371,7 @@ public final class GameDataStore implements AutoCloseable {
             log.warn("Game data {} ignored: not UTF-8 text", file.getFileName());
             return Optional.empty();
         } catch (IOException | RuntimeException e) {
-            log.warn("Game data {} not read: {}", file.getFileName(), e.getMessage());
+            log.warn("Game data {} not read: {}", file.getFileName(), e.getClass().getSimpleName());
             return Optional.empty();
         }
     }

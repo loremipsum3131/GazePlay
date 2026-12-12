@@ -60,6 +60,11 @@ public record GameDescriptor(String id, String legacyName, List<GameCategory> ca
                 throw new IllegalArgumentException("Invalid user folder " + folder + " of variant " + variant
                     + " of game " + id);
             }
+            String setting = variant instanceof UserFolderVariant folders ? folders.legacyFolderSetting() : null;
+            if (setting != null && (folder == null || !GameStorage.V1_SETTING_PATTERN.matcher(setting).matches())) {
+                throw new IllegalArgumentException("Invalid v1 folder setting " + setting + " of variant " + variant
+                    + " of game " + id);
+            }
             if (folder != null && numberOf(variant) != null) {
                 throw new IllegalArgumentException("Variant " + variant + " of game " + id
                     + " cannot take both a number and a user folder");
@@ -89,6 +94,14 @@ public record GameDescriptor(String id, String legacyName, List<GameCategory> ca
      */
     public static String userFolderOf(Enum<?> variant) {
         return variant instanceof UserFolderVariant folders ? folders.userFolder() : null;
+    }
+
+    /**
+     * The v1 setting naming the folder of {@code variant} ({@link UserFolderVariant#legacyFolderSetting()}), or null
+     * when it has none.
+     */
+    public static String legacyFolderSettingOf(Enum<?> variant) {
+        return userFolderOf(variant) == null ? null : ((UserFolderVariant) variant).legacyFolderSetting();
     }
 
     /** Whether {@code variant} takes the {@linkplain #variantNumber() number} of the game. */
