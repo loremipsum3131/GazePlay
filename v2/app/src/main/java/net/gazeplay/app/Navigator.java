@@ -320,7 +320,14 @@ final class Navigator {
             String label = gameTexts.has(key) ? gameTexts.text(key) : variant.name().toLowerCase(Locale.ROOT);
             choices.getChildren().add(tile(label, null, () -> startGame(game, variant), true));
         }
-        choices.getChildren().add(tile(texts.text("variant.back"), null, this::showMenu, true));
+        Node back = tile(texts.text("variant.back"), null, this::showMenu, true);
+        back.getStyleClass().add("variant-back");
+        if (game.variantsOf(group).stream().anyMatch(variant -> GameDescriptor.userFolderOf(variant) != null)) {
+            // First: the folder tiles arrive later and must not push it under a still gaze.
+            choices.getChildren().add(0, back);
+        } else {
+            choices.getChildren().add(back);
+        }
         Label title = new Label(gameTexts.text("game.name") + " — " + gameTexts.text("variant.title"));
         title.getStyleClass().add("screen-title");
         VBox top = new VBox(16, title);

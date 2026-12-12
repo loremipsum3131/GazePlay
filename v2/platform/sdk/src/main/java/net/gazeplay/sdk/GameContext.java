@@ -76,7 +76,7 @@ public interface GameContext {
      */
     UserFiles userFiles(String folder);
 
-    /** Report of the results, written next to the profile's statistics (ADR-0015, proposed). */
+    /** Report of the results, written next to the profile's statistics (ADR-0015). */
     Report report();
 
     /** Texts of the game in the user's language. */

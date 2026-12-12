@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 
 /**
  * Report of the results of a game, as a table written as a CSV file next to the profile's statistics (v1
- * gazeplayEval wrote a text file and an Excel workbook; ADR-0015, proposed):
+ * gazeplayEval wrote a text file and an Excel workbook; ADR-0015):
  * {@code <profile>/statistics/<game>/<date>/<date-time>-report.csv}, UTF-8, so that the statistics screen exports it
  * and deletes it with the rest of the profile's statistics, and their retention ({@code STATS_RETENTION_DAYS})
  * applies to it. When the profile records no statistics ({@code STATS_RECORDING = none}), nothing is written.

@@ -126,6 +126,11 @@ class NavigatorUserFolderTest {
         FxToolkit.run(() -> navigator.chooseGame(game));
         waitFor(() -> folderTiles().size() == 2);
         assertThat(folderTiles()).containsExactly("Animaux", "Lecture CP");
+        // "Back" comes first: the folder tiles, added later, never move it under a still gaze.
+        assertThat(FxToolkit.call(() -> {
+            Node back = root.lookup(".variant-back");
+            return back.getParent().getChildrenUnmodifiable().indexOf(back);
+        })).isZero();
         // The tiles ignore a press right after the screen appeared (double press on the previous screen).
         TimeUnit.MILLISECONDS.sleep(450);
         FxToolkit.run(() -> {

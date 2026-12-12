@@ -507,10 +507,19 @@ public final class GameSession implements GameContext, AutoCloseable {
                 this.layer = layer;
             }
 
-            @SuppressWarnings("ReferenceEquality") // the very node given as layer
+            /**
+             * Whether the layer covers {@code node}: neither in the layer nor one of its ancestors (disabling an
+             * ancestor, such as the game area followed by the gaze, would disable the layer itself with it).
+             */
+            @SuppressWarnings("ReferenceEquality") // the very nodes of the scene graph
             boolean covers(Node node) {
                 for (Node parent = node; parent != null; parent = parent.getParent()) {
                     if (parent == layer) {
+                        return false;
+                    }
+                }
+                for (Node ancestor = layer.getParent(); ancestor != null; ancestor = ancestor.getParent()) {
+                    if (ancestor == node) {
                         return false;
                     }
                 }
