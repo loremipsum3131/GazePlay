@@ -43,8 +43,8 @@ class TowerDefenseGameSmokeTest {
             assertThat(text(harness, TowerDefenseBoard.LIFE_ID)).isEqualTo("10/10");
             assertThat(text(harness, TowerDefenseBoard.MONEY_ID)).isEqualTo("50.0");
             assertThat(text(harness, TowerDefenseBoard.WAVE_ID)).isEqualTo("0");
-            // v1 text (the English and French columns of the v1 translation were swapped).
-            assertThat(text(harness, TowerDefenseBoard.WAVE_BUTTON_ID)).isEqualTo("Envoyer la vague suivante");
+            // English, although the English and French columns of the v1 translation were swapped.
+            assertThat(text(harness, TowerDefenseBoard.WAVE_BUTTON_ID)).isEqualTo("Send next wave");
 
             // A spot: the selection disc with the four towers; the basic tower costs 25.
             harness.fixate(node -> spotId.equals(node.getId()), FIXATION);
@@ -59,7 +59,7 @@ class TowerDefenseGameSmokeTest {
             harness.fixate(node -> spotId.equals(node.getId()), FIXATION);
             assertThat(exists(harness, TowerDefenseBoard.SELL_ID)).isTrue();
             assertThat(exists(harness, TowerDefenseBoard.TOWER_ICON_ID + Tower.Kind.BASIC)).isFalse();
-            assertThat(messages(harness)).containsExactly("Dégâts : 5.0\nPortée : 3 unités\nVitesse : 0.08");
+            assertThat(messages(harness)).containsExactly("Damage: 5.0\nRange: 3 tiles\nSpeed: 0.08");
             harness.fixate(node -> TowerDefenseBoard.SELL_ID.equals(node.getId()), FIXATION);
             assertThat(text(harness, TowerDefenseBoard.MONEY_ID)).isEqualTo("50.0");
             harness.lookAway();
@@ -99,7 +99,7 @@ class TowerDefenseGameSmokeTest {
                 FIXATION);
             harness.lookAway();
             assertThat(text(harness, TowerDefenseBoard.MONEY_ID)).isEqualTo("0.0");
-            assertThat(messages(harness)).containsExactly("Pas assez d'argent");
+            assertThat(messages(harness)).containsExactly("Not enough money");
 
             // The blizzard covers the screen for 5 s; meanwhile, and until its cooldown ends, it cannot be used.
             harness.fixate(node -> TowerDefenseBoard.BLIZZARD_ID.equals(node.getId()), FIXATION);

@@ -56,7 +56,7 @@ class NeedsTest {
     }
 
     @Test
-    void anEmptyFoodOrPlayBarStaysStoppedAfterItsFirstRefillAsInV1() {
+    void aNearlyEmptyFoodOrPlayBarKeepsEmptyingAfterARefill() {
         Needs needs = new Needs();
         for (int i = 0; i < 19; i++) {
             needs.next(Needs.FOOD);
@@ -69,16 +69,34 @@ class NeedsTest {
         Needs.Refill play = needs.refill(Needs.PLAY);
         Needs.Refill wash = needs.refill(Needs.WASH);
 
+        // v1 stopped the regression of the food and play bars here (index out of the bar).
         assertThat(food.fading()).isEqualTo(1);
         assertThat(food.recolored()).containsExactly(1, 0);
-        assertThat(food.resumed()).isFalse();
+        assertThat(food.resumed()).isTrue();
         assertThat(play.fading()).isZero();
         assertThat(play.recolored()).containsExactly(0);
-        assertThat(play.resumed()).isFalse();
+        assertThat(play.resumed()).isTrue();
         assertThat(wash.recolored()).containsExactly(0);
         assertThat(wash.resumed()).isTrue();
-        // The next refill works again.
-        assertThat(needs.refill(Needs.FOOD).resumed()).isTrue();
+        // The regression goes on down to zero, then the bar is empty.
+        assertThat(needs.next(Needs.FOOD)).isZero();
+        assertThat(needs.next(Needs.FOOD)).isEqualTo(-1);
+        assertThat(needs.next(Needs.PLAY)).isEqualTo(-1);
+    }
+
+    @Test
+    void aFoodBarWithTwoSegmentsLeftRecolorsOnlyExistingSegments() {
+        Needs needs = new Needs();
+        for (int i = 0; i < 17; i++) {
+            needs.next(Needs.FOOD);
+        }
+        assertThat(needs.level(Needs.FOOD)).isEqualTo(1);
+
+        Needs.Refill food = needs.refill(Needs.FOOD);
+
+        assertThat(food.fading()).isEqualTo(3);
+        assertThat(food.recolored()).containsExactly(3, 2, 1);
+        assertThat(food.resumed()).isTrue();
     }
 
     @Test

@@ -29,8 +29,10 @@ public final class Needs {
      *
      * @param fading    the segment that now fades to white (the regression goes on from there)
      * @param recolored the segments coloured again, in order
-     * @param resumed   whether the regression starts again and a goal is counted. v1 failed (index out of the bar)
-     *                  on a nearly empty food or play bar: its regression then stays stopped until the next refill
+     * @param resumed   whether the regression starts again (a segment fades) and a goal is counted. v1 failed
+     *                  (index out of the bar) on a nearly empty food or play bar, which left its regression stopped
+     *                  until the next refill; fixed here (user decision of 2026-12-12): the missing segment is
+     *                  skipped and the bar keeps emptying down to zero
      */
     public record Refill(int fading, List<Integer> recolored, boolean resumed) {
     }
@@ -65,13 +67,10 @@ public final class Needs {
         if (level > 0) {
             recolored.add(level - 1);
         }
-        if (bar != WASH && level < LIFE - 1 && level >= 0) {
-            if (level - 2 < 0) {
-                return new Refill(fading, List.copyOf(recolored), false);
-            }
+        if (bar != WASH && level < LIFE - 1 && level >= 2) {
             recolored.add(level - 2);
         }
-        return new Refill(fading, List.copyOf(recolored), true);
+        return new Refill(fading, List.copyOf(recolored), fading >= 0);
     }
 
     /** A drop of water on the pet; returns whether the pet had enough (the wash bar is then refilled). */
