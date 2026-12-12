@@ -1,5 +1,6 @@
 package net.gazeplay.core.settings;
 
+import net.gazeplay.core.sing.SingSettings;
 import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.sdk.Settings;
 
@@ -19,9 +20,11 @@ import java.util.Objects;
  *                   {@link StatsPolicy#DEFAULT}: the full trace, kept forever, as v1
  * @param hiddenGames {@code HIDDEN_GAMES} (v2 only), default {@link HiddenGames#NONE}: games left out of the home
  *                    screen
+ * @param sing       {@code SING_ENABLED} and {@code SING_VIDEOS} (v2 only, ADR-0017), default
+ *                   {@link SingSettings#DEFAULT}: "Let's sing" off
  */
 public record AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
-                          GazeCursor gazeCursor, StatsPolicy statistics, HiddenGames hiddenGames) {
+                          GazeCursor gazeCursor, StatsPolicy statistics, HiddenGames hiddenGames, SingSettings sing) {
 
     /**
      * Pointer moved by the gaze through another program that may click after a fixation ({@code GAZE_DRIVEN_CURSOR}).
@@ -66,6 +69,12 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         this(game, eyeTracker, quitKey, filesDirectory, gazeCursor, statistics, HiddenGames.NONE);
     }
 
+    /** Settings without "Let's sing" (off, default videos). */
+    public AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
+                       GazeCursor gazeCursor, StatsPolicy statistics, HiddenGames hiddenGames) {
+        this(game, eyeTracker, quitKey, filesDirectory, gazeCursor, statistics, hiddenGames, SingSettings.DEFAULT);
+    }
+
     /** Whether the pointer is moved by the gaze through another program. */
     public boolean gazeDrivenCursor() {
         return gazeCursor != GazeCursor.OFF;
@@ -73,7 +82,7 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
 
     /** The same settings with {@link #gazeCursor()} set (command-line override). */
     public AppSettings withGazeCursor(GazeCursor value) {
-        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value, statistics, hiddenGames);
+        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value, statistics, hiddenGames, sing);
     }
 
     public AppSettings {
@@ -84,5 +93,6 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         Objects.requireNonNull(gazeCursor, "gazeCursor");
         Objects.requireNonNull(statistics, "statistics");
         Objects.requireNonNull(hiddenGames, "hiddenGames");
+        Objects.requireNonNull(sing, "sing");
     }
 }
