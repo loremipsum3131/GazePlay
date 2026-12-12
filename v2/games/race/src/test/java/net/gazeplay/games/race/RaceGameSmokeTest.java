@@ -48,13 +48,24 @@ class RaceGameSmokeTest {
     /** Looks at a fly that is fully visible (not caught), briefly: a touch is enough. */
     private static void catchOne(GameHarness harness) {
         String before = score(harness);
-        harness.fixate(node -> node.getStyleClass().contains(RaceGame.FLY_STYLE) && node.getOpacity() == 1
-            && node.getScaleX() < 1.2, Duration.ofMillis(100));
+        // The flies fade in at start and after each catch: wait until one is fully shown (slow under load).
+        harness.waitUntil(() -> visibleFlies(harness) > 0, Duration.ofSeconds(5), "a fully shown fly");
+        harness.fixate(RaceGameSmokeTest::isVisibleFly, Duration.ofMillis(100));
         harness.lookAway();
         harness.waitUntil(() -> !score(harness).equals(before), Duration.ofSeconds(2), "a fly to be caught");
     }
 
     // Separate methods: no reference to the game's nodes stays on the test's stack while close() checks leaks.
+
+    private static boolean isVisibleFly(Node node) {
+        return node.getStyleClass().contains(RaceGame.FLY_STYLE) && node.getOpacity() == 1 && node.getScaleX() < 1.2;
+    }
+
+
+    private static long visibleFlies(GameHarness harness) {
+        return FxToolkit.call(() -> harness.context().root().lookupAll("." + RaceGame.FLY_STYLE).stream()
+            .filter(RaceGameSmokeTest::isVisibleFly).count());
+    }
 
     private static int count(GameHarness harness, String style) {
         return FxToolkit.call(() -> harness.context().root().lookupAll("." + style).size());
