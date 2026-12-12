@@ -230,4 +230,55 @@ class CatchCycleTest {
         assertThat(clear.tickle()).isTrue();
         assertThatThrownBy(clear::relocate).as("never during a fixation").isInstanceOf(IllegalStateException.class);
     }
+
+    /**
+     * Eye-tracker mode: a mouse left still on him (pointer channel, never moving nor leaving) never stops the eye
+     * tracker from catching him, at every appearance.
+     */
+    @Test
+    void aStillMouseOnHimNeverStopsTheEyeTracker() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.gazeOn(POINTER);
+        cycle.appear();
+        assertThat(cycle.armed(POINTER)).isFalse();
+        assertThat(cycle.armed(EYE_TRACKER)).isTrue();
+        assertThat(cycle.complete()).as("the still mouse alone").isFalse();
+        cycle.gazeOn(EYE_TRACKER);
+        assertThat(cycle.tickle()).isTrue();
+        assertThat(cycle.complete()).as("the eye tracker").isTrue();
+        cycle.gazeOff(EYE_TRACKER);
+        cycle.leave();
+        cycle.hide();
+        // He reappears elsewhere: the mouse is no longer on him; it is armed again.
+        cycle.gazeOff(POINTER);
+        cycle.appear();
+        assertThat(cycle.armed(POINTER)).isTrue();
+    }
+
+    @Test
+    void eachChannelIsArmedByItsOwnExit() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.gazeOn(EYE_TRACKER);
+        cycle.gazeOn(POINTER);
+        cycle.appear();
+        assertThat(cycle.armed(EYE_TRACKER)).isFalse();
+        assertThat(cycle.armed(POINTER)).isFalse();
+        cycle.gazeOff(POINTER);
+        assertThat(cycle.armed(POINTER)).isTrue();
+        assertThat(cycle.armed(EYE_TRACKER)).as("still resting where he reappeared").isFalse();
+        assertThat(cycle.complete()).as("the resting gaze alone never catches him").isFalse();
+        cycle.gazeOn(POINTER);
+        assertThat(cycle.complete()).as("the pointer that left and came back").isTrue();
+    }
+
+    @Test
+    void aParkedPointerOfTheFirstAppearanceDoesNotDisarmTheEyeTracker() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        cycle.pointerOn(30, 30);
+        assertThat(cycle.armed(POINTER)).isFalse();
+        assertThat(cycle.complete()).as("the parked pointer alone").isFalse();
+        cycle.gazeOn(EYE_TRACKER);
+        assertThat(cycle.complete()).as("the eye tracker").isTrue();
+    }
 }
