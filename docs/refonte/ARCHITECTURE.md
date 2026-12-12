@@ -44,7 +44,7 @@ platform/
   core/                      implémentations : AssetManager, AudioService, I18n, StatsRecorder, Configuration, Profils
   ui-kit/                    composants UI partagés
   legacy-bridge/             (temporaire) exécute les anciens jeux dans le nouveau shell
-app/                         application : point d'entrée, menu, réglages, stats, packaging jpackage
+app/                         application : point d'entrée, menu, réglages, stats, « Chantons » (seul accès réseau, ADR-0017), packaging jpackage
 games/<id>/                  un module par jeu, auto-inclus par settings.gradle.kts
 scripts/                     outils (audit d'assets, migration i18n, …)
 docs/refonte/                audit, roadmap, ADR, contrats

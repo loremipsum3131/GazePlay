@@ -45,6 +45,10 @@ public final class SettingKeys {
     public static final String MASCOT_GREETING = "MASCOT_GREETING";
     /** v2 only (ADR-0016): first name greeted, empty for {@code USER_NAME}; personal data, never logged. */
     public static final String MASCOT_GREETING_NAME = "MASCOT_GREETING_NAME";
+    /** v2 only (ADR-0017): {@code false} (default) or {@code true}, "Let's sing" opens YouTube videos. */
+    public static final String SING_ENABLED = net.gazeplay.core.sing.SingSettings.ENABLED_KEY;
+    /** v2 only (ADR-0017): the videos of "Let's sing", see {@link net.gazeplay.core.sing.SingVideos}. */
+    public static final String SING_VIDEOS = net.gazeplay.core.sing.SingSettings.VIDEOS_KEY;
     /** Name of a named profile, written by v1 when it creates the profile. */
     public static final String USER_NAME = "USER_NAME";
     /** Picture of a named profile (absolute path). */

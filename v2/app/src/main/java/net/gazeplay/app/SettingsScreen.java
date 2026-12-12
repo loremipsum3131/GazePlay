@@ -174,6 +174,8 @@ final class SettingsScreen {
         add("settings.statsRetention", statsRetention(current.statistics().retentionDays()));
         section("settings.section.mascot");
         add("settings.section.mascot", mascotStudio(onOpenStudio));
+        section("settings.section.sing");
+        addWide(sing(current.sing(), current.gazeDrivenCursor()));
         form.snapshot();
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -377,6 +379,135 @@ final class SettingsScreen {
         hint.getStyleClass().add("hint");
         hint.setWrapText(true);
         return new VBox(8, open, hint);
+    }
+
+    /**
+     * "Let's sing" (ADR-0017): the switch, with what it does on the Internet, and the list of videos (title and
+     * short link), which the caregiver adds by link, renames, removes and orders. A link is checked when added,
+     * with a clear message when it is not a YouTube link. With a gaze-driven pointer, whose program clicks where the
+     * user looks, the section is shown but cannot be changed: turning it on means going to the Internet.
+     */
+    private Node sing(net.gazeplay.core.sing.SingSettings current, boolean locked) {
+        CheckBox enabled = new CheckBox(texts.text("settings.sing.enabled"));
+        enabled.setId("settings-sing-enabled");
+        enabled.setSelected(current.enabled());
+        form.track(() -> Map.of(SettingKeys.SING_ENABLED, Boolean.toString(enabled.isSelected())));
+        Label consent = new Label(texts.text("settings.sing.consent"));
+        consent.setId("settings-sing-consent");
+        consent.getStyleClass().add("settings-warning");
+        consent.setWrapText(true);
+        Label hint = new Label(texts.text("settings.sing.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+
+        javafx.scene.control.ListView<net.gazeplay.core.sing.SingVideo> list = new javafx.scene.control.ListView<>();
+        list.setId("settings-sing-list");
+        list.getItems().setAll(current.videos());
+        list.setPrefHeight(200);
+        list.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(net.gazeplay.core.sing.SingVideo item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null
+                    : item.title() + "  —  " + net.gazeplay.core.sing.YouTubeLinks.shortLink(item.id()));
+            }
+        });
+        form.track(() -> Map.of(SettingKeys.SING_VIDEOS, net.gazeplay.core.sing.SingVideos.format(list.getItems())));
+        Label videosLabel = new Label(texts.text("settings.sing.videos"));
+        videosLabel.setLabelFor(list);
+
+        javafx.scene.control.TextField link = new javafx.scene.control.TextField();
+        link.setId("settings-sing-link");
+        link.setPromptText(texts.text("settings.sing.link"));
+        link.setPrefColumnCount(32);
+        javafx.scene.control.TextField title = new javafx.scene.control.TextField();
+        title.setId("settings-sing-title");
+        title.setPromptText(texts.text("settings.sing.titleField"));
+        title.setPrefColumnCount(20);
+        Label error = new Label();
+        error.setId("settings-sing-error");
+        error.getStyleClass().add("settings-warning");
+        error.setWrapText(true);
+        error.managedProperty().bind(error.visibleProperty());
+        error.setVisible(false);
+        Consumer<String> showError = message -> {
+            error.setText(message == null ? "" : message);
+            error.setVisible(message != null);
+        };
+
+        javafx.scene.control.Button add = button("settings-sing-add", "settings.sing.add", () -> {
+            net.gazeplay.core.sing.SingVideos.Addition addition = net.gazeplay.core.sing.SingVideos.add(
+                List.copyOf(list.getItems()), link.getText(), title.getText(),
+                texts.text("settings.sing.defaultTitle", list.getItems().size() + 1));
+            if (!addition.added()) {
+                String key = "settings.sing.error." + addition.refusal().name();
+                // Only the full list says a number: the other texts are not formatted (their quotes stay as written).
+                showError.accept(addition.refusal() == net.gazeplay.core.sing.SingVideos.Refusal.FULL
+                    ? texts.text(key, net.gazeplay.core.sing.SingVideos.MAX_VIDEOS) : texts.text(key));
+                return;
+            }
+            list.getItems().setAll(addition.videos());
+            list.getSelectionModel().selectLast();
+            link.clear();
+            title.clear();
+            showError.accept(null);
+        });
+        link.setOnAction(event -> add.fire());
+        javafx.scene.control.Button rename = button("settings-sing-rename", "settings.sing.rename", () -> {
+            int index = list.getSelectionModel().getSelectedIndex();
+            String text = net.gazeplay.core.sing.SingVideo.cleanTitle(title.getText());
+            if (index >= 0 && !text.isEmpty()) {
+                list.getItems().set(index, list.getItems().get(index).withTitle(text));
+                list.getSelectionModel().select(index);
+                title.clear();
+            }
+        });
+        javafx.scene.control.Button remove = button("settings-sing-remove", "settings.sing.remove", () -> {
+            int index = list.getSelectionModel().getSelectedIndex();
+            if (index >= 0) {
+                list.getItems().remove(index);
+            }
+        });
+        javafx.scene.control.Button up = button("settings-sing-up", "settings.sing.up", () -> moveVideo(list, -1));
+        javafx.scene.control.Button down = button("settings-sing-down", "settings.sing.down", () -> moveVideo(list, 1));
+        javafx.beans.binding.BooleanBinding none = list.getSelectionModel().selectedIndexProperty().lessThan(0);
+        for (javafx.scene.control.Button selectionButton : List.of(rename, remove, up, down)) {
+            selectionButton.disableProperty().bind(none);
+        }
+
+        FlowPane listActions = new FlowPane(12, 12, up, down, remove, rename);
+        FlowPane addRow = new FlowPane(12, 12, link, title, add);
+        addRow.setAlignment(Pos.CENTER_LEFT);
+        VBox editor = new VBox(12, enabled, consent, hint, videosLabel, list, listActions, addRow, error);
+        editor.setId("settings-sing");
+        if (!locked) {
+            return editor;
+        }
+        editor.setDisable(true);
+        Label lockedHint = new Label(texts.text("settings.sing.locked"));
+        lockedHint.setId("settings-sing-locked");
+        lockedHint.getStyleClass().add("settings-warning");
+        lockedHint.setWrapText(true);
+        return new VBox(12, lockedHint, editor);
+    }
+
+    private javafx.scene.control.Button button(String id, String key, Runnable action) {
+        javafx.scene.control.Button button = new javafx.scene.control.Button(texts.text(key));
+        button.setId(id);
+        button.setOnAction(event -> action.run());
+        return button;
+    }
+
+    /** Moves the selected video of {@code list} by {@code delta} places, keeping it selected. */
+    private static void moveVideo(javafx.scene.control.ListView<net.gazeplay.core.sing.SingVideo> list, int delta) {
+        int index = list.getSelectionModel().getSelectedIndex();
+        List<net.gazeplay.core.sing.SingVideo> moved = net.gazeplay.core.sing.SingVideos.move(
+            List.copyOf(list.getItems()), index, delta);
+        if (moved.equals(list.getItems())) {
+            return;
+        }
+        list.getItems().setAll(moved);
+        list.getSelectionModel().select(index + delta);
     }
 
     private Node fixation(long millis) {

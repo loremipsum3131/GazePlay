@@ -190,6 +190,8 @@ public final class GazePlayApplication extends Application {
         // STATS_RETENTION_DAYS (ADR-0012): old v2 sessions deleted in the background, after nothing else.
         purgeOldStatistics(statistics, settings.statistics());
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
+        // "Let's sing" (ADR-0017): its videos open in the default browser, only once the profile turned it on.
+        navigator.openVideosWith(VideoBrowser.of(getHostServices()));
         // The games' data (high scores), in <profile folder>/data/<game id>, as v1 kept the user data of its games
         // (ADR-0014). The previous profile's store finishes its writes in the background.
         if (gameData != null) {
