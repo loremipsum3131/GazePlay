@@ -1,0 +1,61 @@
+{
+  "project": "GazePlay Rebond",
+  "mascot": "BlooBloop",
+  "viewBox": [
+    0,
+    0,
+    256,
+    256
+  ],
+  "defaultPalette": {
+    "body": "#FFB800",
+    "outline": "#302018",
+    "eyeWhite": "#FFFFFF",
+    "pupil": "#302018",
+    "mouth": "#302018",
+    "tongue": "#F46A79",
+    "highlight": "#FFFFFF"
+  },
+  "presets": {
+    "Mangue": "#FFB800",
+    "Turquoise": "#19BBD0",
+    "Pomme": "#8BCB20",
+    "Framboise": "#F04488",
+    "Myrtille": "#9254D5",
+    "Fraise": "#EF4444",
+    "Océan": "#427BE5",
+    "Neige": "#FFFFFF"
+  },
+  "emotions": {
+    "AMAZED": "svg/emotions/amazed.svg",
+    "AWAKE": "svg/emotions/awake.svg",
+    "CURIOUS": "svg/emotions/curious.svg",
+    "ENCOURAGING": "svg/emotions/encouraging.svg",
+    "HAPPY": "svg/emotions/happy.svg",
+    "LAUGH": "svg/emotions/laugh.svg",
+    "LOVE": "svg/emotions/love.svg",
+    "MISCHIEVOUS": "svg/emotions/mischievous.svg",
+    "NEUTRAL": "svg/emotions/neutral.svg",
+    "PROUD": "svg/emotions/proud.svg",
+    "SAD": "svg/emotions/sad.svg",
+    "SLEEPING": "svg/emotions/sleeping.svg",
+    "SULKY": "svg/emotions/sulky.svg",
+    "SURPRISED": "svg/emotions/surprised.svg",
+    "TIRED": "svg/emotions/tired.svg"
+  },
+  "parts": [
+    "svg/parts/arms-1.svg",
+    "svg/parts/arms-2.svg",
+    "svg/parts/body-1.svg",
+    "svg/parts/eyes-1.svg",
+    "svg/parts/eyes-2.svg",
+    "svg/parts/feet-1.svg",
+    "svg/parts/feet-2.svg",
+    "svg/parts/mouth-1.svg",
+    "svg/parts/mouth-2.svg",
+    "svg/parts/pupils-1.svg",
+    "svg/parts/pupils-2.svg",
+    "svg/parts/pupils-3.svg",
+    "svg/parts/pupils-4.svg"
+  ]
+}
