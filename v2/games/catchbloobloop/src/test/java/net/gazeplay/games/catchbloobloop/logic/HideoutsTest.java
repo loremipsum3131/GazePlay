@@ -50,19 +50,41 @@ class HideoutsTest {
     }
 
     @Test
-    void neverTwiceInARowAndAboutOneInThree() {
+    void aboutFortyPercentBehindAnElementAndFifteenAtAnEdge() {
         SplittableRandom random = new SplittableRandom(4);
-        boolean previous = false;
-        int hidden = 0;
+        int behind = 0;
+        int edge = 0;
         int count = 30_000;
         for (int i = 0; i < count; i++) {
-            boolean now = Hideouts.chooses(random, previous);
-            assertThat(previous && now).isFalse();
-            hidden += now ? 1 : 0;
-            previous = now;
+            switch (Hideouts.plan(random, true)) {
+                case BEHIND -> behind++;
+                case EDGE -> edge++;
+                case NORMAL -> { }
+            }
         }
-        // 1/3 of the appearances that follow a normal one: 1/4 of all.
-        assertThat((double) hidden / count).isBetween(0.22, 0.28);
+        assertThat((double) behind / count).isBetween(0.38, 0.42);
+        assertThat((double) edge / count).isBetween(0.13, 0.17);
+        int withoutElements = 0;
+        for (int i = 0; i < count; i++) {
+            Hideouts.Plan plan = Hideouts.plan(random, false);
+            assertThat(plan).isNotEqualTo(Hideouts.Plan.BEHIND);
+            withoutElements += plan == Hideouts.Plan.EDGE ? 1 : 0;
+        }
+        assertThat((double) withoutElements / count).isBetween(0.13, 0.17);
+    }
+
+    @Test
+    void neverTwiceBehindTheSameElementInARow() {
+        List<Hideouts.Box> covers = Foreground.layout(Foreground.DAY, WIDTH, HEIGHT);
+        SplittableRandom random = new SplittableRandom(12);
+        for (int i = 0; i < 300; i++) {
+            int excluded = i % covers.size();
+            Hideouts.Hideout hideout = Hideouts.next(random, WIDTH, HEIGHT, 410, MENU, covers, null,
+                Hideouts.Family.BEHIND, excluded);
+            if (hideout != null) {
+                assertThat(hideout.element()).isNotEqualTo(excluded).isBetween(0, covers.size() - 1);
+            }
+        }
     }
 
     @Test
@@ -112,7 +134,8 @@ class HideoutsTest {
             Set<Hideouts.Kind> kinds = EnumSet.noneOf(Hideouts.Kind.class);
             Spots.Spot previous = null;
             for (int i = 0; i < 1000; i++) {
-                Hideouts.Hideout hideout = Hideouts.next(random, WIDTH, HEIGHT, side, MENU, covers, previous, true);
+                Hideouts.Hideout hideout = Hideouts.next(random, WIDTH, HEIGHT, side, MENU, covers, previous,
+                    Hideouts.Family.BEHIND, -1);
                 if (hideout == null) {
                     continue;
                 }

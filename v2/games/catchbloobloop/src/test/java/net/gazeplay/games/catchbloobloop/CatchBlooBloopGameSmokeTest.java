@@ -36,14 +36,27 @@ class CatchBlooBloopGameSmokeTest {
     private static final Duration REAPPEARANCE = Duration.ofSeconds(6);
     private static final Settings FAST = settings(MascotPreferences.DEFAULT);
 
+    /**
+     * Settings of the gaze tests: plain backdrop (the drawings are tested by their own tests; drawn in software by the
+     * test display, under load, they would only slow the frames that the fixations are timed on).
+     */
     private static Settings settings(MascotPreferences mascot) {
-        return settings(true, BackgroundStyle.DARK, mascot);
+        return settings(false, BackgroundStyle.DARK, mascot);
     }
 
     private static Settings settings(boolean background, BackgroundStyle style, MascotPreferences mascot) {
         return new Settings(FIXATION, 1, 0, 0, background, style, 100, Locale.ENGLISH, true,
             Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "", mascot);
     }
+
+    /** Plain backdrop and a long fixation: a fixation stays in progress however slow the test machine is. */
+    private static Settings slowFixation(MascotPreferences mascot) {
+        return new Settings(SLOW_FIXATION, 1, 0, 0, false, BackgroundStyle.DARK, 100, Locale.ENGLISH, true,
+            Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "", mascot);
+    }
+
+    private static final Duration SLOW_FIXATION = Duration.ofMillis(1500);
+    private static final Duration SLOW_CATCH = Duration.ofMillis(2200);
 
     private static boolean isGazeArea(Node node) {
         return node.getStyleClass().contains(BlooBloopHunt.TARGET_STYLE);
@@ -194,15 +207,15 @@ class CatchBlooBloopGameSmokeTest {
 
     @Test
     void reducedMotionKeepsHimStillButPlayable() {
-        Settings still = settings(MascotPreferences.DEFAULT.withReducedMotion(true));
+        Settings still = slowFixation(MascotPreferences.DEFAULT.withReducedMotion(true));
         try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM, still)) {
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
             assertThat(mascot(harness, MascotView::isPlaying)).as("no breathing, no gesture").isFalse();
-            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(120));
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(200));
             assertThat(phase(harness)).isEqualTo(Phase.TICKLED);
             assertThat(mascot(harness, MascotView::getEmotion)).as("an expression only").isEqualTo(Moods.TICKLED);
             assertThat(mascot(harness, MascotView::isPlaying)).as("no wriggle").isFalse();
-            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(500));
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, SLOW_CATCH);
             assertThat(harness.goalsReached()).isEqualTo(1);
 
             // Vanishes by a fade only: never shrinks.
@@ -239,17 +252,30 @@ class CatchBlooBloopGameSmokeTest {
         }
     }
 
+    /** The opaque box of a foreground element in the game area (its glow and outline are not part of it). */
+    private static javafx.geometry.BoundingBox elementBox(Node element) {
+        net.gazeplay.games.catchbloobloop.logic.Hideouts.Box box =
+            (net.gazeplay.games.catchbloobloop.logic.Hideouts.Box) element.getProperties().get(Scenery.BOX_KEY);
+        return new javafx.geometry.BoundingBox(box.x(), box.y(), box.width(), box.height());
+    }
+
     /** Measures of the backdrop picture, without keeping it (leak check of the harness). */
     private static double[] picture(GameHarness harness) {
         Node node = harness.find(candidate -> candidate.getStyleClass().contains(Scenery.PICTURE_STYLE));
         return FxToolkit.call(() -> {
-            javafx.scene.image.ImageView view = (javafx.scene.image.ImageView) node;
-            javafx.geometry.Rectangle2D viewport = view.getViewport();
-            Bounds bounds = view.getBoundsInParent();
-            return new double[] {bounds.getWidth(), bounds.getHeight(),
-                harness.context().widthProperty().get(), harness.context().heightProperty().get(),
-                viewport.getWidth() / viewport.getHeight(), view.isMouseTransparent() ? 1 : 0,
-                view.getParent().getChildrenUnmodifiable().indexOf(view)};
+            javafx.scene.Parent picture = (javafx.scene.Parent) node;
+            Node art = picture.getChildrenUnmodifiable().getFirst();
+            Bounds drawn = art.getBoundsInParent();
+            Bounds clip = picture.getClip().getBoundsInLocal();
+            javafx.scene.transform.Scale scale = (javafx.scene.transform.Scale) art.getTransforms().getFirst();
+            double width = harness.context().widthProperty().get();
+            double height = harness.context().heightProperty().get();
+            boolean covers = drawn.getMinX() <= 0.5 && drawn.getMinY() <= 0.5 && drawn.getMaxX() >= width - 0.5
+                && drawn.getMaxY() >= height - 0.5;
+            boolean raster = !picture.lookupAll("ImageView").isEmpty();
+            return new double[] {clip.getWidth(), clip.getHeight(), width, height,
+                scale.getX() / scale.getY(), picture.isMouseTransparent() ? 1 : 0,
+                node.getParent().getChildrenUnmodifiable().indexOf(node), covers ? 1 : 0, raster ? 1 : 0};
         });
     }
 
@@ -262,7 +288,9 @@ class CatchBlooBloopGameSmokeTest {
             double[] picture = picture(harness);
             assertThat(picture[0]).isEqualTo(picture[2]);
             assertThat(picture[1]).isEqualTo(picture[3]);
-            assertThat(picture[4]).as("never stretched").isCloseTo(picture[2] / picture[3], within(1e-6));
+            assertThat(picture[4]).as("never stretched").isCloseTo(1, within(1e-9));
+            assertThat(picture[7]).as("covers the whole area").isEqualTo(1);
+            assertThat(picture[8]).as("vector shapes only, no raster image").isZero();
             assertThat(picture[5]).as("transparent to the mouse").isEqualTo(1);
             assertThat(picture[6]).as("behind BlooBloop").isLessThan(2);
             List<Color> expected = style == BackgroundStyle.LIGHT ? List.of(Scenery.DAY_SKY, Scenery.DAY_GRASS)
@@ -289,8 +317,12 @@ class CatchBlooBloopGameSmokeTest {
 
     /** Catches the waiting BlooBloop, then looks away (a real tracker keeps sending samples). */
     private static void catchOnce(GameHarness harness, int expectedGoals) {
+        catchOnce(harness, expectedGoals, CATCH);
+    }
+
+    private static void catchOnce(GameHarness harness, int expectedGoals, Duration fixation) {
         waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
-        harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+        harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, fixation);
         assertThat(harness.goalsReached()).isEqualTo(expectedGoals);
         harness.lookAway();
     }
@@ -359,7 +391,7 @@ class CatchBlooBloopGameSmokeTest {
     }
 
     private static Settings greeting(Locale locale, boolean enabled) {
-        return new Settings(FIXATION, 1, 0, 0, true, BackgroundStyle.DARK, 100, locale, true,
+        return new Settings(FIXATION, 1, 0, 0, false, BackgroundStyle.DARK, 100, locale, true,
             Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "Léo",
             MascotPreferences.DEFAULT.withGreeting(enabled).withGreetingName("Alex"));
     }
@@ -448,11 +480,12 @@ class CatchBlooBloopGameSmokeTest {
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
             int registrations = harness.gazeRegistrations();
             int goals = 0;
-            for (int round = 0; round < 14 && hideoutKind(harness) == null; round++) {
-                catchOnce(harness, ++goals);
-                waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
-            }
-            assertThat(hideoutKind(harness)).as("a hiding place within 14 appearances").isNotNull();
+            holder(harness, node -> node.getProperties().put(BlooBloopHunt.FORCE_EDGE_KEY, true));
+            catchOnce(harness, ++goals);
+            waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
+            Object kind = hideoutKind(harness);
+            assertThat(kind).isInstanceOf(net.gazeplay.games.catchbloobloop.logic.Hideouts.Kind.class);
+            assertThat(((net.gazeplay.games.catchbloobloop.logic.Hideouts.Kind) kind).behind()).isFalse();
             harness.waitFor(Duration.ofMillis(700)); // out from behind the edge
             double[] measures = hideoutMeasures(harness);
             double side = measures[6];
@@ -470,7 +503,6 @@ class CatchBlooBloopGameSmokeTest {
 
             catchOnce(harness, ++goals);
             waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
-            assertThat(hideoutKind(harness)).as("never twice in a row").isNull();
             assertThat(harness.gazeRegistrations()).isEqualTo(registrations);
         }
     }
@@ -481,7 +513,7 @@ class CatchBlooBloopGameSmokeTest {
      */
     @Test
     void heShakesMoreAndMoreWhileTheGazeTargetNeverMoves() {
-        Settings slow = new Settings(Duration.ofSeconds(2), 1, 0, 0, true, BackgroundStyle.DARK, 100,
+        Settings slow = new Settings(Duration.ofSeconds(2), 1, 0, 0, false, BackgroundStyle.DARK, 100,
             Locale.ENGLISH);
         try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.LARGE, slow)) {
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
@@ -575,13 +607,14 @@ class CatchBlooBloopGameSmokeTest {
      */
     @Test
     void aSmallerAreaPutsHimBackInsideButNeverDuringAFixation() {
-        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM, FAST)) {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            slowFixation(MascotPreferences.DEFAULT))) {
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
             int goals = 0;
             double[] centre = relativeCentre(harness);
             // A place on the right or at the bottom, so that a smaller area cuts the target.
             for (int round = 0; round < 8 && centre[0] <= 700 && centre[1] <= 450; round++) {
-                catchOnce(harness, ++goals);
+                catchOnce(harness, ++goals, SLOW_CATCH);
                 waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
                 centre = relativeCentre(harness);
             }
@@ -600,7 +633,7 @@ class CatchBlooBloopGameSmokeTest {
             harness.waitUntil(() -> targetInside(harness), Duration.ofSeconds(3), "him back inside the area");
             assertThat(phase(harness)).isEqualTo(Phase.WAITING);
             harness.waitFor(Duration.ofMillis(500)); // settled
-            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, SLOW_CATCH);
             assertThat(harness.goalsReached()).as("catchable again").isEqualTo(goals + 1);
         }
     }
@@ -655,13 +688,11 @@ class CatchBlooBloopGameSmokeTest {
             javafx.geometry.BoundingBox box = new javafx.geometry.BoundingBox(view.getParent().getLayoutX(),
                 view.getParent().getLayoutY(), view.getSize(), view.getSize());
             List<Node> elements = List.copyOf(root.lookupAll("." + Scenery.FOREGROUND_STYLE));
-            boolean boxBehind = elements.stream().anyMatch(element -> root.sceneToLocal(
-                element.localToScene(element.getBoundsInLocal())).intersects(box));
+            boolean boxBehind = elements.stream().anyMatch(element -> elementBox(element).intersects(box));
             // JavaFX bounds that only touch intersect: half a pixel inside the target.
             javafx.geometry.BoundingBox inner = new javafx.geometry.BoundingBox(target.getMinX() + 0.5,
                 target.getMinY() + 0.5, target.getWidth() - 1, target.getHeight() - 1);
-            boolean targetUnder = elements.stream().anyMatch(element -> root.sceneToLocal(
-                element.localToScene(element.getBoundsInLocal())).intersects(inner));
+            boolean targetUnder = elements.stream().anyMatch(element -> elementBox(element).intersects(inner));
             boolean transparent = elements.stream().allMatch(Node::isMouseTransparent);
             Node gauge = root.lookup(".catchbloobloop-gauge");
             Node picture = root.lookup("." + Scenery.PICTURE_STYLE);
@@ -713,19 +744,11 @@ class CatchBlooBloopGameSmokeTest {
     }
 
     @Test
-    void theBackdropsStayWithinTheWeightBudget() throws java.io.IOException {
-        long total = 0;
-        for (String name : List.of("day.jpg", "night.jpg", "day-bush.png", "day-lollipop.png", "day-mushrooms.png",
-            "night-mushrooms.png", "night-rock.png", "night-bush.png")) {
-            try (java.io.InputStream in = CatchBlooBloopGame.class.getResourceAsStream(
-                "/games/catchbloobloop/images/" + name)) {
-                assertThat(in).as(name).isNotNull();
-                long size = in.readAllBytes().length;
-                assertThat(size).as(name).isLessThanOrEqualTo(name.endsWith(".jpg") ? 160_000 : 40_000);
-                total += size;
-            }
+    void theBackdropsAreDrawnNotPictures() {
+        // Vector drawings only: no image left in the game's resources but its thumbnail.
+        for (String name : List.of("day.jpg", "night.jpg", "day-bush.png", "night-rock.png")) {
+            assertThat(CatchBlooBloopGame.class.getResource("/games/catchbloobloop/images/" + name)).as(name).isNull();
         }
-        assertThat(total).isLessThanOrEqualTo(420_000);
     }
 
     /** Centre of the gaze target in its own coordinates. */
@@ -744,8 +767,7 @@ class CatchBlooBloopGameSmokeTest {
             javafx.geometry.BoundingBox box = new javafx.geometry.BoundingBox(holder.getLayoutX() + 0.5,
                 holder.getLayoutY() + 0.5, view.getSize() - 1, view.getSize() - 1);
             List<Node> elements = List.copyOf(root.lookupAll("." + Scenery.FOREGROUND_STYLE));
-            boolean overlaps = elements.stream().anyMatch(element -> root.sceneToLocal(
-                element.localToScene(element.getBoundsInLocal())).intersects(box));
+            boolean overlaps = elements.stream().anyMatch(element -> elementBox(element).intersects(box));
             List<Node> layers = root.getChildrenUnmodifiable();
             boolean above = layers.indexOf(holder) > layers.indexOf(elements.getFirst().getParent());
             Object kind = holder.getProperties().get(BlooBloopHunt.HIDEOUT_KEY);

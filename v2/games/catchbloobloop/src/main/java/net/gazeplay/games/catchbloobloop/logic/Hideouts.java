@@ -26,8 +26,10 @@ public final class Hideouts {
     static final double CORNER_OUT = 0.15;
     /** Lean towards the inside of the screen, in degrees. */
     public static final double TILT = 25;
-    /** About one appearance in three is a hiding place. */
-    static final int ONE_IN = 3;
+    /** Share of the appearances behind a foreground element (when the backdrop has elements). */
+    public static final double BEHIND_SHARE = 0.40;
+    /** Share of the appearances at an edge or in a corner. */
+    public static final double EDGE_SHARE = 0.15;
 
     private Hideouts() {
     }
@@ -95,18 +97,46 @@ public final class Hideouts {
      *                target
      * @param tilt    lean in degrees (positive: clockwise)
      */
-    public record Hideout(Kind kind, Spots.Spot centre, Box visible, double tilt) {
+    public record Hideout(Kind kind, Spots.Spot centre, Box visible, double tilt, int element) {
+
+        /** An edge or corner hiding place (no element). */
+        public Hideout(Kind kind, Spots.Spot centre, Box visible, double tilt) {
+            this(kind, centre, visible, tilt, -1);
+        }
+    }
+
+    /** What the next appearance is: a normal place, behind an element, or at an edge or in a corner. */
+    public enum Plan {
+        NORMAL, BEHIND, EDGE
+    }
+
+    /** Which hiding places {@link #next} may choose. */
+    public enum Family {
+        ANY, BEHIND, EDGE
     }
 
     /** Rounding tolerance of the box comparisons, in pixels. */
     static final double EPSILON = 1e-6;
 
-    /** Part of his box behind a foreground element. */
-    static final double BEHIND_OUT = 0.27;
+    /** Part of his box behind a foreground element, above it (his feet and the bottom of his body). */
+    static final double BEHIND_OUT = 0.28;
+    /** Part of his box behind a foreground element, at its side (never his eyes). */
+    static final double BESIDE_OUT = 0.22;
+    /** At the side of an element, it must be at least this tall (in sides of his box) to hide him convincingly. */
+    static final double BESIDE_MIN_HEIGHT = 0.6;
+    /** Above an element, at least this part of his box width overlaps it. */
+    static final double ABOVE_MIN_OVERLAP = 0.4;
 
-    /** Whether the next appearance is a hiding place: about one in three, never twice in a row. */
-    public static boolean chooses(RandomGenerator random, boolean previousWasHideout) {
-        return !previousWasHideout && random.nextInt(ONE_IN) == 0;
+    /**
+     * What the next appearance is: about {@value #BEHIND_SHARE} behind an element (when there are elements),
+     * {@value #EDGE_SHARE} at an edge or in a corner, the rest at a normal place.
+     */
+    public static Plan plan(RandomGenerator random, boolean elements) {
+        double draw = random.nextDouble();
+        if (elements && draw < BEHIND_SHARE) {
+            return Plan.BEHIND;
+        }
+        return draw < (elements ? BEHIND_SHARE : 0) + EDGE_SHARE ? Plan.EDGE : Plan.NORMAL;
     }
 
     /** {@link #next(RandomGenerator, double, double, double, Box, List, Spots.Spot)} without foreground elements. */
@@ -124,19 +154,28 @@ public final class Hideouts {
      */
     public static Hideout next(RandomGenerator random, double width, double height, double side, Box reserved,
                                List<Box> covers, Spots.Spot previous) {
-        return next(random, width, height, side, reserved, covers, previous, false);
+        return next(random, width, height, side, reserved, covers, previous, Family.ANY, -1);
     }
 
-    /** The same, behind a foreground element only when {@code behindOnly}. */
+    /**
+     * The same, from the hiding places of {@code family} only, never behind the element of index {@code excluded}
+     * (the previous one: never twice behind the same element in a row).
+     */
     public static Hideout next(RandomGenerator random, double width, double height, double side, Box reserved,
-                               List<Box> covers, Spots.Spot previous, boolean behindOnly) {
+                               List<Box> covers, Spots.Spot previous, Family family, int excluded) {
         Box area = new Box(0, 0, width, height);
+        List<Integer> allowed = new ArrayList<>();
+        for (int i = 0; i < covers.size(); i++) {
+            if (i != excluded) {
+                allowed.add(i);
+            }
+        }
         List<Kind> edges = new ArrayList<>();
         List<Kind> elements = new ArrayList<>();
         for (Kind kind : Kind.values()) {
-            if (kind.behind() && !covers.isEmpty()) {
+            if (kind.behind() && !allowed.isEmpty() && family != Family.EDGE) {
                 elements.add(kind);
-            } else if (!kind.behind() && !behindOnly) {
+            } else if (!kind.behind() && family != Family.BEHIND) {
                 edges.add(kind);
             }
         }
@@ -145,10 +184,11 @@ public final class Hideouts {
         List<Hideout> candidates = new ArrayList<>();
         for (int i = 0; i < 32 && !kinds.isEmpty(); i++) {
             // Behind an element as often as at an edge or in a corner, when there are elements.
-            List<Kind> family = elements.isEmpty() || (!edges.isEmpty() && random.nextBoolean()) ? edges : elements;
-            Kind kind = family.get(random.nextInt(family.size()));
+            List<Kind> pool = elements.isEmpty() || (!edges.isEmpty() && random.nextBoolean()) ? edges : elements;
+            Kind kind = pool.get(random.nextInt(pool.size()));
+            int element = kind.behind() ? allowed.get(random.nextInt(allowed.size())) : -1;
             Hideout hideout = kind.behind()
-                ? behind(random, kind, covers.get(random.nextInt(covers.size())), width, height, side)
+                ? behind(random, kind, element, covers.get(element), width, height, side)
                 : place(random, kind, width, height, side, area);
             if (hideout != null && !hideout.visible().intersects(reserved)
                 && covers.stream().noneMatch(cover -> cover.intersects(hideout.visible()))) {
@@ -203,24 +243,29 @@ public final class Hideouts {
      * Behind {@code cover}: above it (the lower part of his box behind it) or beside it (one side behind it), his
      * whole box on screen; the visible part is his box less the rows or columns of the element's opaque box.
      */
-    private static Hideout behind(RandomGenerator random, Kind kind, Box cover, double width, double height,
-                                  double side) {
-        double hidden = BEHIND_OUT * side;
+    private static Hideout behind(RandomGenerator random, Kind kind, int element, Box cover, double width,
+                                  double height, double side) {
         double x;
         double y;
         Box visible;
         switch (kind) {
             case BEHIND_TOP -> {
-                double low = Math.max(0, cover.x() + cover.width() / 2 - side * 0.8);
-                double high = Math.min(width - side, cover.x() + cover.width() / 2 - side * 0.2);
+                // His box over the element, overlapping at least 40 % of his width (or the whole element).
+                double overlap = Math.min(ABOVE_MIN_OVERLAP * side, cover.width());
+                double low = Math.max(0, cover.x() + overlap - side);
+                double high = Math.min(width - side, cover.x() + cover.width() - overlap);
                 if (high < low) {
                     return null;
                 }
                 x = between(random, low, high);
-                y = cover.y() + hidden - side;
+                y = cover.y() + BEHIND_OUT * side - side;
                 visible = new Box(x, y, side, cover.y() - y);
             }
             case BEHIND_LEFT, BEHIND_RIGHT -> {
+                if (cover.height() < BESIDE_MIN_HEIGHT * side) {
+                    return null;
+                }
+                double hidden = BESIDE_OUT * side;
                 boolean left = kind == Kind.BEHIND_LEFT;
                 x = left ? cover.x() + hidden - side : cover.x() + cover.width() - hidden;
                 y = Math.min(height, cover.y() + cover.height()) - side - 0.02 * side;
@@ -234,8 +279,10 @@ public final class Hideouts {
             || Math.min(visible.width(), visible.height()) < MIN_TARGET) {
             return null;
         }
-        double tilt = kind == Kind.BEHIND_TOP ? (random.nextBoolean() ? 1 : -1) * TILT * 0.6 : -kind.outX * TILT;
-        return new Hideout(kind, new Spots.Spot(x + side / 2, y + side / 2), visible, tilt);
+        // Leaning out of the element: away from its centre.
+        double away = x + side / 2 < cover.x() + cover.width() / 2 ? -1 : 1;
+        double tilt = kind == Kind.BEHIND_TOP ? away * TILT * 0.6 : -kind.outX * TILT;
+        return new Hideout(kind, new Spots.Spot(x + side / 2, y + side / 2), visible, tilt, element);
     }
 
     private static double between(RandomGenerator random, double min, double max) {

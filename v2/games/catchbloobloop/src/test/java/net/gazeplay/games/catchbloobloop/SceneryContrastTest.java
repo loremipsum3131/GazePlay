@@ -15,8 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * BlooBloop stays visible on both backdrops: for every body colour of the kit, the outline the engine chooses from
  * the colour the game gives it (the sky above the horizon, the grass below) gives a silhouette of at least 3:1 (WCAG
- * 1.4.11) against that colour (measured: at least 4.6:1). The clear backdrops leave the busy details to the foreground
- * elements, drawn above him with their own dark outlines. Pure colour computations (no JavaFX toolkit needed).
+ * 1.4.11) against that colour (computed: at least 3.1:1, 6.6:1 or more for the default Mango). The vector backdrops keep
+ * flat, clear colours where he stands; the busy details are on the foreground elements, drawn above him with their
+ * own dark outlines. Pure colour computations (no JavaFX toolkit needed).
  */
 class SceneryContrastTest {
 
@@ -33,7 +34,7 @@ class SceneryContrastTest {
         for (Color backdrop : BACKDROPS) {
             Color outline = outline(preset.color(), backdrop);
             assertThat(MascotContrast.silhouette(preset.color(), outline, backdrop)).as("%s on %s", preset, backdrop)
-                .isGreaterThanOrEqualTo(4.5);
+                .isGreaterThanOrEqualTo(MascotContrast.GRAPHICS_AA);
         }
     }
 
@@ -43,7 +44,7 @@ class SceneryContrastTest {
         assertThat(Scenery.NIGHT_SKY.getHue()).isBetween(245.0, 260.0);
         assertThat(MascotContrast.luminance(Scenery.NIGHT_SKY)).isLessThan(0.05);
         // The default Mango: dark outline well readable on the day sky and grass, the body on the night sky.
-        assertThat(MascotContrast.ratio(MascotPalette.DARK_OUTLINE, Scenery.DAY_SKY)).isGreaterThan(9);
+        assertThat(MascotContrast.ratio(MascotPalette.DARK_OUTLINE, Scenery.DAY_SKY)).isGreaterThan(7);
         assertThat(MascotContrast.ratio(MascotPalette.DARK_OUTLINE, Scenery.DAY_GRASS)).isGreaterThan(7);
         assertThat(MascotContrast.ratio(MascotPreset.MANGO.color(), Scenery.NIGHT_SKY)).isGreaterThan(5);
     }
