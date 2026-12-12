@@ -35,6 +35,7 @@ import net.gazeplay.core.stats.GazeTrace;
 import net.gazeplay.core.stats.HeatMap;
 import net.gazeplay.core.stats.SessionRecord;
 import net.gazeplay.core.stats.StatsDirectory.StoredSession;
+import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.core.stats.StatsService;
 import net.gazeplay.sdk.GameDescriptor;
 import org.slf4j.Logger;
@@ -57,8 +58,9 @@ import java.util.function.BiConsumer;
 /**
  * Statistics of the profile (ADR-0011): its games, v2 and GazePlay 1.x, most recent first; for the chosen game
  * its results, a heat map computed on the statistics thread when shown (no image is written), and a replay of
- * the recorded positions on a neutral background. Exports the profile's statistics to a zip chosen by the user
- * and deletes them after a confirmation.
+ * the recorded positions on a neutral background. Exports the profile's statistics to a zip chosen by the user,
+ * after a warning that the zip holds sensitive data, unencrypted, and deletes them after a confirmation. Says
+ * what the profile records and how long it is kept (ADR-0012).
  * <p>
  * For the caregiver: every control is click only (no gaze target), so a gaze on this screen never acts. No
  * file is read or written on the JavaFX thread; results of the background work are ignored once the screen is
@@ -92,6 +94,7 @@ final class StatisticsScreen implements AutoCloseable {
     private final ListView<StoredSession> sessions = new ListView<>();
     private final Label status = new Label();
     private final HBox confirmation = new HBox(16);
+    private final HBox exportWarning = new HBox(16);
     private final VBox details = new VBox(8);
     private final Label results = new Label();
     private final StackPane map = new StackPane();
@@ -133,6 +136,12 @@ final class StatisticsScreen implements AutoCloseable {
      */
     StatisticsScreen(StatsService statistics, BundleTranslations texts, GameCatalog catalog, Locale locale,
                      Runnable onBack, ExportTarget exportTarget, boolean gazeDrivenCursor) {
+        this(statistics, texts, catalog, locale, onBack, exportTarget, gazeDrivenCursor, StatsPolicy.DEFAULT);
+    }
+
+    /** @param policy what the profile records and how long it is kept ({@code STATS_*}), told on the screen */
+    StatisticsScreen(StatsService statistics, BundleTranslations texts, GameCatalog catalog, Locale locale,
+                     Runnable onBack, ExportTarget exportTarget, boolean gazeDrivenCursor, StatsPolicy policy) {
         this.statistics = statistics;
         this.gazeDrivenCursor = gazeDrivenCursor;
         this.texts = texts;
@@ -145,7 +154,7 @@ final class StatisticsScreen implements AutoCloseable {
         title.getStyleClass().add("screen-title");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button export = button("stats-export", texts.text("stats.export"), this::export);
+        Button export = button("stats-export", texts.text("stats.export"), () -> showExportWarning(true));
         Button delete = button("stats-delete", texts.text("stats.delete"), this::askToDelete);
         Button back = button("stats-back", texts.text("stats.back"), onBack);
         HBox top = new HBox(16, title, spacer, export, delete, back);
@@ -164,9 +173,28 @@ final class StatisticsScreen implements AutoCloseable {
         confirmation.getStyleClass().add("stats-confirmation");
         showConfirmation(false);
 
+        // The zip leaves GazePlay's control: say so every time, before the file is chosen.
+        Label warning = new Label(texts.text("stats.exportWarning"));
+        warning.setId("stats-export-warning-text");
+        warning.setWrapText(true);
+        warning.getStyleClass().add("settings-warning");
+        HBox.setHgrow(warning, Priority.ALWAYS);
+        exportWarning.getChildren().addAll(warning,
+            button("stats-export-confirm", texts.text("stats.exportContinue"), this::export),
+            button("stats-export-cancel", texts.text("stats.cancel"), () -> showExportWarning(false)));
+        exportWarning.setId("stats-export-warning");
+        exportWarning.setAlignment(Pos.CENTER_LEFT);
+        exportWarning.getStyleClass().add("stats-confirmation");
+        showExportWarning(false);
+
+        Label privacy = new Label(privacyText(texts, policy));
+        privacy.setId("stats-privacy");
+        privacy.setWrapText(true);
+        privacy.getStyleClass().add("hint");
+
         status.setId("stats-status");
         status.getStyleClass().add("hint");
-        VBox header = new VBox(12, top, confirmation, status);
+        VBox header = new VBox(12, top, privacy, confirmation, exportWarning, status);
         header.setPadding(new Insets(24, 24, 12, 24));
 
         sessions.setId("stats-sessions");
@@ -231,6 +259,12 @@ final class StatisticsScreen implements AutoCloseable {
         return view;
     }
 
+    /** What the profile records and how long it is kept, in the words of the settings screen. */
+    static String privacyText(BundleTranslations texts, StatsPolicy policy) {
+        return texts.text("stats.privacy", texts.text("settings.statsRecording." + policy.recording().name()),
+            SettingsScreen.retentionText(texts, policy.retentionDays()));
+    }
+
     private static Button button(String id, String text, Runnable action) {
         Button button = new Button(text);
         button.setId(id);
@@ -239,7 +273,18 @@ final class StatisticsScreen implements AutoCloseable {
         return button;
     }
 
+    private void showExportWarning(boolean visible) {
+        if (visible) {
+            showConfirmation(false);
+        }
+        exportWarning.setVisible(visible);
+        exportWarning.setManaged(visible);
+    }
+
     private void showConfirmation(boolean visible) {
+        if (visible) {
+            showExportWarning(false);
+        }
         confirmation.setVisible(visible);
         confirmation.setManaged(visible);
         confirmDelay.stop();
@@ -313,7 +358,9 @@ final class StatisticsScreen implements AutoCloseable {
             }
             shown = record;
             String text = summary(record);
-            if (record.trace().size() == 0) {
+            if (!record.trace().recorded()) {
+                text += "\n" + texts.text("stats.noTrace");
+            } else if (record.trace().size() == 0) {
                 text += "\n" + texts.text("stats.noPositions");
             } else if (record.trace().truncated()) {
                 text += "\n" + texts.text("stats.truncated");
@@ -471,7 +518,7 @@ final class StatisticsScreen implements AutoCloseable {
     }
 
     private void export() {
-        showConfirmation(false);
+        showExportWarning(false);
         Window owner = view.getScene() == null ? null : view.getScene().getWindow();
         Optional<Path> target = exportTarget.choose(owner);
         if (target.isEmpty()) {

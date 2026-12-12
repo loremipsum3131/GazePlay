@@ -67,7 +67,13 @@ class GameSessionStatisticsTest {
             FxToolkit.run(session::close);
             assertThat(FxToolkit.call(gaze::registeredCount)).isZero();
 
+            // Saved on the writing thread, listed on the reading thread: wait for the save.
             List<StatsDirectory.StoredSession> saved = service.list().get(10, TimeUnit.SECONDS);
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (saved.isEmpty() && System.nanoTime() < deadline) {
+                TimeUnit.MILLISECONDS.sleep(20);
+                saved = service.list().get(10, TimeUnit.SECONDS);
+            }
             assertThat(saved).hasSize(1);
             assertThat(saved.get(0).file().getParent().getParent().getFileName()).hasToString("test-game");
             SessionRecord record = service.load(saved.get(0).file()).get(10, TimeUnit.SECONDS);

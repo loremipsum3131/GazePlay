@@ -23,6 +23,7 @@ import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.settings.AppSettings;
 import net.gazeplay.core.settings.LegacySettingsReader;
 import net.gazeplay.core.settings.SettingKeys;
+import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Settings;
 
@@ -36,7 +37,8 @@ import java.util.function.Consumer;
 /**
  * Settings of the profile in use (v1 {@code ConfigurationContext}, the settings players need most): language,
  * eye tracker, fixation length, animation speed, volumes, background, gauge colour and size,
- * {@code GAZE_DRIVEN_CURSOR}. Values are read from and written to the profile's v1 file, in the v1 format.
+ * {@code GAZE_DRIVEN_CURSOR}, and what the statistics keep ({@code STATS_RECORDING}, {@code STATS_RETENTION_DAYS},
+ * ADR-0012). Values are read from and written to the profile's v1 file, in the v1 format.
  * <p>
  * Meant for the caregiver: controls work with the mouse and keyboard, and the screen is reached by a
  * click-only tile. Changes apply to the next game launched; a new eye tracker needs a restart, which the
@@ -82,6 +84,9 @@ final class SettingsScreen {
     /** Gauge colours offered by v1 ({@code ProgressBarControl}). */
     static final List<String> GAUGE_COLOURS = List.of("RED", "ORANGE", "YELLOW", "LIMEGREEN", "CYAN", "DODGERBLUE",
         "VIOLET");
+
+    /** Retentions offered ({@code STATS_RETENTION_DAYS}): forever, 30, 90 or 365 days. */
+    static final List<Integer> RETENTIONS = List.of(0, 30, 90, 365);
 
     static final String MOUSE = "mouse_control";
     static final String TOBII = "tobii";
@@ -134,6 +139,9 @@ final class SettingsScreen {
         add("settings.musicVolume", volume(SettingKeys.MUSIC_VOLUME, game.musicVolume()));
         add("settings.background", background(game.backgroundEnabled()));
         add("settings.backgroundStyle", backgroundStyle(game.backgroundStyle()));
+        section("settings.section.statistics");
+        add("settings.statsRecording", statsRecording(current.statistics().recording()));
+        add("settings.statsRetention", statsRetention(current.statistics().retentionDays()));
         form.snapshot();
 
         ScrollPane scroll = new ScrollPane(grid);
@@ -328,6 +336,46 @@ final class SettingsScreen {
         box.setSelected(enabled);
         form.track(() -> Map.of(SettingKeys.BACKGROUND_ENABLED, Boolean.toString(box.isSelected())));
         return box;
+    }
+
+    private Node statsRecording(StatsPolicy.Recording value) {
+        ChoiceBox<StatsPolicy.Recording> box = new ChoiceBox<>();
+        box.setId("settings-stats-recording");
+        box.getItems().addAll(StatsPolicy.Recording.values());
+        box.setConverter(converter(v -> texts.text("settings.statsRecording." + v.name())));
+        box.setValue(value);
+        form.track(() -> Map.of(SettingKeys.STATS_RECORDING, box.getValue().value()));
+        Label hint = new Label(texts.text("settings.statsRecording.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        return new VBox(8, box, hint);
+    }
+
+    private Node statsRetention(int days) {
+        ChoiceBox<Integer> box = new ChoiceBox<>();
+        box.setId("settings-stats-retention");
+        box.getItems().addAll(retentionChoices(days));
+        box.setConverter(converter(v -> retentionText(texts, v)));
+        box.setValue(days);
+        form.track(() -> Map.of(SettingKeys.STATS_RETENTION_DAYS, Integer.toString(box.getValue())));
+        Label hint = new Label(texts.text("settings.statsRetention.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        return new VBox(8, box, hint);
+    }
+
+    /** {@link #RETENTIONS}, and the configured value if it is another one (written by hand), never changed silently. */
+    static List<Integer> retentionChoices(int configured) {
+        List<Integer> choices = new ArrayList<>(RETENTIONS);
+        if (!choices.contains(configured)) {
+            choices.add(configured);
+        }
+        return choices;
+    }
+
+    /** A retention as shown: "Unlimited", or a number of days. */
+    static String retentionText(BundleTranslations texts, int days) {
+        return days == 0 ? texts.text("settings.statsRetention.forever") : texts.text("settings.statsRetention.days", days);
     }
 
     private Node backgroundStyle(BackgroundStyle style) {

@@ -173,7 +173,7 @@ final class Navigator {
     void showStatistics() {
         resetScreen();
         StatisticsScreen screen = new StatisticsScreen(statistics, texts, catalog, settings.game().locale(),
-            this::showMenu, StatisticsScreen.fileChooser(texts), settings.gazeDrivenCursor());
+            this::showMenu, StatisticsScreen.fileChooser(texts), settings.gazeDrivenCursor(), settings.statistics());
         screenScope.add(screen::close);
         content.getChildren().setAll(screen.view());
     }
@@ -292,7 +292,7 @@ final class Navigator {
             System.nanoTime());
         session.setOnRoundEnd(() -> roundEnded(game, variant));
         session.setQuitKey(GazePlayApplication.parseKey(settings.quitKey()));
-        session.recordStatistics(statistics);
+        session.recordStatistics(statistics, settings.statistics().recording());
         try {
             session.start();
             // The home button above the game (absent when the quit key is the only way out).

@@ -172,6 +172,8 @@ public final class GazePlayApplication extends Application {
         }
         statistics = new StatsService(new StatsDirectory(profile.profile().directory().resolve("statistics"),
             profile.profile().directory()));
+        // STATS_RETENTION_DAYS (ADR-0012): old v2 sessions deleted in the background, after nothing else.
+        purgeOldStatistics(statistics, settings.statistics());
         navigator = new Navigator(root, settings, texts, catalog, legacy, gaze, statistics);
         settingsService = new SettingsService(profile,
             launch.gazeCursor() == null ? null : AppSettings.GazeCursor.parse(launch.gazeCursor()), trackerSetting);
@@ -188,6 +190,11 @@ public final class GazePlayApplication extends Application {
             navigator.showNotice(texts.text("profiles.invalid", startup.invalidUser(),
                 texts.text(startup.invalidReason().messageKey())));
         }
+    }
+
+    @SuppressWarnings("FutureReturnValueIgnored") // StatsService.purge logs its failures.
+    private static void purgeOldStatistics(StatsService statistics, net.gazeplay.core.stats.StatsPolicy policy) {
+        statistics.purge(policy);
     }
 
     private BundleTranslations texts(AppSettings settings) {

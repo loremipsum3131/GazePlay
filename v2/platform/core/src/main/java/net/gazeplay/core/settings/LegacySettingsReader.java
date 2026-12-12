@@ -1,5 +1,6 @@
 package net.gazeplay.core.settings;
 
+import net.gazeplay.core.stats.StatsPolicy;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.Settings;
 import org.slf4j.Logger;
@@ -114,7 +115,9 @@ public final class LegacySettingsReader {
             (eyeTracker == null || eyeTracker.isBlank()) ? "tobii" : eyeTracker.trim(),
             (quitKey == null || quitKey.isBlank()) ? "Q" : quitKey.trim(),
             path(filesDirectory, defaultFilesDirectory),
-            AppSettings.GazeCursor.parse(p.getProperty("GAZE_DRIVEN_CURSOR")));
+            AppSettings.GazeCursor.parse(p.getProperty("GAZE_DRIVEN_CURSOR")),
+            new StatsPolicy(StatsPolicy.Recording.parse(p.getProperty(SettingKeys.STATS_RECORDING)),
+                StatsPolicy.parseRetentionDays(p.getProperty(SettingKeys.STATS_RETENTION_DAYS))));
     }
 
     /** An invalid path (forbidden characters on Windows...) falls back to the default, never stops start-up. */

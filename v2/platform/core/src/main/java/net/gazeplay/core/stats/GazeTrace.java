@@ -27,6 +27,7 @@ public final class GazeTrace {
     private byte[] channels = new byte[256];
     private int size;
     private boolean truncated;
+    private boolean recorded = true;
 
     public GazeTrace() {
         this(MAX_POINTS);
@@ -46,6 +47,9 @@ public final class GazeTrace {
      */
     public void add(long millis, double x, double y, GazeChannel channel) {
         Objects.requireNonNull(channel, "channel");
+        if (!recorded) {
+            throw new IllegalStateException("Positions of this game are not recorded");
+        }
         if (size == maxPoints) {
             truncated = true;
             return;
@@ -62,6 +66,26 @@ public final class GazeTrace {
         ys[size] = (float) y;
         channels[size] = channel == GazeChannel.GAZE ? GAZE_CODE : MOUSE_CODE;
         size++;
+    }
+
+    /**
+     * An empty trace of a game whose positions were not recorded ({@code STATS_RECORDING=summary}, ADR-0012):
+     * written without {@code points}, and shown as "no trace recorded".
+     */
+    public static GazeTrace notRecorded() {
+        GazeTrace trace = new GazeTrace(1);
+        trace.markNotRecorded();
+        return trace;
+    }
+
+    /** Marks the positions as not recorded (read from a file without positions). */
+    void markNotRecorded() {
+        recorded = false;
+    }
+
+    /** Whether the positions were recorded (false: a summary-only game, see {@link #notRecorded()}). */
+    public boolean recorded() {
+        return recorded;
     }
 
     /** Marks the trace as incomplete (read from a file that says so). */
