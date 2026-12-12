@@ -42,6 +42,7 @@ public final class GooseGame implements Game<GooseVariant>, Square.Game {
     static final String ROLL_STYLE = "goosegame-roll";
     static final String PAWN_STYLE = "goosegame-pawn";
     static final String MESSAGE_STYLE = "goosegame-message";
+    static final String TURN_STYLE = "goosegame-turn";
 
     /** v1 pawn colours, in the order of the players. */
     private static final String[] COLOURS = {"Blue", "Orange", "green", "Yellow", "Red"};
@@ -138,6 +139,7 @@ public final class GooseGame implements Game<GooseVariant>, Square.Game {
         turnIndicator.setImage(context.assets().image("images/" + COLOURS[0] + ".png"));
         turnIndicator.setFitHeight(width / 12);
         turnIndicator.setFitWidth(width / 12);
+        turnIndicator.getStyleClass().add(TURN_STYLE);
         double centreX = width / 2 - turnIndicator.getFitWidth() / 2;
         double centreY = height / 2 - turnIndicator.getFitHeight() / 2;
         showPlayingBiboule = context.scope().animate(new Timeline(
