@@ -83,6 +83,7 @@ final class BlooBloopHunt {
     private FlightPath path;
     private int glidePlayed;
     private boolean frisking;
+    private boolean greeted;
     private MascotView mascot;
     private double side;
     private Spots.Spot place;
@@ -288,6 +289,12 @@ final class BlooBloopHunt {
         show.playFromStart();
         mascot.play(context.random().nextBoolean() ? MascotAnimation.PEEK : MascotAnimation.CELEBRATE);
         ready();
+        if (!greeted) {
+            // First appearance only (never during a flight): "Hello Alex!" when the profile asked for it. Not
+            // blocking: he can be tickled and caught meanwhile; a catch ends the greeting.
+            greeted = true;
+            mascot.greet(context, null);
+        }
     }
 
     /** Shown at his place and waiting: armed at once only if no gaze rests on him. */
@@ -304,7 +311,10 @@ final class BlooBloopHunt {
         setPhase();
         gesture.stop();
         notes.reset();
-        mascot.setEmotion(Moods.TICKLED);
+        if (!mascot.isSpeaking()) {
+            // A new emotion would end the greeting: he laughs once it is over (or once caught).
+            mascot.setEmotion(Moods.TICKLED);
+        }
         wriggle();
     }
 
@@ -326,6 +336,7 @@ final class BlooBloopHunt {
         setPhase();
         gesture.stop();
         gauge.setVisible(false);
+        mascot.stopSpeaking();
         context.stats().goalReached();
         mascot.lookAtCentre();
         mascot.setEmotion(Moods.CAUGHT);

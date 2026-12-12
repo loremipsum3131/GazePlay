@@ -342,4 +342,66 @@ class CatchBlooBloopGameSmokeTest {
             assertThat(mascot(harness, MascotView::isPlaying)).isFalse();
         }
     }
+
+    private static Settings greeting(Locale locale, boolean enabled) {
+        return new Settings(FIXATION, 1, 0, 0, true, BackgroundStyle.DARK, 100, locale, true,
+            Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "Léo",
+            MascotPreferences.DEFAULT.withGreeting(enabled).withGreetingName("Alex"));
+    }
+
+    private static String bubbleText(GameHarness harness) {
+        Node node = harness.find(candidate -> candidate.getStyleClass().contains("mascot-bubble-text"));
+        return FxToolkit.call(() -> ((javafx.scene.control.Label) node).getText());
+    }
+
+    @Test
+    void aGreetingProfileIsGreetedAtTheFirstAppearanceThenPlays() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            greeting(Locale.ENGLISH, true))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            assertThat(mascot(harness, MascotView::isSpeaking)).isTrue();
+            assertThat(bubbleText(harness)).isEqualTo("Hello Alex!");
+            harness.waitUntil(() -> !mascot(harness, MascotView::isSpeaking), Duration.ofSeconds(5),
+                "the end of the greeting");
+            catchOnce(harness, 1);
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            assertThat(mascot(harness, MascotView::isSpeaking)).as("only at the first appearance").isFalse();
+        }
+    }
+
+    @Test
+    void theGreetingSpeaksThePlayersLanguage() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            greeting(Locale.FRENCH, true))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            assertThat(bubbleText(harness)).isEqualTo("Bonjour Alex !");
+        }
+    }
+
+    @Test
+    void noGreetingByDefault() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            greeting(Locale.ENGLISH, false))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            harness.waitFor(Duration.ofMillis(300));
+            assertThat(mascot(harness, MascotView::isSpeaking)).isFalse();
+        }
+    }
+
+    @Test
+    void aCatchDuringTheGreetingEndsItAndCounts() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.LARGE,
+            greeting(Locale.ENGLISH, true))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            assertThat(mascot(harness, MascotView::isSpeaking)).isTrue();
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(250));
+            assertThat(mascot(harness, MascotView::isSpeaking)).as("tickled: still greeting").isTrue();
+            assertThat(phase(harness)).isEqualTo(Phase.TICKLED);
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(500));
+            assertThat(harness.goalsReached()).isEqualTo(1);
+            assertThat(mascot(harness, MascotView::isSpeaking)).as("bubble removed by the catch").isFalse();
+            harness.lookAway();
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+        }
+    }
 }
