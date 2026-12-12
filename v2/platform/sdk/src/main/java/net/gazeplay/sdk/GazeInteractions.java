@@ -20,4 +20,12 @@ public interface GazeInteractions {
 
     /** Low-level gaze events (enter / move / exit) on {@code node}, in the node's local coordinates. */
     GazeRegistration onGaze(Node node, NodeGazeHandler handler);
+
+    /**
+     * The same events as {@link #onGaze(Node, NodeGazeHandler)}, with the channel each one comes from (eye tracker
+     * or pointer), for the v1 games that reacted differently to {@code GAZE_MOVED} and {@code MOUSE_MOVED} (room:
+     * rotation step; draw: one tracker sample in five). Read only: the events, their order and what the other
+     * targets receive are exactly those of {@code onGaze(node, handler)}.
+     */
+    GazeRegistration onGaze(Node node, ChannelGazeHandler handler);
 }

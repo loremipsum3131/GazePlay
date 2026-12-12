@@ -2,7 +2,6 @@ package net.gazeplay.core.session;
 
 import javafx.scene.media.AudioClip;
 import net.gazeplay.sdk.Assets;
-import net.gazeplay.sdk.Audio;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +12,7 @@ import java.util.Map;
  * Sound effects as {@link AudioClip}s (decoded once, played without creating a media player per sound:
  * v1 created a {@code MediaPlayer} per effect and never disposed it). Clips are stopped when the session ends.
  */
-public final class ClipAudio implements Audio {
+public final class ClipAudio {
 
     private static final Logger log = LoggerFactory.getLogger(ClipAudio.class);
 
@@ -27,7 +26,7 @@ public final class ClipAudio implements Audio {
         this.volume = volume;
     }
 
-    @Override
+    /** {@link net.gazeplay.sdk.Audio#play}. */
     public void play(String path) {
         if (volume <= 0 || failed.contains(path)) {
             return;

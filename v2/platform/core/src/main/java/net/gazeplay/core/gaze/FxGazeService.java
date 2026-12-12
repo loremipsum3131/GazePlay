@@ -18,6 +18,7 @@ import net.gazeplay.gaze.GazeEventType;
 import net.gazeplay.gaze.GazeSample;
 import net.gazeplay.gaze.SampleQueue;
 import net.gazeplay.gaze.mouse.MouseGazeSource;
+import net.gazeplay.sdk.ChannelGazeHandler;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GazeRegistration;
@@ -168,6 +169,26 @@ public final class FxGazeService implements AutoCloseable {
         return registerBoth(node, listener)::close;
     }
 
+    /**
+     * Raw gaze events of {@code node}, in local coordinates, with their channel. The same registrations as
+     * {@link #register(Node, NodeGazeHandler)} (the node's own pointer events and a tracker target): the channel is
+     * the registration the event comes from, nothing else changes.
+     */
+    public GazeRegistration register(Node node, ChannelGazeHandler handler) {
+        Objects.requireNonNull(handler, "handler");
+        GazeListener pointer = isolated(localized(node, net.gazeplay.sdk.GazeChannel.POINTER, handler));
+        GazeListener eyeTracker = isolated(localized(node, net.gazeplay.sdk.GazeChannel.EYE_TRACKER, handler));
+        return registerBoth(node, pointer, eyeTracker)::close;
+    }
+
+    private static GazeListener localized(Node node, net.gazeplay.sdk.GazeChannel channel, ChannelGazeHandler handler) {
+        return (type, sample) -> {
+            Point2D local = sample.valid() ? node.screenToLocal(sample.screenX(), sample.screenY()) : null;
+            handler.handle(channel, type, local == null ? Double.NaN : local.getX(),
+                local == null ? Double.NaN : local.getY());
+        };
+    }
+
     /** Fixation on {@code node}; {@code action} runs on the JavaFX thread. */
     public DwellRegistration registerDwell(Node node, DwellSpec spec, Runnable action) {
         return registerDwell(node, spec, action, true);
@@ -203,8 +224,13 @@ public final class FxGazeService implements AutoCloseable {
     }
 
     private BothRegistrations registerBoth(Node node, GazeListener listener) {
-        MouseRegistration mouse = new MouseRegistration(node, listener);
-        return new BothRegistrations(mouse, trackerDispatcher.register(new NodeGazeTarget(node), listener));
+        return registerBoth(node, listener, listener);
+    }
+
+    /** The pointer channel ({@code pointer}) and the eye-tracker channel ({@code eyeTracker}) of one node. */
+    private BothRegistrations registerBoth(Node node, GazeListener pointer, GazeListener eyeTracker) {
+        MouseRegistration mouse = new MouseRegistration(node, pointer);
+        return new BothRegistrations(mouse, trackerDispatcher.register(new NodeGazeTarget(node), eyeTracker));
     }
 
     /** Where a recorded sample comes from. */

@@ -5,6 +5,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
+import net.gazeplay.core.data.GameDataStore;
 import net.gazeplay.core.gaze.FxGazeService;
 import net.gazeplay.core.session.GameSession;
 import net.gazeplay.sdk.Game;
@@ -37,6 +38,8 @@ public final class GameHarness implements AutoCloseable {
     private Stage stage;
     private FxGazeService gazeService;
     private GameSession session;
+    private GameDataStore gameData;
+    private int fileDialogs;
     private boolean ended;
 
     private GameHarness() {
@@ -44,7 +47,49 @@ public final class GameHarness implements AutoCloseable {
 
     /** Starts {@code game} with {@code variant} in an 1280x800 window. */
     public static <V extends Enum<V>> GameHarness launch(Class<? extends Game<V>> game, V variant, Settings settings) {
+        return launch(game, variant, settings, Options.DEFAULT);
+    }
+
+    /**
+     * What the application would give the game besides its settings: the number chosen on the variant screen, the
+     * file the caregiver chooses in the file dialog, the profile folder of {@link GameContext#storage()},
+     * {@code GAZE_DRIVEN_CURSOR}.
+     *
+     * @param variantNumber    number of a {@link net.gazeplay.sdk.NumberedVariant}, or null for its default
+     * @param chosenFile       file every file dialog returns, or null: the dialog is cancelled (never the real dialog)
+     * @param profileDirectory profile folder (a temporary folder of the test) where {@code storage()} writes
+     *                         {@code data/<id>/<key>.txt}, or null: data kept in memory for the game only
+     * @param gazeDrivenCursor clicks ignored by {@link net.gazeplay.sdk.Caregiver#onClick}, as with
+     *                         {@code GAZE_DRIVEN_CURSOR}
+     */
+    public record Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
+                          boolean gazeDrivenCursor) {
+
+        /** Nothing chosen, data in memory, clicks accepted. */
+        public static final Options DEFAULT = new Options(null, null, null, false);
+
+        public Options withVariantNumber(int number) {
+            return new Options(number, chosenFile, profileDirectory, gazeDrivenCursor);
+        }
+
+        public Options withChosenFile(java.nio.file.Path file) {
+            return new Options(variantNumber, file, profileDirectory, gazeDrivenCursor);
+        }
+
+        public Options withProfileDirectory(java.nio.file.Path directory) {
+            return new Options(variantNumber, chosenFile, directory, gazeDrivenCursor);
+        }
+
+        public Options withGazeDrivenCursor() {
+            return new Options(variantNumber, chosenFile, profileDirectory, true);
+        }
+    }
+
+    /** Starts {@code game} with {@code variant} and {@code options} in an 1280x800 window. */
+    public static <V extends Enum<V>> GameHarness launch(Class<? extends Game<V>> game, V variant, Settings settings,
+                                                         Options options) {
         GameHarness harness = new GameHarness();
+        java.util.Objects.requireNonNull(options, "options");
         GameDescriptor descriptor = GameDescriptor.of(game);
         FxToolkit.run(() -> {
             Pane root = new Pane();
@@ -57,6 +102,19 @@ public final class GameHarness implements AutoCloseable {
             harness.gazeService.start();
             harness.session = new GameSession(descriptor, variant, settings, harness.gazeService, root,
                 () -> harness.ended = true, 42L);
+            if (options.variantNumber() != null) {
+                harness.session.setVariantNumber(options.variantNumber());
+            }
+            java.nio.file.Path chosen = options.chosenFile();
+            harness.session.setFileChoice((owner, title, filterName, extensions) -> {
+                harness.fileDialogs++;
+                return Optional.ofNullable(chosen);
+            });
+            if (options.profileDirectory() != null) {
+                harness.gameData = new GameDataStore(options.profileDirectory());
+                harness.session.storeGameDataIn(harness.gameData);
+            }
+            harness.session.setClicksIgnored(options.gazeDrivenCursor());
             root.applyCss();
             root.layout();
         });
@@ -68,6 +126,9 @@ public final class GameHarness implements AutoCloseable {
                 harness.gazeService.close();
                 harness.stage.close();
             });
+            if (harness.gameData != null) {
+                harness.gameData.close();
+            }
             throw e;
         }
         return harness;
@@ -263,7 +324,55 @@ public final class GameHarness implements AutoCloseable {
             });
             gazeService = null;
             stage = null;
+            if (gameData != null) {
+                // Waits for the data the game saved: the test can read the files afterwards.
+                gameData.close();
+                gameData = null;
+            }
         }
+    }
+
+    /**
+     * The pointer channel ({@link net.gazeplay.sdk.GazeChannel#POINTER}) on the first node matching {@code filter}:
+     * a pointer event of {@code type} at ({@code x}, {@code y}) in the node's coordinates, delivered to the node as
+     * JavaFX would deliver it (without moving the real pointer).
+     */
+    public void pointer(Predicate<Node> filter, net.gazeplay.gaze.GazeEventType type, double x, double y) {
+        Node node = find(filter);
+        javafx.event.EventType<javafx.scene.input.MouseEvent> eventType = switch (type) {
+            case ENTERED -> javafx.scene.input.MouseEvent.MOUSE_ENTERED;
+            case MOVED -> javafx.scene.input.MouseEvent.MOUSE_MOVED;
+            case EXITED -> javafx.scene.input.MouseEvent.MOUSE_EXITED;
+        };
+        FxToolkit.run(() -> javafx.event.Event.fireEvent(node, mouseEvent(node, eventType, x, y)));
+    }
+
+    /**
+     * A click of the primary button of the pointer at the centre of the first node matching {@code filter} (press and
+     * release without moving), delivered to the node as JavaFX would deliver it.
+     */
+    public void click(Predicate<Node> filter) {
+        Node node = find(filter);
+        FxToolkit.run(() -> {
+            Bounds bounds = node.getBoundsInLocal();
+            javafx.event.Event.fireEvent(node, mouseEvent(node, javafx.scene.input.MouseEvent.MOUSE_CLICKED,
+                bounds.getCenterX(), bounds.getCenterY()));
+        });
+    }
+
+    private static javafx.scene.input.MouseEvent mouseEvent(Node node,
+                                                            javafx.event.EventType<javafx.scene.input.MouseEvent> type,
+                                                            double x, double y) {
+        javafx.geometry.Point2D screen = node.localToScreen(x, y);
+        boolean click = type == javafx.scene.input.MouseEvent.MOUSE_CLICKED;
+        return new javafx.scene.input.MouseEvent(type, x, y, screen.getX(), screen.getY(),
+            click ? javafx.scene.input.MouseButton.PRIMARY : javafx.scene.input.MouseButton.NONE, click ? 1 : 0,
+            false, false, false, false, false, false, false, false, false, true, null);
+    }
+
+    /** How many file dialogs the game opened ({@link net.gazeplay.sdk.Caregiver#chooseImage}, {@code chooseFile}). */
+    public int fileDialogs() {
+        return FxToolkit.call(() -> fileDialogs);
     }
 
     private static String describe(Object object) {
