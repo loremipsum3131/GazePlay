@@ -16,8 +16,10 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The page that plays a video of "Let's sing" (ADR-0017, decision of the user of 2026-12-12): YouTube's player
@@ -42,7 +44,28 @@ public final class LocalPlayerServer implements AutoCloseable {
         + "iframe{display:block;border:0;width:100%;height:100%}";
     /** The content security policy of the page: the YouTube frame and the page's own style, nothing else. */
     static final String CONTENT_SECURITY_POLICY = "default-src 'none'; frame-src https://www.youtube-nocookie.com; "
-        + "style-src 'sha256-" + sha256(STYLE) + "'; base-uri 'none'; form-action 'none'";
+        + "style-src 'sha256-" + sha256(STYLE) + "'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    /** Threads answering requests: a few slow connections must not hold the page. */
+    static final int THREADS = 4;
+    /** Connections waiting for a thread; beyond, a connection is closed at once. */
+    static final int QUEUE = 8;
+    /** Seconds to receive a request, and to send its response, before the connection is closed. */
+    static final String MAX_SECONDS = "10";
+
+    static {
+        // Read once by the JDK's server when it is first used; set here, before, unless given on the command line.
+        // Nothing else in the application uses that server.
+        setIfAbsent("sun.net.httpserver.maxReqTime", MAX_SECONDS);
+        setIfAbsent("sun.net.httpserver.maxRspTime", MAX_SECONDS);
+        setIfAbsent("sun.net.httpserver.maxReqHeaders", "50");
+        setIfAbsent("sun.net.httpserver.maxReqHeaderSize", Integer.toString(16 * 1024));
+    }
+
+    private static void setIfAbsent(String key, String value) {
+        if (System.getProperty(key) == null) {
+            System.setProperty(key, value);
+        }
+    }
 
     private final SecureRandom random = new SecureRandom();
     private HttpServer server;
@@ -50,14 +73,19 @@ public final class LocalPlayerServer implements AutoCloseable {
     private String token;
     /** The videos of the profile's list: the only pages served. */
     private volatile Set<String> videos = Set.of();
+    /** Closed for good: "Let's sing" turned off, or the application closing. */
+    private boolean closed;
 
     /**
      * The address of the page playing {@code id}, the server started if needed. Never on the JavaFX thread.
      *
      * @param listed the identifiers of the profile's list, the only ones served from now on
-     * @throws IOException when the loopback port cannot be opened
+     * @throws IOException when the loopback port cannot be opened, or the server was closed
      */
     public synchronized URI pageFor(String id, Set<String> listed) throws IOException {
+        if (closed) {
+            throw new IOException("Player page closed");
+        }
         if (!YouTubeLinks.isVideoId(id) || !listed.contains(id)) {
             throw new IllegalArgumentException("Not a video of the list: " + id);
         }
@@ -73,11 +101,15 @@ public final class LocalPlayerServer implements AutoCloseable {
         random.nextBytes(bytes);
         token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         HttpServer created = HttpServer.create(new InetSocketAddress(InetAddress.getByAddress(LOOPBACK), 0), 0);
-        executor = Executors.newSingleThreadExecutor(task -> {
-            Thread thread = new Thread(task, "gazeplay-sing-player");
-            thread.setDaemon(true);
-            return thread;
-        });
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(THREADS, THREADS, 30, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(QUEUE), task -> {
+                Thread thread = new Thread(task, "gazeplay-sing-player");
+                thread.setDaemon(true);
+                return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+        pool.allowCoreThreadTimeOut(true);
+        executor = pool;
+        // A request refused by a full pool: the JDK's server closes its connection.
         created.setExecutor(executor);
         created.createContext("/", this::handle);
         created.start();
@@ -171,9 +203,15 @@ public final class LocalPlayerServer implements AutoCloseable {
         }
     }
 
-    /** Stops the server at once and releases its thread; a later video starts it again with a new token. */
+    /** Whether {@link #close()} was called: no page is served any more. */
+    public synchronized boolean isClosed() {
+        return closed;
+    }
+
+    /** Stops the server at once, for good, and releases its threads; {@link #pageFor} then fails. */
     @Override
     public synchronized void close() {
+        closed = true;
         if (server != null) {
             server.stop(0);
             server = null;

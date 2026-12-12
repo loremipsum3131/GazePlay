@@ -124,9 +124,55 @@ class LocalPlayerServerTest {
         HttpURLConnection connection = (HttpURLConnection) page.toURL().openConnection(java.net.Proxy.NO_PROXY);
         connection.setConnectTimeout(2000);
         assertThatThrownBy(connection::getResponseCode).isInstanceOf(ConnectException.class);
-        // Started again later with another token.
-        URI again = server.pageFor("NPYr6f9ivXs", LIST);
-        assertThat(again.getPath()).isNotEqualTo(page.getPath());
+        // Closed for good ("Let's sing" turned off): a page asked afterwards is refused, nothing listens.
+        assertThat(server.isClosed()).isTrue();
+        assertThatThrownBy(() -> server.pageFor("NPYr6f9ivXs", LIST)).isInstanceOf(IOException.class);
+        assertThat(server.port()).isEqualTo(-1);
+    }
+
+    @Test
+    void slowConnectionsDoNotHoldThePageAndAreBounded() throws Exception {
+        assertThat(System.getProperty("sun.net.httpserver.maxReqTime")).isEqualTo(LocalPlayerServer.MAX_SECONDS);
+        assertThat(System.getProperty("sun.net.httpserver.maxRspTime")).isEqualTo(LocalPlayerServer.MAX_SECONDS);
+        URI page = server.pageFor("NPYr6f9ivXs", LIST);
+        java.util.List<Socket> slow = new java.util.ArrayList<>();
+        try {
+            // Two connections that never finish their request line.
+            for (int i = 0; i < 2; i++) {
+                slow.add(stalled());
+            }
+            Thread.sleep(200);
+            assertThat(request("GET", page.getRawPath(), host())).startsWith("HTTP/1.1 200");
+            // Beyond the threads and the queue, connections are closed at once.
+            for (int i = 0; i < LocalPlayerServer.THREADS + LocalPlayerServer.QUEUE + 4; i++) {
+                slow.add(stalled());
+            }
+            long closedByServer = 0;
+            for (Socket socket : slow) {
+                socket.setSoTimeout(300);
+                try {
+                    if (socket.getInputStream().read() == -1) {
+                        closedByServer++;
+                    }
+                } catch (java.net.SocketTimeoutException e) {
+                    // Still waiting for a thread or reading: kept for now.
+                } catch (IOException e) {
+                    closedByServer++;
+                }
+            }
+            assertThat(closedByServer).isPositive();
+        } finally {
+            for (Socket socket : slow) {
+                socket.close();
+            }
+        }
+    }
+
+    private Socket stalled() throws IOException {
+        Socket socket = new Socket(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), server.port());
+        socket.getOutputStream().write("GET /".getBytes(StandardCharsets.US_ASCII));
+        socket.getOutputStream().flush();
+        return socket;
     }
 
     @Test

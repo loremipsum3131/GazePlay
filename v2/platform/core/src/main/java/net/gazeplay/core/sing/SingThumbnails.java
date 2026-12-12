@@ -96,7 +96,7 @@ public final class SingThumbnails implements AutoCloseable {
                     return Optional.of(file);
                 }
                 // Changed since it was written: never shown, downloaded again below.
-                log.warn("Cached picture of the video {} refused", id);
+                log.warn("A cached picture of a video was refused");
                 Files.delete(file);
             }
             if (!tried.add(id)) {
@@ -104,15 +104,16 @@ public final class SingThumbnails implements AutoCloseable {
             }
             byte[] picture = fetcher.fetch(YouTubeLinks.thumbnailUrl(id), MAX_BYTES);
             if (picture.length > MAX_BYTES || !isAcceptable(picture)) {
-                log.warn("Picture of the video {} ignored: not a JPEG file of at most {} bytes and {} x {} pixels",
-                    id, MAX_BYTES, MAX_WIDTH, MAX_HEIGHT);
+                log.warn("Picture of a video ignored: not a JPEG file of at most {} bytes and {} x {} pixels",
+                    MAX_BYTES, MAX_WIDTH, MAX_HEIGHT);
                 return Optional.empty();
             }
             store(file, picture);
             return Optional.of(file);
         } catch (IOException | RuntimeException e) {
             // The class only: a message may hold a path, which holds the profile's name.
-            log.warn("No picture for the video {}: {}", id, e.getClass().getSimpleName());
+            // Neither the video (what the player watches) nor a path (the profile's name): the class only.
+            log.warn("No picture for a video: {}", e.getClass().getSimpleName());
             return Optional.empty();
         }
     }
