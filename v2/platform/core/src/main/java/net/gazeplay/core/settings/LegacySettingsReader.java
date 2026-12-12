@@ -106,7 +106,8 @@ public final class LegacySettingsReader {
             Duration.ofMillis(nonNegativeLong(p.getProperty("QUESTION_LENGTH"),
                 Settings.DEFAULT_QUESTION_LENGTH.toMillis())),
             bool(p.getProperty("QUESTION_REASKED_ON_FAIL"), true),
-            userName(p.getProperty("USER_NAME")));
+            userName(p.getProperty("USER_NAME")),
+            MascotSettings.read(p));
         String eyeTracker = first(p, "EYE_TRACKER", "EYETRACKER");
         String quitKey = p.getProperty("QUIT_KEY");
         // Pre-2022 files use FILEDIR; the current key is FILE_DIR.

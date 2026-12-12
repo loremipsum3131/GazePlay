@@ -29,6 +29,18 @@ public final class SettingKeys {
     public static final String STATS_RETENTION_DAYS = "STATS_RETENTION_DAYS";
     /** v2 only: ids of the games left out of the home screen, separated by commas (see {@link HiddenGames}). */
     public static final String HIDDEN_GAMES = "HIDDEN_GAMES";
+    /** v2 only (ADR-0016): {@code true} (default) or {@code false}, the mascot shown by the games that have one. */
+    public static final String MASCOT_ENABLED = "MASCOT_ENABLED";
+    /** v2 only (ADR-0016): body colour of the mascot, {@code #RRGGBB}, default {@code #FFB800}. */
+    public static final String MASCOT_COLOR = "MASCOT_COLOR";
+    /** v2 only (ADR-0016): size of the mascot in % of the size chosen by the game, 50 to 200, default 100. */
+    public static final String MASCOT_SIZE = "MASCOT_SIZE";
+    /** v2 only (ADR-0016): static halo around the mascot, default {@code false}. */
+    public static final String MASCOT_HALO = "MASCOT_HALO";
+    /** v2 only (ADR-0016): thicker outline of the mascot, default {@code false}. */
+    public static final String MASCOT_HIGH_CONTRAST = "MASCOT_HIGH_CONTRAST";
+    /** v2 only (ADR-0016): the mascot never moves, default {@code false}. */
+    public static final String MASCOT_REDUCED_MOTION = "MASCOT_REDUCED_MOTION";
     /** Name of a named profile, written by v1 when it creates the profile. */
     public static final String USER_NAME = "USER_NAME";
     /** Picture of a named profile (absolute path). */
