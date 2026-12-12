@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Extrait des traductions du CSV v1 (multilinguism.csv) vers des fichiers .properties v2 (UTF-8).
 
+À n'utiliser que pour un jeu qui n'a pas encore ses bundles v2 : les bundles des jeux déjà portés ont été
+corrigés à la main (noms de jeux et libellés, 2026-12-12) et ne doivent plus être régénérés depuis le CSV,
+qui contient les traductions erronées d'origine.
+
 Usage :
     python3 -I scripts/i18n/extract-from-csv.py \
-        --csv gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv \
+        --csv .v1/gazeplay-core/src/main/resources/data/multilinguism/multilinguism.csv \
         --out v2/games/bubbles/src/main/resources/games/bubbles/i18n \
         --map ColoredBubbles=game.name --map ToTop=variant.TOP
 
