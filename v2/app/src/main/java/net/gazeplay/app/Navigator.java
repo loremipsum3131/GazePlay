@@ -118,7 +118,7 @@ final class Navigator {
         categories.setPadding(new Insets(24));
         // Every game in each of its categories, v2 and 1.x games together in the v1 order (GameSummaryComparator).
         List<MenuEntry> entries = new ArrayList<>();
-        for (GameDescriptor game : catalog.games()) {
+        for (GameDescriptor game : shownGames()) {
             entries.add(new MenuEntry(gameTexts(game).text("game.name"), game.categories(), game.absolutePriority(),
                 game.priority(), () -> thumbnail(game), () -> chooseGame(game)));
         }
@@ -139,8 +139,12 @@ final class Navigator {
             header.getStyleClass().add("category-title");
             categories.getChildren().addAll(header, tiles);
         }
-        if (catalog.games().isEmpty() && legacy.map(l -> l.catalog().games().isEmpty()).orElse(true)) {
-            categories.getChildren().add(new Label(texts.text("menu.noGames")));
+        if (entries.isEmpty()) {
+            // Every game hidden by the settings (HIDDEN_GAMES), or none installed.
+            Label empty = new Label(texts.text(catalog.games().isEmpty() ? "menu.noGames" : "menu.allHidden"));
+            empty.setId("menu-empty");
+            empty.setWrapText(true);
+            categories.getChildren().add(empty);
         }
         ScrollPane scroll = new ScrollPane(categories);
         scroll.setFitToWidth(true);
@@ -169,6 +173,20 @@ final class Navigator {
         content.getChildren().setAll(menu);
     }
 
+    /** The v2 games of the home screen: those of the catalog the profile does not hide ({@code HIDDEN_GAMES}). */
+    private List<GameDescriptor> shownGames() {
+        return catalog.games().stream().filter(game -> !settings.hiddenGames().hides(game.id())).toList();
+    }
+
+    /** Every v2 game, by name, for the list of games to show of the settings screen. */
+    private List<SettingsScreen.GameChoice> gameChoices() {
+        java.text.Collator collator = java.text.Collator.getInstance(settings.game().locale());
+        return catalog.games().stream()
+            .map(game -> new SettingsScreen.GameChoice(game.id(), gameTexts(game).text("game.name"), thumbnail(game)))
+            .sorted(java.util.Comparator.comparing(SettingsScreen.GameChoice::name, collator))
+            .toList();
+    }
+
     /** The profile's statistics (ADR-0011); closed with the screen. */
     void showStatistics() {
         resetScreen();
@@ -187,7 +205,7 @@ final class Navigator {
     private void showSettings() {
         resetScreen();
         SettingsService service = settingsService;
-        SettingsScreen screen = new SettingsScreen(texts, service, SettingsScreen.isMacOs());
+        SettingsScreen screen = new SettingsScreen(texts, service, SettingsScreen.isMacOs(), gameChoices());
         content.getChildren().setAll(screen.view((label, action) -> tile(label, null, action, false), changes -> {
             if (changes.isEmpty()) {
                 showMenu();

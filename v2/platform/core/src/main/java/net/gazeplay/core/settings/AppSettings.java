@@ -17,9 +17,11 @@ import java.util.Objects;
  *                   Control), which may also click where the user looks
  * @param statistics {@code STATS_RECORDING} and {@code STATS_RETENTION_DAYS} (v2 only, ADR-0012), default
  *                   {@link StatsPolicy#DEFAULT}: the full trace, kept forever, as v1
+ * @param hiddenGames {@code HIDDEN_GAMES} (v2 only), default {@link HiddenGames#NONE}: games left out of the home
+ *                    screen
  */
 public record AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
-                          GazeCursor gazeCursor, StatsPolicy statistics) {
+                          GazeCursor gazeCursor, StatsPolicy statistics, HiddenGames hiddenGames) {
 
     /**
      * Pointer moved by the gaze through another program that may click after a fixation ({@code GAZE_DRIVEN_CURSOR}).
@@ -58,6 +60,12 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         this(game, eyeTracker, quitKey, filesDirectory, gazeCursor, StatsPolicy.DEFAULT);
     }
 
+    /** Settings that hide no game. */
+    public AppSettings(Settings game, String eyeTracker, String quitKey, java.nio.file.Path filesDirectory,
+                       GazeCursor gazeCursor, StatsPolicy statistics) {
+        this(game, eyeTracker, quitKey, filesDirectory, gazeCursor, statistics, HiddenGames.NONE);
+    }
+
     /** Whether the pointer is moved by the gaze through another program. */
     public boolean gazeDrivenCursor() {
         return gazeCursor != GazeCursor.OFF;
@@ -65,7 +73,7 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
 
     /** The same settings with {@link #gazeCursor()} set (command-line override). */
     public AppSettings withGazeCursor(GazeCursor value) {
-        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value, statistics);
+        return new AppSettings(game, eyeTracker, quitKey, filesDirectory, value, statistics, hiddenGames);
     }
 
     public AppSettings {
@@ -75,5 +83,6 @@ public record AppSettings(Settings game, String eyeTracker, String quitKey, java
         Objects.requireNonNull(filesDirectory, "filesDirectory");
         Objects.requireNonNull(gazeCursor, "gazeCursor");
         Objects.requireNonNull(statistics, "statistics");
+        Objects.requireNonNull(hiddenGames, "hiddenGames");
     }
 }

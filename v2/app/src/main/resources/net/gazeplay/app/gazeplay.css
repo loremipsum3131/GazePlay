@@ -74,6 +74,18 @@
 .context-menu .label, .combo-box-popup .list-cell {
     -fx-text-fill: #10131a;
 }
+/* A game of the list of games shown on the home screen (settings): dimmed when left out. */
+.settings-game {
+    -fx-min-height: 0;
+    -fx-padding: 12;
+}
+.settings-game:left-out {
+    -fx-opacity: 0.4;
+}
+.settings-game-name {
+    -fx-font-size: 18px;
+    -fx-fill: #f2f4f8;
+}
 .settings-warning {
     -fx-text-fill: #ffcf66;
     -fx-font-size: 18px;

@@ -11,16 +11,20 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.util.StringConverter;
 import net.gazeplay.core.i18n.BundleTranslations;
 import net.gazeplay.core.settings.AppSettings;
+import net.gazeplay.core.settings.HiddenGames;
 import net.gazeplay.core.settings.LegacySettingsReader;
 import net.gazeplay.core.settings.SettingKeys;
 import net.gazeplay.core.stats.StatsPolicy;
@@ -37,7 +41,7 @@ import java.util.function.Consumer;
 /**
  * Settings of the profile in use (v1 {@code ConfigurationContext}, the settings players need most): language,
  * eye tracker, fixation length, animation speed, volumes, background, gauge colour and size,
- * {@code GAZE_DRIVEN_CURSOR}, and what the statistics keep ({@code STATS_RECORDING}, {@code STATS_RETENTION_DAYS},
+ * {@code GAZE_DRIVEN_CURSOR}, the games shown on the home screen ({@code HIDDEN_GAMES}), and what the statistics keep ({@code STATS_RECORDING}, {@code STATS_RETENTION_DAYS},
  * ADR-0012). Values are read from and written to the profile's v1 file, in the v1 format.
  * <p>
  * Meant for the caregiver: controls work with the mouse and keyboard, and the screen is reached by a
@@ -88,20 +92,38 @@ final class SettingsScreen {
     /** Retentions offered ({@code STATS_RETENTION_DAYS}): forever, 30, 90 or 365 days. */
     static final List<Integer> RETENTIONS = List.of(0, 30, 90, 365);
 
+    /**
+     * A game of the home screen, as the list of games to show presents it.
+     *
+     * @param thumbnail its picture, or null
+     */
+    record GameChoice(String id, String name, Image thumbnail) {
+    }
+
+    /** Style class of a game of the list of games to show (a card with a check box, ticked when the game is shown). */
+    static final String GAME_CHOICE_STYLE_CLASS = "settings-game";
+    private static final double GAME_CHOICE_WIDTH = 200;
+    private static final double GAME_PICTURE_WIDTH = GAME_CHOICE_WIDTH - 24;
+    /** Pseudo-class of a game left out of the home screen. */
+    private static final javafx.css.PseudoClass LEFT_OUT = javafx.css.PseudoClass.getPseudoClass("left-out");
+
     static final String MOUSE = "mouse_control";
     static final String TOBII = "tobii";
 
     private final BundleTranslations texts;
     private final SettingsService service;
     private final boolean macOs;
+    private final List<GameChoice> games;
     private final SettingsForm form = new SettingsForm();
     private final GridPane grid = new GridPane();
     private int row;
 
-    SettingsScreen(BundleTranslations texts, SettingsService service, boolean macOs) {
+    /** @param games the games of the home screen, in the order of the list of games to show */
+    SettingsScreen(BundleTranslations texts, SettingsService service, boolean macOs, List<GameChoice> games) {
         this.texts = texts;
         this.service = service;
         this.macOs = macOs;
+        this.games = List.copyOf(games);
     }
 
     static boolean isMacOs() {
@@ -139,6 +161,10 @@ final class SettingsScreen {
         add("settings.musicVolume", volume(SettingKeys.MUSIC_VOLUME, game.musicVolume()));
         add("settings.background", background(game.backgroundEnabled()));
         add("settings.backgroundStyle", backgroundStyle(game.backgroundStyle()));
+        if (!games.isEmpty()) {
+            section("settings.section.menu");
+            addWide(shownGames(current.hiddenGames()));
+        }
         section("settings.section.statistics");
         add("settings.statsRecording", statsRecording(current.statistics().recording()));
         add("settings.statsRetention", statsRetention(current.statistics().retentionDays()));
@@ -177,6 +203,93 @@ final class SettingsScreen {
         label.setLabelFor(control);
         grid.add(label, 0, row);
         grid.add(control, 1, row++);
+    }
+
+    /** A control over both columns, under its section title. */
+    private void addWide(Node control) {
+        grid.add(control, 0, row++, 2, 1);
+    }
+
+    /** The games of the home screen, each ticked when shown, with its picture and name to recognise it. */
+    private Node shownGames(HiddenGames hidden) {
+        List<CheckBox> boxes = new ArrayList<>();
+        FlowPane list = new FlowPane(12, 12);
+        list.setId("settings-shown-games");
+        // Wraps at the width of the form: the default wrap length makes the list far taller than its cards.
+        list.prefWrapLengthProperty().bind(grid.widthProperty().subtract(8));
+        for (GameChoice game : games) {
+            CheckBox box = new CheckBox();
+            box.setUserData(game.id());
+            box.setSelected(!hidden.hides(game.id()));
+            box.setAccessibleText(game.name());
+            // The whole card toggles the box (below); the box itself still takes the keyboard (space).
+            box.setMouseTransparent(true);
+            boxes.add(box);
+            list.getChildren().add(gameCard(game, box));
+        }
+        form.track(() -> Map.of(SettingKeys.HIDDEN_GAMES, hiddenValue(hidden, games.stream().map(GameChoice::id).toList(),
+            boxes.stream().filter(box -> !box.isSelected()).map(box -> (String) box.getUserData()).toList())));
+        Label count = new Label();
+        Runnable updateCount = () -> count.setText(texts.text("settings.shownGames.count",
+            boxes.stream().filter(CheckBox::isSelected).count(), boxes.size()));
+        boxes.forEach(box -> box.selectedProperty().addListener((observable, before, now) -> updateCount.run()));
+        updateCount.run();
+        javafx.scene.control.Button all = new javafx.scene.control.Button(texts.text("settings.shownGames.all"));
+        all.setId("settings-shown-games-all");
+        all.setOnAction(event -> boxes.forEach(box -> box.setSelected(true)));
+        javafx.scene.control.Button none = new javafx.scene.control.Button(texts.text("settings.shownGames.none"));
+        none.setId("settings-shown-games-none");
+        none.setOnAction(event -> boxes.forEach(box -> box.setSelected(false)));
+        FlowPane actions = new FlowPane(12, 12, all, none, count);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        Label hint = new Label(texts.text("settings.shownGames.hint"));
+        hint.getStyleClass().add("hint");
+        hint.setWrapText(true);
+        return new VBox(12, hint, actions, list);
+    }
+
+    /**
+     * A game of the list: its picture with the box over its corner and its whole name; clicking anywhere on it
+     * toggles the box, and a game left out is dimmed.
+     */
+    private static Node gameCard(GameChoice game, CheckBox box) {
+        StackPane picture = new StackPane();
+        picture.setMinSize(GAME_PICTURE_WIDTH, GAME_PICTURE_WIDTH / 2);
+        picture.setPrefSize(GAME_PICTURE_WIDTH, GAME_PICTURE_WIDTH / 2);
+        if (game.thumbnail() != null) {
+            ImageView view = new ImageView(game.thumbnail());
+            view.setFitWidth(GAME_PICTURE_WIDTH);
+            view.setFitHeight(GAME_PICTURE_WIDTH / 2);
+            view.setPreserveRatio(true);
+            picture.getChildren().add(view);
+        }
+        StackPane.setAlignment(box, Pos.TOP_LEFT);
+        picture.getChildren().add(box);
+        // A Text wrapped at a fixed width: its height counts every line, so the card shows the whole name.
+        javafx.scene.text.Text name = new javafx.scene.text.Text(game.name());
+        name.getStyleClass().add("settings-game-name");
+        name.setWrappingWidth(GAME_PICTURE_WIDTH);
+        name.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        VBox card = new VBox(8, picture, name);
+        card.setAlignment(Pos.TOP_CENTER);
+        card.setPrefWidth(GAME_CHOICE_WIDTH);
+        card.getStyleClass().addAll("tile", GAME_CHOICE_STYLE_CLASS);
+        card.setId("settings-game-" + game.id());
+        card.setOnMouseClicked(event -> box.setSelected(!box.isSelected()));
+        Runnable dim = () -> card.pseudoClassStateChanged(LEFT_OUT, !box.isSelected());
+        box.selectedProperty().addListener((observable, before, now) -> dim.run());
+        dim.run();
+        return card;
+    }
+
+    /**
+     * {@code HIDDEN_GAMES} after the choice: the unticked games of the list, after the hidden ids of games not in
+     * the list (a game missing from this installation), which are kept.
+     */
+    static String hiddenValue(HiddenGames before, List<String> listed, List<String> unticked) {
+        List<String> ids = new ArrayList<>(before.ids().stream().filter(id -> !listed.contains(id)).toList());
+        ids.addAll(unticked);
+        return HiddenGames.of(ids).value();
     }
 
     private Node language(Locale locale) {
