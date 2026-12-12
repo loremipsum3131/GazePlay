@@ -103,6 +103,31 @@ class VariantsTest {
         assertThat(texts("whereisit-flag", "").getProperty("variant.MOST_FAMOUS_2X2")).isEqualTo("2x2 Most famous");
     }
 
+    @Test
+    void theCustomizedGameKeepsItsV1NameGridsAndFolder() throws IOException {
+        GazePlayGame declaration = WhereIsItCustomGame.class.getAnnotation(GazePlayGame.class);
+        assertThat(declaration.id()).isEqualTo("whereisit-custom");
+        assertThat(declaration.legacyName()).isEqualTo("WhereIsIt");
+        assertThat(declaration.sharesResourcesWith()).isEqualTo("whereisit");
+        assertThat(declaration.variants()).isEqualTo(CustomVariant.class);
+        // v1 WhereIsItGameVariantGenerator: 1x2, 2x2, 2x3, 3x2, 3x3 (rows first), one tab each.
+        assertThat(Arrays.stream(CustomVariant.values()).map(v -> v.rows() + "x" + v.columns()).toList())
+            .containsExactly("1x2", "2x2", "2x3", "3x2", "3x3");
+        Properties english = texts("whereisit-custom", "");
+        for (CustomVariant variant : CustomVariant.values()) {
+            assertThat(english.getProperty("group." + variant.group()))
+                .isEqualTo(variant.rows() + "x" + variant.columns());
+            assertThat(variant.userFolder()).isEqualTo("whereisit");
+            assertThat(variant.legacyFolderSetting()).isEqualTo("WHERE_IS_IT_DIR");
+        }
+        assertThat(net.gazeplay.sdk.GameDescriptor.of(WhereIsItCustomGame.class).variantGroups())
+            .containsExactly("1X2", "2X2", "2X3", "3X2", "3X3");
+        assertThat(english.getProperty("game.name")).isEqualTo("Where is it?");
+        assertThat(texts("whereisit-custom", "_fr").getProperty("game.name")).isEqualTo("Où est-ce ?");
+        assertThat(texts("whereisit-custom", "_fr").getProperty("game.description")).isNotBlank();
+        assertThat(english.getProperty("variant.title")).isEqualTo("Choose a Game Variant");
+    }
+
     private static List<String> describe(Class<? extends Enum<?>> variants) {
         return variants(variants).stream().map(v -> v.rows() + "x" + v.columns() + " " + v.type()).toList();
     }

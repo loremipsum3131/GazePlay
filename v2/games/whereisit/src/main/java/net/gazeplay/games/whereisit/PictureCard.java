@@ -36,13 +36,16 @@ final class PictureCard extends Group {
     private DwellRegistration dwell;
 
     /**
+     * @param image     the picture, or null when it could not be read: the card shows nothing but can be chosen, as
+     *                  v1 showed an unreadable picture of the caregiver's folder
      * @param stretched whether the picture fills the card (v1 "COLORS" types) instead of keeping its proportions
      */
     PictureCard(int index, boolean winner, Image image, boolean stretched, Image errorImage, double x, double y,
                 double width, double height) {
         this.index = index;
         this.winner = winner;
-        this.picture = stretched ? stretchedView(image, x, y, width, height) : fittedView(image, x, y, width, height);
+        this.picture = stretched || image == null ? stretchedView(image, x, y, width, height)
+            : fittedView(image, x, y, width, height);
         this.gauge = gauge(width, height);
         this.error = error(errorImage);
         getChildren().addAll(picture, gauge, error);
