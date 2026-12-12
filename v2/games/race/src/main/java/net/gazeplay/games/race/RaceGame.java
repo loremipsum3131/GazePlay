@@ -55,6 +55,12 @@ public final class RaceGame implements Game<NoVariant> {
     private static final java.time.Duration WIN_DELAY = java.time.Duration.ofMillis(500);
     private static final Duration CAUGHT_FADE = Duration.millis(500);
     private static final Duration RECOIL = Duration.millis(100);
+    /**
+     * Delay of the "pointer already over the new fly" check: one frame. JavaFX updates {@code hover} only at the
+     * pulse after a node moves; checked at once, a pointer resting where the previous fly was caught would catch the
+     * fly that reappeared elsewhere.
+     */
+    private static final java.time.Duration NEXT_FRAME = java.time.Duration.ofMillis(1);
 
     private GameContext context;
     private double width;
@@ -252,6 +258,8 @@ public final class RaceGame implements Game<NoVariant> {
         private final ParallelTransition flight;
         private final ParallelTransition vanish;
         private boolean caught;
+        /** Incremented at each flight, so that a hover check scheduled for an earlier flight does nothing. */
+        private int flightNumber;
         private GazeRegistration gaze;
 
         Fly() {
@@ -292,6 +300,7 @@ public final class RaceGame implements Game<NoVariant> {
         /** v1 {@code newCircle} and {@code moveCircle}: a blue fly that turns green while it flies away. */
         void spawn() {
             caught = false;
+            flightNumber++;
             node.setOpacity(1);
             node.setTranslateX(0);
             node.setTranslateY(0);
@@ -330,6 +339,7 @@ public final class RaceGame implements Game<NoVariant> {
         /**
          * v1 filters on MOUSE_ENTERED / GAZE_ENTERED: a fly is caught as soon as it is touched, once. v1 made a new
          * node for each fly: the registration is renewed at each flight, and a pointer already over it catches it.
+         * That check waits one frame: JavaFX recomputes {@code hover} for the new position only at the next pulse.
          */
         private void arm() {
             if (gaze != null) {
@@ -340,9 +350,12 @@ public final class RaceGame implements Game<NoVariant> {
                     caught(this);
                 }
             });
-            if (node.isHover() && !caught) {
-                caught(this);
-            }
+            int flight = flightNumber;
+            context.scope().after(NEXT_FRAME, () -> {
+                if (flight == flightNumber && !caught && node.isHover()) {
+                    caught(this);
+                }
+            });
         }
     }
 }
