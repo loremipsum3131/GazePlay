@@ -1,0 +1,13 @@
+{
+  "EvalName": "Demo",
+  "Output": "csv",
+  "Anonymous": "true",
+  "Scores": [
+    ["Colours", "COL", 1, 2],
+    ["Shapes", "SHA", 2, 2]
+  ],
+  "Assets": [
+    ["red.png", "a red square", "blue.png", "a blue square", "red.mp3", "the word red", "First", "COL"],
+    ["red.png", "a red square", "blue.png", "a blue square", "blue.mp3", "the word blue", "Second", "COL,SHA"]
+  ]
+}
