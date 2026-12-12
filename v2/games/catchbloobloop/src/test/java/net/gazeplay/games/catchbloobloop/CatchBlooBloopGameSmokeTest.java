@@ -252,11 +252,90 @@ class CatchBlooBloopGameSmokeTest {
         }
     }
 
-    /** The opaque box of a foreground element in the game area (its glow and outline are not part of it). */
-    private static javafx.geometry.BoundingBox elementBox(Node element) {
-        net.gazeplay.games.catchbloobloop.logic.Hideouts.Box box =
-            (net.gazeplay.games.catchbloobloop.logic.Hideouts.Box) element.getProperties().get(Scenery.BOX_KEY);
-        return new javafx.geometry.BoundingBox(box.x(), box.y(), box.width(), box.height());
+    /** Every measure of {@link #drawnVersusBoxes}, written to {@code $MEASURES_FILE} when set (reports). */
+    private static final List<String> MEASURES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    @org.junit.jupiter.api.AfterAll
+    static void writeMeasures() throws java.io.IOException {
+        String file = System.getenv("MEASURES_FILE");
+        if (file != null && !MEASURES.isEmpty()) {
+            java.nio.file.Files.write(java.nio.file.Path.of(file), MEASURES);
+        }
+    }
+
+    /** The bounds really drawn by a foreground element in the game area, its glow included (FX thread). */
+    private static Bounds elementBox(Node element) {
+        return element.localToScene(element.getBoundsInLocal());
+    }
+
+    /** The bounds drawn by {@code element} without its glows (effects set aside for the measure; FX thread). */
+    private static Bounds opaqueBounds(Node element) {
+        java.util.Map<Node, javafx.scene.effect.Effect> effects = new java.util.HashMap<>();
+        collectEffects(element, effects);
+        effects.keySet().forEach(node -> node.setEffect(null));
+        Bounds bounds = element.localToScene(element.getBoundsInLocal());
+        effects.forEach(Node::setEffect);
+        return bounds;
+    }
+
+    private static void collectEffects(Node node, java.util.Map<Node, javafx.scene.effect.Effect> effects) {
+        if (node.getEffect() != null) {
+            effects.put(node, node.getEffect());
+        }
+        if (node instanceof javafx.scene.Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(child -> collectEffects(child, effects));
+        }
+    }
+
+    /**
+     * For each foreground element: the bounds it really draws without its glow, compared with its opaque box (the
+     * box the game reasons with), and with its glow, compared with the space it covers.
+     */
+    private static List<String> drawnVersusBoxes(GameHarness harness) {
+        return FxToolkit.call(() -> {
+            List<String> wrong = new java.util.ArrayList<>();
+            for (Node element : harness.context().root().lookupAll("." + Scenery.FOREGROUND_STYLE)) {
+                net.gazeplay.games.catchbloobloop.logic.Hideouts.Box box =
+                    (net.gazeplay.games.catchbloobloop.logic.Hideouts.Box) element.getProperties().get(Scenery.BOX_KEY);
+                net.gazeplay.games.catchbloobloop.logic.Hideouts.Box cover =
+                    (net.gazeplay.games.catchbloobloop.logic.Hideouts.Box) element.getProperties().get(
+                        Scenery.COVER_KEY);
+                Bounds opaque = opaqueBounds(element);
+                Bounds drawn = elementBox(element);
+                String measured = String.format(Locale.ROOT, "%s opaque %.1f,%.1f..%.1f,%.1f box %.1f,%.1f..%.1f,%.1f"
+                        + " drawn %.1f,%.1f..%.1f cover %.1f,%.1f..%.1f", element.getStyleClass(), opaque.getMinX(),
+                    opaque.getMinY(), opaque.getMaxX(), opaque.getMaxY(), box.x(), box.y(), box.x() + box.width(),
+                    box.y() + box.height(), drawn.getMinX(), drawn.getMinY(), drawn.getMaxX(), cover.x(), cover.y(),
+                    cover.x() + cover.width());
+                boolean exact = Math.abs(opaque.getMinX() - box.x()) <= 2 && Math.abs(opaque.getMinY() - box.y()) <= 2
+                    && Math.abs(opaque.getMaxX() - box.x() - box.width()) <= 2
+                    && Math.abs(opaque.getMaxY() - box.y() - box.height()) <= 2;
+                boolean covered = drawn.getMinX() >= cover.x() - 2 && drawn.getMinY() >= cover.y() - 2
+                    && drawn.getMaxX() <= cover.x() + cover.width() + 2;
+                if (!exact || !covered) {
+                    wrong.add(measured);
+                }
+                MEASURES.add(measured);
+            }
+            return wrong;
+        });
+    }
+
+    /**
+     * Each foreground element is drawn exactly in its opaque box (to 2 pixels, glow aside), and its glow stays in
+     * the space it covers, by day and at night, at two sizes of the area.
+     */
+    @ParameterizedTest
+    @EnumSource(BackgroundStyle.class)
+    void theElementsAreDrawnExactlyInTheirBoxes(BackgroundStyle style) {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            settings(true, style, MascotPreferences.DEFAULT))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            assertThat(drawnVersusBoxes(harness)).as("1280 x 800").isEmpty();
+            resize(harness, 1024, 768);
+            harness.waitFor(Duration.ofMillis(300));
+            assertThat(drawnVersusBoxes(harness)).as("1024 x 768").isEmpty();
+        }
     }
 
     /** Measures of the backdrop picture, without keeping it (leak check of the harness). */
@@ -688,7 +767,7 @@ class CatchBlooBloopGameSmokeTest {
             javafx.geometry.BoundingBox box = new javafx.geometry.BoundingBox(view.getParent().getLayoutX(),
                 view.getParent().getLayoutY(), view.getSize(), view.getSize());
             List<Node> elements = List.copyOf(root.lookupAll("." + Scenery.FOREGROUND_STYLE));
-            boolean boxBehind = elements.stream().anyMatch(element -> elementBox(element).intersects(box));
+            boolean boxBehind = elements.stream().anyMatch(element -> opaqueBounds(element).intersects(box));
             // JavaFX bounds that only touch intersect: half a pixel inside the target.
             javafx.geometry.BoundingBox inner = new javafx.geometry.BoundingBox(target.getMinX() + 0.5,
                 target.getMinY() + 0.5, target.getWidth() - 1, target.getHeight() - 1);
@@ -767,7 +846,7 @@ class CatchBlooBloopGameSmokeTest {
             javafx.geometry.BoundingBox box = new javafx.geometry.BoundingBox(holder.getLayoutX() + 0.5,
                 holder.getLayoutY() + 0.5, view.getSize() - 1, view.getSize() - 1);
             List<Node> elements = List.copyOf(root.lookupAll("." + Scenery.FOREGROUND_STYLE));
-            boolean overlaps = elements.stream().anyMatch(element -> elementBox(element).intersects(box));
+            boolean overlaps = elements.stream().anyMatch(element -> opaqueBounds(element).intersects(box));
             List<Node> layers = root.getChildrenUnmodifiable();
             boolean above = layers.indexOf(holder) > layers.indexOf(elements.getFirst().getParent());
             Object kind = holder.getProperties().get(BlooBloopHunt.HIDEOUT_KEY);

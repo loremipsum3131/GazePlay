@@ -24,6 +24,8 @@ final class Scenery {
 
     /** Style class of the backdrop drawing (tests). */
     static final String PICTURE_STYLE = "catchbloobloop-scenery";
+    /** Property of each foreground element giving the space it covers, glow included (tests). */
+    static final String COVER_KEY = "catchbloobloop.cover";
     /** Property of each foreground element giving its opaque box in the game area (tests). */
     static final String BOX_KEY = "catchbloobloop.box";
     /** Colours of the drawings (middle of their gradients): the sky above the horizon, the grass below. */
@@ -77,9 +79,9 @@ final class Scenery {
         return light(context) ? Foreground.DAY : Foreground.NIGHT;
     }
 
-    /** The opaque boxes of the foreground elements in the game area as it is now. */
+    /** The space the foreground elements cover in the game area as it is now (opaque boxes and glows). */
     static List<Hideouts.Box> covers(GameContext context) {
-        return Foreground.layout(elements(context), context.widthProperty().get(), context.heightProperty().get());
+        return Foreground.covers(elements(context), context.widthProperty().get(), context.heightProperty().get());
     }
 
     /**
@@ -108,11 +110,16 @@ final class Scenery {
         for (int i = 0; i < boxes.size(); i++) {
             Group drawing = (Group) group.getChildren().get(i);
             Hideouts.Box box = boxes.get(i);
-            double scale = box.height() / ForegroundArt.DESIGN_HEIGHT;
+            // Maps the bounds the drawing really draws (glows aside) exactly onto its box: what the game reasons with
+            // (hiding places, gaze targets) is what the player sees.
+            javafx.geometry.Bounds drawn = ForegroundArt.opaqueBounds(drawing);
             drawing.setLayoutX(box.x());
             drawing.setLayoutY(box.y());
-            drawing.getTransforms().setAll(new Scale(scale, scale, 0, 0));
+            drawing.getTransforms().setAll(new Scale(box.width() / drawn.getWidth(), box.height() / drawn.getHeight(), 0,
+                0), new javafx.scene.transform.Translate(-drawn.getMinX(), -drawn.getMinY()));
             drawing.getProperties().put(BOX_KEY, box);
+            drawing.getProperties().put(COVER_KEY, Foreground.covers(List.of(elements.get(i)), width, height)
+                .getFirst());
         }
     }
 

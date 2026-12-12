@@ -51,13 +51,38 @@ final class ForegroundArt {
         for (Node node : glowing) {
             node.setEffect(glow((Color) node.getProperties().get(Color.class)));
         }
-        // Static: drawn once (glows included), not at every frame.
-        return Art.quiet(SceneryArt.cached(fitted));
+        // Static: drawn once (glows included), not at every frame. Wrapped: the fitting scale of the drawing stays
+        // on the inner group, the scale of the area goes on this one (it must never replace the fitting).
+        Group drawing = new Group(SceneryArt.cached(fitted));
+        drawing.getProperties().put(NATURAL_ASPECT_KEY, fitted.getProperties().get(NATURAL_ASPECT_KEY));
+        return Art.quiet(drawing);
+    }
+
+    /**
+     * The bounds {@code drawing} really draws, glows set aside (they are not part of the opaque box), in its own
+     * coordinates. JavaFX thread.
+     */
+    static Bounds opaqueBounds(Group drawing) {
+        java.util.Map<Node, javafx.scene.effect.Effect> effects = new java.util.HashMap<>();
+        collectEffects(drawing, effects);
+        effects.keySet().forEach(node -> node.setEffect(null));
+        Bounds bounds = drawing.getBoundsInLocal();
+        effects.forEach(Node::setEffect);
+        return bounds;
+    }
+
+    private static void collectEffects(Node node, java.util.Map<Node, javafx.scene.effect.Effect> effects) {
+        if (node.getEffect() != null) {
+            effects.put(node, node.getEffect());
+        }
+        if (node instanceof javafx.scene.Parent parent) {
+            parent.getChildrenUnmodifiable().forEach(child -> collectEffects(child, effects));
+        }
     }
 
     /** {@code art} scaled and moved so that its bounds are exactly (0, 0, width, height). */
     static Group fit(Group art, double width, double height) {
-        Bounds bounds = art.getLayoutBounds();
+        Bounds bounds = art.getBoundsInLocal();
         art.setTranslateX(-bounds.getMinX());
         art.setTranslateY(-bounds.getMinY());
         Group fitted = new Group(art);
@@ -128,12 +153,12 @@ final class ForegroundArt {
         stick.setArcHeight(20);
         Circle candy = Art.paint(new Circle(193, 190, 178), Color.web("#FFF4F8"), ink, 10);
         Polyline spiral = new Polyline();
-        for (double t = 0; t < Math.PI * 7.2; t += 0.08) {
+        // Inside the candy (its outer turn and stroke never reach the outline): the bounds never depend on the clip.
+        for (double t = 0; t < Math.PI * 6.3; t += 0.08) {
             double r = 8 + 23 * t / Math.PI;
             spiral.getPoints().addAll(193 + r * Math.cos(t), 190 + r * Math.sin(t));
         }
         Art.line(spiral, Color.web("#F0448A"), 30);
-        spiral.setClip(new Circle(193, 190, 170));
         Ellipse shine = Art.paint(new Ellipse(120, 110, 34, 18), Color.web("#FFFFFF", 0.85), null, 0);
         shine.setRotate(-35);
         Shape grass = grass(120, 266, 560, 52, Color.web("#6CCF3A"), Color.web("#2E6B1E"));

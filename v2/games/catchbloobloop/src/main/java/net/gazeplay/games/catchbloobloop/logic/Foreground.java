@@ -17,8 +17,14 @@ public final class Foreground {
      * @param heightRatio height as a fraction of the height of the area
      * @param centreX     horizontal centre as a fraction of the width of the area (near 0 or 1: cut by the edge)
      * @param aspect      width / height of the picture
+     * @param halo        reach of its glow beyond its opaque box (left, right and top), as a fraction of its height
      */
-    public record Element(String id, double heightRatio, double centreX, double aspect) {
+    public record Element(String id, double heightRatio, double centreX, double aspect, double halo) {
+
+        /** An element without glow. */
+        public Element(String id, double heightRatio, double centreX, double aspect) {
+            this(id, heightRatio, centreX, aspect, 0);
+        }
     }
 
     /** Day: a bush cut by the left edge, a lollipop at a third, mushrooms cut by the right edge. */
@@ -28,11 +34,26 @@ public final class Foreground {
         new Element("day-mushrooms", 0.30, 0.95, 1.144));
     /** Night: glowing mushrooms on the left, a rock at two thirds, a bush cut by the right edge. */
     public static final List<Element> NIGHT = List.of(
-        new Element("night-mushrooms", 0.28, 0.06, 0.997),
+        new Element("night-mushrooms", 0.28, 0.06, 0.997, 0.09),
         new Element("night-rock", 0.20, 0.79, 1.449),
         new Element("night-bush", 0.27, 0.955, 413.0 / 351));
 
     private Foreground() {
+    }
+
+    /**
+     * The space each element covers in a {@code width} x {@code height} area: its opaque box widened by the reach of
+     * its glow (left, right and top). BlooBloop's gaze target never lies there, his normal places keep clear of it.
+     */
+    public static List<Hideouts.Box> covers(List<Element> elements, double width, double height) {
+        List<Hideouts.Box> boxes = layout(elements, width, height);
+        List<Hideouts.Box> covers = new ArrayList<>();
+        for (int i = 0; i < boxes.size(); i++) {
+            Hideouts.Box box = boxes.get(i);
+            double halo = elements.get(i).halo() * box.height();
+            covers.add(new Hideouts.Box(box.x() - halo, box.y() - halo, box.width() + 2 * halo, box.height() + halo));
+        }
+        return covers;
     }
 
     /** The box of each element in a {@code width} x {@code height} area (possibly partly beyond its edges). */
