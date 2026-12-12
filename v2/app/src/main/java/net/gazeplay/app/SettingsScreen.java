@@ -134,8 +134,10 @@ final class SettingsScreen {
      * @param clickTile builds a click-only tile from a label and an action
      * @param onSave    receives the changed v1 keys (empty when nothing changed)
      * @param onCancel  leaves without changing anything
+     * @param onCheckCalibration opens the calibration check over this screen (its changes are kept)
      */
-    Node view(BiFunction<String, Runnable, Node> clickTile, Consumer<Map<String, String>> onSave, Runnable onCancel) {
+    Node view(BiFunction<String, Runnable, Node> clickTile, Consumer<Map<String, String>> onSave, Runnable onCancel,
+              Runnable onCheckCalibration) {
         AppSettings current = service.settings();
         Settings game = current.game();
         grid.getStyleClass().add("settings-form");
@@ -153,6 +155,7 @@ final class SettingsScreen {
         add("settings.eyeTracker", eyeTracker(current.eyeTracker()));
         add("settings.fixation", fixation(game.fixationLength().toMillis()));
         add("settings.gazeCursor", gazeCursor(current.gazeCursor()));
+        add("settings.calibration", calibration(onCheckCalibration));
         add("settings.gaugeColour", gaugeColour(game.progressBarColor()));
         add("settings.gaugeSize", integer(SettingKeys.PROGRESS_BAR_SIZE, 15, 100, game.progressBarSize(), 5, "%"));
         section("settings.section.games");
@@ -349,6 +352,14 @@ final class SettingsScreen {
     private String trackerName(String value) {
         String key = "settings.tracker." + value;
         return texts.has(key) ? texts.text(key) : value;
+    }
+
+    /** Opens the calibration check: a caregiver control, by click (or keyboard), never by gaze. */
+    private Node calibration(Runnable onCheck) {
+        javafx.scene.control.Button open = new javafx.scene.control.Button(texts.text("settings.calibration.check"));
+        open.setId("settings-calibration-check");
+        open.setOnAction(event -> onCheck.run());
+        return open;
     }
 
     private Node fixation(long millis) {
