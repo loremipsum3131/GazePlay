@@ -35,7 +35,10 @@ final class SessionUserFiles implements UserFiles {
 
     private static final Logger log = LoggerFactory.getLogger(SessionUserFiles.class);
 
-    private final UserFolders folder;
+    /** The folder, found at the first read (in the background); null: every folder is empty. */
+    private final Supplier<UserFolders> folderLookup;
+    private UserFolders folder;
+    private boolean folderFound;
     private final double volume;
     private final BooleanSupplier open;
     private final Supplier<ExecutorService> worker;
@@ -44,7 +47,16 @@ final class SessionUserFiles implements UserFiles {
 
     SessionUserFiles(UserFolders folder, double volume, BooleanSupplier open, Supplier<ExecutorService> worker,
                      List<AudioClip> sounds) {
-        this.folder = folder;
+        this(() -> folder, volume, open, worker, sounds);
+    }
+
+    /**
+     * Files of a folder found at the first read, on the background thread (it may need I/O: a v1 setting read in
+     * the profile); {@code folderLookup} returns null when there is none.
+     */
+    SessionUserFiles(Supplier<UserFolders> folderLookup, double volume, BooleanSupplier open,
+                     Supplier<ExecutorService> worker, List<AudioClip> sounds) {
+        this.folderLookup = Objects.requireNonNull(folderLookup, "folderLookup");
         this.volume = volume;
         this.open = open;
         this.worker = worker;
@@ -64,14 +76,14 @@ final class SessionUserFiles implements UserFiles {
     public void list(String path, Consumer<List<String>> then) {
         Objects.requireNonNull(then, "then");
         check(path);
-        inBackground(() -> folder == null ? List.of() : folder.list(path, false, MAX_ENTRIES), then);
+        inBackground(() -> folder() == null ? List.of() : folder().list(path, false, MAX_ENTRIES), then);
     }
 
     @Override
     public void readText(String path, Consumer<Optional<String>> then) {
         Objects.requireNonNull(then, "then");
         check(path);
-        inBackground(() -> Optional.ofNullable(folder == null ? null : folder.read(path, MAX_TEXT_BYTES))
+        inBackground(() -> Optional.ofNullable(folder() == null ? null : folder().read(path, MAX_TEXT_BYTES))
             .flatMap(bytes -> decode(bytes, path)), then);
     }
 
@@ -84,7 +96,7 @@ final class SessionUserFiles implements UserFiles {
             throw new IllegalArgumentException("Invalid size " + maxWidth + " x " + maxHeight);
         }
         inBackground(() -> {
-            Path file = folder == null ? null : folder.regularFile(path, MAX_MEDIA_BYTES);
+            Path file = folder() == null ? null : folder().regularFile(path, MAX_MEDIA_BYTES);
             if (file == null) {
                 return Optional.empty();
             }
@@ -102,7 +114,7 @@ final class SessionUserFiles implements UserFiles {
         check(path);
         UserFolders.requireExtension(path, SOUND_EXTENSIONS);
         inBackground(() -> {
-            Path file = folder == null ? null : folder.regularFile(path, MAX_MEDIA_BYTES);
+            Path file = folder() == null ? null : folder().regularFile(path, MAX_MEDIA_BYTES);
             if (file == null) {
                 return Optional.<AudioClip>empty();
             }
@@ -115,6 +127,15 @@ final class SessionUserFiles implements UserFiles {
                 return Optional.<AudioClip>empty();
             }
         }, clip -> then.accept(clip.map(this::handOver)));
+    }
+
+    /** The folder, looked up once; background thread only (the single worker of the session). */
+    private UserFolders folder() {
+        if (!folderFound) {
+            folder = folderLookup.get();
+            folderFound = true;
+        }
+        return folder;
     }
 
     /** Registers {@code clip} for the end of the session (JavaFX thread) and wraps it for the game. */

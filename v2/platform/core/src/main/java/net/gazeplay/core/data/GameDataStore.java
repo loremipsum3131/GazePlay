@@ -150,16 +150,36 @@ public final class GameDataStore implements AutoCloseable {
             .flatMap(found -> readImage(found.root(), found.file(), maxWidth, maxHeight)));
     }
 
-    /** A file of the profile's data folder and the folder it is confined to. */
-    private record Confined(Path root, Path file) {
+    /**
+     * The folder a v1 setting of the profile ({@code GazePlay.properties}) names, read only (v1 WhereIsIt:
+     * {@code WHERE_IS_IT_DIR}, a folder the caregiver chose anywhere, as {@code FILE_DIR}): empty when the setting is
+     * missing, blank, not an absolute path or not an existing folder. The folder itself may be a link, as v1 allows
+     * it; what is read below it is confined by {@link net.gazeplay.core.files.UserFolders#at}. The path is never
+     * logged: it names the user.
+     *
+     * @throws IllegalArgumentException for an invalid key ({@link GameStorage#V1_SETTING_PATTERN})
+     */
+    public CompletableFuture<Optional<Path>> loadV1Folder(String settingKey) {
+        Objects.requireNonNull(settingKey, "settingKey");
+        if (!GameStorage.V1_SETTING_PATTERN.matcher(settingKey).matches()) {
+            throw new IllegalArgumentException("Invalid v1 setting (" + GameStorage.V1_SETTING_PATTERN + "): "
+                + settingKey);
+        }
+        return submit(() -> v1Path(settingKey).filter(folder -> {
+            if (Files.isDirectory(folder)) {
+                return true;
+            }
+            log.info("v1 setting {} ignored: not an existing folder", settingKey);
+            return false;
+        }));
     }
 
     /**
-     * The file named by the v1 setting {@code settingKey}, when it is an absolute path in the profile's data folder
-     * (as seen from the profile folder, or from its real folder when the profile folder is a link). The path is never
-     * logged: it names the user.
+     * The absolute path, normalized, a v1 setting of the profile holds; empty when the settings cannot be read, or
+     * when the setting is missing, blank, invalid or relative (a v1 default: a resource of the 1.x, not a file of
+     * the user).
      */
-    private Optional<Confined> v1ImageFile(String settingKey) {
+    private Optional<Path> v1Path(String settingKey) {
         Path settings = profile.resolve(SETTINGS_FILE);
         try {
             ConfinedPaths.requireNoLinkBelow(profile, settings);
@@ -182,11 +202,24 @@ public final class GameDataStore implements AutoCloseable {
             log.info("v1 setting {} ignored: not a path", settingKey);
             return Optional.empty();
         }
-        if (!file.isAbsolute()) {
-            // v1 default: a resource of the 1.x (data/colors/images/...), not a file of the user.
+        return file.isAbsolute() ? Optional.of(file.normalize()) : Optional.empty();
+    }
+
+    /** A file of the profile's data folder and the folder it is confined to. */
+    private record Confined(Path root, Path file) {
+    }
+
+    /**
+     * The file named by the v1 setting {@code settingKey}, when it is an absolute path in the profile's data folder
+     * (as seen from the profile folder, or from its real folder when the profile folder is a link). The path is never
+     * logged: it names the user.
+     */
+    private Optional<Confined> v1ImageFile(String settingKey) {
+        Optional<Path> path = v1Path(settingKey);
+        if (path.isEmpty()) {
             return Optional.empty();
         }
-        Path normalized = file.normalize();
+        Path normalized = path.get();
         List<Path> roots = new ArrayList<>(List.of(profile));
         try {
             roots.add(profile.toRealPath());

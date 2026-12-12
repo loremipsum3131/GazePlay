@@ -177,8 +177,34 @@ class SdkExtensions2Test {
         }
     }
 
+    /** A v1 folder setting that is not a v1 key: refused. */
+    public enum BadSetting implements UserFolderVariant {
+        ONE;
+
+        @Override
+        public String userFolder() {
+            return "whereisit";
+        }
+
+        @Override
+        public String legacyFolderSetting() {
+            return "../GazePlay.properties";
+        }
+    }
+
+    @GazePlayGame(id = "bad-setting", category = GameCategory.ACTION_REACTION, variants = BadSetting.class)
+    public static final class BadSettingGame implements Game<BadSetting> {
+        @Override
+        public void start(GameContext context, BadSetting variant) {
+            // Never started.
+        }
+    }
+
     @Test
     void userFoldersAreCheckedWithTheDescriptor() {
+        assertThatThrownBy(() -> net.gazeplay.sdk.GameDescriptor.of(BadSettingGame.class))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThat(net.gazeplay.sdk.GameDescriptor.legacyFolderSettingOf(ReboundGame.Kind.EVALS)).isNull();
         assertThatThrownBy(() -> net.gazeplay.sdk.GameDescriptor.of(BothGame.class))
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> net.gazeplay.sdk.GameDescriptor.of(EscapingGame.class))
@@ -349,7 +375,10 @@ class SdkExtensions2Test {
                 });
                 evals.readText("Évaluation 1/missing.json", RESULTS::add);
             });
-            harness.waitUntil(() -> RESULTS.size() == 5, WAIT, "user files read");
+            // The same folder through variantFiles(), paths relative to the chosen folder.
+            FxToolkit.run(() -> harness.context().variantFiles().readText("config.json", RESULTS::add));
+            harness.waitUntil(() -> RESULTS.size() == 6, WAIT, "user files read");
+            assertThat(RESULTS.get(5)).isEqualTo(Optional.of("{\"EvalName\": \"Été\"}"));
             assertThat(RESULTS.get(0)).isEqualTo(List.of("Two", "Évaluation 1"));
             assertThat(RESULTS.get(1)).isEqualTo(Optional.of("{\"EvalName\": \"Été\"}"));
             Image image = (Image) ((Optional<?>) RESULTS.get(2)).orElseThrow();
@@ -373,6 +402,7 @@ class SdkExtensions2Test {
         }
         try (GameHarness harness = GameHarness.launch(ReboundGame.class, ReboundGame.Kind.PLAIN, SETTINGS)) {
             assertThatThrownBy(() -> FxToolkit.run(harness.context()::variantFolder)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> FxToolkit.run(harness.context()::variantFiles)).isInstanceOf(IllegalStateException.class);
             // Without a files directory, the user's folders are empty.
             FxToolkit.run(() -> harness.context().userFiles("evals").list("", RESULTS::add));
             harness.waitUntil(() -> RESULTS.size() == 1, WAIT, "listed");

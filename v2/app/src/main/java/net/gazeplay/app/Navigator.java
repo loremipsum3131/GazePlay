@@ -65,6 +65,8 @@ final class Navigator {
     /** Thumbnails are about 2:1; the box keeps every tile the same size, loaded or not. */
     private static final double THUMBNAIL_HEIGHT = THUMBNAIL_WIDTH / 2;
     private static final long SCREEN_CHANGE_GUARD_NANOS = 400_000_000L;
+    /** Longest wait for the profile's settings when a v1 folder is looked up (background thread). */
+    private static final long LEGACY_FOLDER_TIMEOUT_SECONDS = 10;
     private static final String MENU_ID = "menu";
     /** Tiles of the "Let's sing" screen: large, a 16:9 picture. */
     private static final double SONG_TILE_WIDTH = 400;
@@ -94,6 +96,8 @@ final class Navigator {
     private final Map<String, Integer> variantNumbers = new HashMap<>();
     /** Folders chosen on the variant screens ({@link net.gazeplay.sdk.UserFolderVariant}), by game id, for this run. */
     private final Map<String, String> variantFolders = new HashMap<>();
+    /** v1 folders chosen on the variant screens ({@link net.gazeplay.sdk.UserFolderVariant#legacyFolderSetting()}). */
+    private final Map<String, java.nio.file.Path> legacyVariantFolders = new HashMap<>();
     /** Lists the user's folders offered on the variant screens (never on the JavaFX thread); created when needed. */
     private java.util.concurrent.ExecutorService folderLister;
     /** The games' data of the profile (ADR-0014), or null: kept in memory for each game only. */
@@ -509,6 +513,8 @@ final class Navigator {
         tiles.setAlignment(Pos.CENTER);
         tiles.getStyleClass().add("variant-folders");
         java.nio.file.Path files = settings.filesDirectory();
+        String legacySetting = GameDescriptor.legacyFolderSettingOf(variant);
+        net.gazeplay.core.data.GameDataStore store = gameData;
         DefaultGameScope shownOn = screenScope;
         if (folderLister == null) {
             folderLister = java.util.concurrent.Executors.newSingleThreadExecutor(task -> {
@@ -521,8 +527,22 @@ final class Navigator {
             folderLister.execute(() -> {
                 List<String> names = new net.gazeplay.core.files.UserFolders(files, folder)
                     .list("", true, net.gazeplay.sdk.UserFolderVariant.MAX_FOLDERS);
+                Optional<java.nio.file.Path> legacy = legacyFolder(store, legacySetting);
                 javafx.application.Platform.runLater(() -> {
                     if (shownOn != screenScope || shownOn.isClosed()) {
+                        return;
+                    }
+                    legacy.ifPresent(path -> {
+                        // The one folder v1 used (WhereIsIt: WHERE_IS_IT_DIR), first, labelled with its name only.
+                        Node tile = tile(String.valueOf(path.getFileName()), null, () -> {
+                            variantFolders.remove(game.id());
+                            legacyVariantFolders.put(game.id(), path);
+                            startGame(game, variant);
+                        }, true);
+                        tile.getStyleClass().addAll("variant-folder", "variant-legacy-folder");
+                        tiles.getChildren().add(tile);
+                    });
+                    if (names.isEmpty() && legacy.isPresent()) {
                         return;
                     }
                     if (names.isEmpty()) {
@@ -534,6 +554,7 @@ final class Navigator {
                     }
                     for (String name : names) {
                         Node tile = tile(name, null, () -> {
+                            legacyVariantFolders.remove(game.id());
                             variantFolders.put(game.id(), name);
                             startGame(game, variant);
                         }, true);
@@ -546,6 +567,26 @@ final class Navigator {
             log.debug("Folders not listed: the application is closing");
         }
         return tiles;
+    }
+
+    /**
+     * The folder a v1 setting of the profile names ({@link net.gazeplay.sdk.UserFolderVariant#legacyFolderSetting()}),
+     * if it exists; empty without a setting or a profile. Background thread.
+     */
+    private static Optional<java.nio.file.Path> legacyFolder(net.gazeplay.core.data.GameDataStore store,
+                                                             String setting) {
+        if (setting == null || store == null) {
+            return Optional.empty();
+        }
+        try {
+            return store.loadV1Folder(setting).get(LEGACY_FOLDER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            log.warn("v1 folder {} not read: {}", setting, e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /** The folder chosen for {@code game} in this run (tests), if any. */
@@ -609,7 +650,12 @@ final class Navigator {
             session.setVariantNumber(chosenNumber(game));
         }
         if (GameDescriptor.userFolderOf(variant) != null) {
-            session.setVariantFolder(variantFolders.get(game.id()));
+            java.nio.file.Path legacy = legacyVariantFolders.get(game.id());
+            if (legacy != null) {
+                session.setLegacyVariantFolder(legacy);
+            } else {
+                session.setVariantFolder(variantFolders.get(game.id()));
+            }
         }
         try {
             session.start();

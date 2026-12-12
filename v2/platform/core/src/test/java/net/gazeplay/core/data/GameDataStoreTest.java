@@ -42,6 +42,36 @@ class GameDataStoreTest {
     }
 
     @Test
+    void readsTheFolderOfAV1SettingWithoutWritingAnything() throws Exception {
+        Path profile = Files.createDirectories(temp.resolve("GazePlay"));
+        GameDataStore data = open(profile);
+        assertThat(data.loadV1Folder("WHERE_IS_IT_DIR").get(10, TimeUnit.SECONDS)).isEmpty();
+
+        Path folder = Files.createDirectories(temp.resolve("Où est-ce"));
+        java.util.Properties settings = new java.util.Properties();
+        settings.setProperty("WHERE_IS_IT_DIR", folder.toAbsolutePath() + "/sub/..");
+        settings.setProperty("EMPTY", " ");
+        settings.setProperty("RELATIVE", "data/whereisit");
+        settings.setProperty("MISSING", temp.resolve("missing").toAbsolutePath().toString());
+        settings.setProperty("FILE", Files.writeString(temp.resolve("file.txt"), "x").toAbsolutePath().toString());
+        try (java.io.Writer out = Files.newBufferedWriter(profile.resolve("GazePlay.properties"),
+            StandardCharsets.ISO_8859_1)) {
+            settings.store(out, null);
+        }
+        byte[] before = Files.readAllBytes(profile.resolve("GazePlay.properties"));
+
+        // Anywhere, as v1 allows it (as FILE_DIR), normalized.
+        assertThat(data.loadV1Folder("WHERE_IS_IT_DIR").get(10, TimeUnit.SECONDS))
+            .contains(folder.toAbsolutePath().normalize());
+        for (String unusable : new String[] {"EMPTY", "RELATIVE", "MISSING", "FILE", "ABSENT"}) {
+            assertThat(data.loadV1Folder(unusable).get(10, TimeUnit.SECONDS)).as(unusable).isEmpty();
+        }
+        assertThatThrownBy(() -> data.loadV1Folder("where_is_it_dir")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(Files.readAllBytes(profile.resolve("GazePlay.properties"))).isEqualTo(before);
+        assertThat(profile.resolve("data")).doesNotExist();
+    }
+
+    @Test
     void savesUnderDataOfTheGameAndReadsItBackInOrder() throws Exception {
         Path profile = temp.resolve("GazePlay");
         GameDataStore data = open(profile);

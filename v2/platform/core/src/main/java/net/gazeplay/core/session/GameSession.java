@@ -47,6 +47,8 @@ import java.util.random.RandomGenerator;
 public final class GameSession implements GameContext, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(GameSession.class);
+    /** Longest wait for the profile's settings when a v1 folder is looked up (background thread). */
+    private static final long V1_FOLDER_TIMEOUT_SECONDS = 10;
 
     private final GameDescriptor descriptor;
     private final Enum<?> variant;
@@ -63,6 +65,11 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final SessionReport report;
     private Integer variantNumber;
     private String variantFolder;
+    /** The v1 folder chosen on the variant screen ({@link net.gazeplay.sdk.UserFolderVariant#legacyFolderSetting()}). */
+    private java.nio.file.Path legacyVariantFolder;
+    /** Store of the profile, where the v1 settings are read; null: none (tests). */
+    private net.gazeplay.core.data.GameDataStore gameData;
+    private SessionUserFiles variantFiles;
     private final java.util.Map<String, SessionUserFiles> userFiles = new java.util.HashMap<>();
     /** Reads of the user's files ({@link #userFiles}), created at the first one. */
     private java.util.concurrent.ExecutorService userFilesWorker;
@@ -159,6 +166,20 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.variantFolder = folder;
     }
 
+    /**
+     * The v1 folder of the variant ({@link net.gazeplay.sdk.UserFolderVariant#legacyFolderSetting()}) chosen on the
+     * variant screen, instead of a folder of the files directory; ignored when the variant takes no folder. Call
+     * before {@link #start()}.
+     *
+     * @throws IllegalArgumentException for a relative path
+     */
+    public void setLegacyVariantFolder(java.nio.file.Path folder) {
+        if (folder != null && !folder.isAbsolute()) {
+            throw new IllegalArgumentException("Relative v1 folder");
+        }
+        this.legacyVariantFolder = folder;
+    }
+
     /** The printers of {@link net.gazeplay.sdk.Caregiver#print} (default: the system's; tests: a scripted one). */
     public void setPrinting(Printing printing) {
         caregiver.setPrinting(printing);
@@ -188,6 +209,7 @@ public final class GameSession implements GameContext, AutoCloseable {
      */
     public void storeGameDataIn(net.gazeplay.core.data.GameDataStore store) {
         storage.setStore(store);
+        this.gameData = store;
     }
 
     /** The application's background music, paused by {@link net.gazeplay.sdk.Audio#pauseBackgroundMusic()}. */
@@ -359,7 +381,57 @@ public final class GameSession implements GameContext, AutoCloseable {
         if (GameDescriptor.userFolderOf(variant) == null) {
             throw new IllegalStateException("Variant " + variant + " of " + descriptor.id() + " takes no user folder");
         }
+        if (legacyVariantFolder != null) {
+            return java.util.Optional.of(String.valueOf(legacyVariantFolder.getFileName()));
+        }
         return java.util.Optional.ofNullable(variantFolder);
+    }
+
+    @Override
+    public net.gazeplay.sdk.UserFiles variantFiles() {
+        scope.ensureOpen();
+        String folder = GameDescriptor.userFolderOf(variant);
+        if (folder == null) {
+            throw new IllegalStateException("Variant " + variant + " of " + descriptor.id() + " takes no user folder");
+        }
+        if (variantFiles == null) {
+            variantFiles = new SessionUserFiles(variantFolderLookup(folder), settings.effectsVolume(), () -> !closed,
+                this::userFilesWorker, userSounds);
+        }
+        return variantFiles;
+    }
+
+    /**
+     * Where {@link #variantFiles()} reads, found on the background thread of the user's files: the v1 folder chosen,
+     * else the folder of the files directory chosen, else the v1 folder of the setting (command line), else none.
+     */
+    private java.util.function.Supplier<net.gazeplay.core.files.UserFolders> variantFolderLookup(String folder) {
+        java.nio.file.Path legacy = legacyVariantFolder;
+        if (legacy != null) {
+            return () -> net.gazeplay.core.files.UserFolders.at(legacy);
+        }
+        String chosen = variantFolder;
+        if (chosen != null) {
+            java.nio.file.Path files = filesDirectory;
+            return () -> files == null ? null : new net.gazeplay.core.files.UserFolders(files, folder).folder(chosen);
+        }
+        String setting = GameDescriptor.legacyFolderSettingOf(variant);
+        net.gazeplay.core.data.GameDataStore store = gameData;
+        if (setting == null || store == null) {
+            return () -> null;
+        }
+        return () -> {
+            try {
+                return store.loadV1Folder(setting).get(V1_FOLDER_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                    .map(net.gazeplay.core.files.UserFolders::at).orElse(null);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                log.warn("v1 folder {} not read: {}", setting, e.getMessage());
+                return null;
+            }
+        };
     }
 
     @Override

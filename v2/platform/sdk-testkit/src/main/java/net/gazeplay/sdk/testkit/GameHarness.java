@@ -68,13 +68,23 @@ public final class GameHarness implements AutoCloseable {
      *                         {@link GameContext#userFiles} and {@link GameContext#userImages}, or null: empty
      * @param variantFolder    the folder chosen with a {@link net.gazeplay.sdk.UserFolderVariant}, or null
      * @param printer          whether a printer exists (the scripted printer accepts every page; never a real one)
+     * @param legacyVariantFolder the v1 folder chosen with a {@link net.gazeplay.sdk.UserFolderVariant} whose
+     *                         {@code legacyFolderSetting()} names one (a temporary folder of the test), or null
      */
     public record Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
                           boolean gazeDrivenCursor, java.nio.file.Path filesDirectory, String variantFolder,
-                          boolean printer) {
+                          boolean printer, java.nio.file.Path legacyVariantFolder) {
 
         /** Nothing chosen, data in memory, clicks accepted, a printer. */
-        public static final Options DEFAULT = new Options(null, null, null, false, null, null, true);
+        public static final Options DEFAULT = new Options(null, null, null, false, null, null, true, null);
+
+        /** The options before the v1 folders of the variants. */
+        public Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
+                       boolean gazeDrivenCursor, java.nio.file.Path filesDirectory, String variantFolder,
+                       boolean printer) {
+            this(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory, variantFolder, printer,
+                null);
+        }
 
         /** The options of the first SDK extensions. */
         public Options(Integer variantNumber, java.nio.file.Path chosenFile, java.nio.file.Path profileDirectory,
@@ -84,38 +94,44 @@ public final class GameHarness implements AutoCloseable {
 
         public Options withVariantNumber(int number) {
             return new Options(number, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory, variantFolder,
-                printer);
+                printer, legacyVariantFolder);
         }
 
         public Options withChosenFile(java.nio.file.Path file) {
             return new Options(variantNumber, file, profileDirectory, gazeDrivenCursor, filesDirectory, variantFolder,
-                printer);
+                printer, legacyVariantFolder);
         }
 
         public Options withProfileDirectory(java.nio.file.Path directory) {
             return new Options(variantNumber, chosenFile, directory, gazeDrivenCursor, filesDirectory, variantFolder,
-                printer);
+                printer, legacyVariantFolder);
         }
 
         public Options withGazeDrivenCursor() {
             return new Options(variantNumber, chosenFile, profileDirectory, true, filesDirectory, variantFolder,
-                printer);
+                printer, legacyVariantFolder);
         }
 
         public Options withFilesDirectory(java.nio.file.Path directory) {
             return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, directory, variantFolder,
-                printer);
+                printer, legacyVariantFolder);
         }
 
         public Options withVariantFolder(String folder) {
             return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory, folder,
-                printer);
+                printer, legacyVariantFolder);
+        }
+
+        /** The v1 folder chosen on the variant screen ({@code WHERE_IS_IT_DIR} of v1 WhereIsIt). */
+        public Options withLegacyVariantFolder(java.nio.file.Path folder) {
+            return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory,
+                variantFolder, printer, folder);
         }
 
         /** No printer: {@link net.gazeplay.sdk.Caregiver#print} reports that nothing was printed. */
         public Options withoutPrinter() {
             return new Options(variantNumber, chosenFile, profileDirectory, gazeDrivenCursor, filesDirectory,
-                variantFolder, false);
+                variantFolder, false, legacyVariantFolder);
         }
     }
 
@@ -138,6 +154,9 @@ public final class GameHarness implements AutoCloseable {
                 harness.gazeService, root, () -> harness.ended = true, 42L);
             if (options.variantFolder() != null) {
                 harness.session.setVariantFolder(options.variantFolder());
+            }
+            if (options.legacyVariantFolder() != null) {
+                harness.session.setLegacyVariantFolder(options.legacyVariantFolder());
             }
             boolean printer = options.printer();
             harness.session.setPrinting(() -> {

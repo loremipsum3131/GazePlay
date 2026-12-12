@@ -50,6 +50,40 @@ public final class UserFolders {
         this.base = files.resolve(folder);
     }
 
+    private UserFolders(Path files, Path base) {
+        this.files = files;
+        this.base = base;
+    }
+
+    /**
+     * A folder the user chose outside the files directory (v1 WhereIsIt: {@code WHERE_IS_IT_DIR}), read as the files
+     * directory is: the folder itself may be anywhere and may be a link, as v1 allows it; nothing below it may be.
+     *
+     * @throws IllegalArgumentException for a relative path
+     */
+    public static UserFolders at(Path folder) {
+        Objects.requireNonNull(folder, "folder");
+        if (!folder.isAbsolute()) {
+            throw new IllegalArgumentException("Relative folder");
+        }
+        Path normalized = folder.normalize();
+        return new UserFolders(normalized, normalized);
+    }
+
+    /**
+     * The sub-folder {@code name} of this folder ({@link UserFolderVariant}: the folder chosen on the variant screen),
+     * confined to the same files directory; no I/O.
+     *
+     * @throws IllegalArgumentException for a name that does not match {@link UserFiles#NAME_PATTERN}
+     */
+    public UserFolders folder(String name) {
+        Objects.requireNonNull(name, "name");
+        if (!UserFiles.NAME_PATTERN.matcher(name).matches()) {
+            throw new IllegalArgumentException("Invalid folder name (" + UserFiles.NAME_PATTERN + ")");
+        }
+        return new UserFolders(files, resolve(name));
+    }
+
     /**
      * The file {@code path} of the folder ({@code ""}: the folder itself), after checking its names; no I/O.
      *
