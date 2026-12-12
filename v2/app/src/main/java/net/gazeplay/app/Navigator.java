@@ -129,7 +129,7 @@ final class Navigator {
     /** Starts the local player page (never on the JavaFX thread); created when needed. */
     private java.util.concurrent.ExecutorService playerStarter;
     /** Serves the page playing a video (loopback only), started with the first video. */
-    private final net.gazeplay.core.sing.LocalPlayerServer playerServer = new net.gazeplay.core.sing.LocalPlayerServer();
+    private net.gazeplay.core.sing.LocalPlayerServer playerServer = new net.gazeplay.core.sing.LocalPlayerServer();
     /** Whether GazePlay's window has the focus; null: the window's own (tests give theirs). */
     private javafx.beans.value.ObservableBooleanValue focusOverride;
     private final SongLaunchGuard songGuard = new SongLaunchGuard();
@@ -816,6 +816,8 @@ final class Navigator {
         }
         java.util.Set<String> listed = settings.sing().videos().stream().map(SingVideo::id)
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        // This server: turning "Let's sing" off closes it for good, a page asked before is never served then.
+        net.gazeplay.core.sing.LocalPlayerServer server = playerServer;
         showSongPlaying(video);
         DefaultGameScope shownOn = screenScope;
         if (playerStarter == null) {
@@ -829,21 +831,27 @@ final class Navigator {
             playerStarter.execute(() -> {
                 java.net.URI page;
                 try {
-                    page = playerServer.pageFor(video.id(), listed);
+                    page = server.pageFor(video.id(), listed);
                 } catch (java.io.IOException | RuntimeException e) {
-                    log.warn("Player page of video {} not served: {}", video.id(), e.getClass().getSimpleName());
-                    Platform.runLater(() -> songNotOpened(shownOn));
+                    // Never the video's identifier in the log: what the player watches is personal.
+                    log.warn("Player page not served: {}", e.getClass().getSimpleName());
+                    Platform.runLater(() -> {
+                        if (settings.sing().enabled() && !server.isClosed()) {
+                            songNotOpened(shownOn);
+                        }
+                    });
                     return;
                 }
                 Platform.runLater(() -> {
-                    if (shownOn != screenScope || shownOn.isClosed()) {
-                        return; // left meanwhile (quit key, back): nothing opens
+                    if (shownOn != screenScope || shownOn.isClosed() || !settings.sing().enabled()
+                        || server.isClosed()) {
+                        return; // left or turned off meanwhile: nothing opens
                     }
                     try {
                         videoBrowser.open(page);
-                        log.info("Opening of video {} requested", video.id());
+                        log.info("Opening of a video requested");
                     } catch (java.io.IOException | RuntimeException e) {
-                        log.warn("Video {} not opened: {}", video.id(), e.getClass().getSimpleName());
+                        log.warn("Video not opened: {}", e.getClass().getSimpleName());
                         songNotOpened(shownOn);
                     }
                 });
@@ -921,7 +929,13 @@ final class Navigator {
      */
     @SuppressWarnings("FutureReturnValueIgnored") // clearAndClose logs its failures.
     private void forgetSongs() {
+        // Closed for good (a page asked meanwhile is refused); a new one if "Let's sing" is turned on again.
         playerServer.close();
+        playerServer = new net.gazeplay.core.sing.LocalPlayerServer();
+        if (httpFetcher != null) {
+            httpFetcher.close();
+            httpFetcher = null;
+        }
         SingThumbnails pictures = songPictures;
         songPictures = null;
         if (pictures == null && settingsService != null) {
@@ -932,6 +946,16 @@ final class Navigator {
         if (pictures != null) {
             pictures.clearAndClose();
         }
+    }
+
+    /** The server of the player page (tests). */
+    net.gazeplay.core.sing.LocalPlayerServer playerServer() {
+        return playerServer;
+    }
+
+    /** Whether the HTTP client of the pictures exists (tests: released when "Let's sing" is turned off). */
+    boolean holdsPictureClient() {
+        return httpFetcher != null;
     }
 
     /** Another focus of GazePlay's window (tests: the focus of a window cannot be moved there). */

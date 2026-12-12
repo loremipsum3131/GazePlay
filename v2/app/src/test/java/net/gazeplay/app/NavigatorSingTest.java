@@ -40,6 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * "Let's sing" (ADR-0017): absent and silent until the profile turns it on; then a home tile and a screen of
@@ -74,6 +75,8 @@ class NavigatorSingTest {
     private final List<URI> downloads = new CopyOnWriteArrayList<>();
     private final List<URI> opened = new CopyOnWriteArrayList<>();
     private volatile boolean browserFails;
+    /** False: the application's own HTTP client, with every picture already in the profile (never the network). */
+    private boolean fakeDownloads = true;
     /** Whether every opening was asked on the JavaFX thread (GTK). */
     private volatile boolean openedOnFxThread = true;
     /** The focus of GazePlay's window, moved by the tests. */
@@ -101,10 +104,12 @@ class NavigatorSingTest {
                 Optional.empty(), gaze, statistics);
             navigator.enableSettings(service);
             // Never the network nor a real browser in tests.
-            navigator.downloadSongPicturesWith((uri, max) -> {
-                downloads.add(uri);
-                return JPEG.clone();
-            });
+            if (fakeDownloads) {
+                navigator.downloadSongPicturesWith((uri, max) -> {
+                    downloads.add(uri);
+                    return JPEG.clone();
+                });
+            }
             navigator.judgeFocusWith(focused);
             navigator.openVideosWith(uri -> {
                 openedOnFxThread &= javafx.application.Platform.isFxApplicationThread();
@@ -273,6 +278,41 @@ class NavigatorSingTest {
         FxToolkit.run(() -> saveTile().fireEvent(press()));
         waitFor("the pictures deleted", () -> !Files.exists(pictures));
         assertThat(lookup("#menu-sing")).isNull();
+    }
+
+    @Test
+    void turningItOffClosesThePlayerPageForGoodAndReleasesThePictureClient() throws Exception {
+        fakeDownloads = false;
+        Path pictures = SingThumbnails.folder(Profiles.defaultProfile(temp).directory());
+        Files.createDirectories(pictures);
+        Files.write(pictures.resolve("NPYr6f9ivXs.jpg"), JPEG);
+        Files.write(pictures.resolve("au6du1rItcM.jpg"), JPEG);
+        open("SING_ENABLED=true\n");
+        fixate("#menu-sing", () -> "sing-screen".equals(navigator.shownScreen()));
+        waitFor("the pictures from the profile", () -> root.lookupAll(".sing-thumbnail").size() == 2);
+        assertThat(FxToolkit.call(navigator::holdsPictureClient)).isTrue();
+        fixate("#sing-video-NPYr6f9ivXs", () -> !opened.isEmpty());
+        net.gazeplay.core.sing.LocalPlayerServer served = FxToolkit.call(navigator::playerServer);
+        assertThat(served.isClosed()).isFalse();
+
+        FxToolkit.run(() -> {
+            navigator.showSettings();
+            layout();
+            ((CheckBox) root.lookup("#settings-sing-enabled")).setSelected(false);
+        });
+        Thread.sleep(450);
+        FxToolkit.run(() -> saveTile().fireEvent(press()));
+        waitFor("the pictures deleted", () -> !Files.exists(pictures));
+        assertThat(served.isClosed()).as("the page served before").isTrue();
+        assertThatThrownBy(() -> served.pageFor("NPYr6f9ivXs", java.util.Set.of("NPYr6f9ivXs")))
+            .as("a page asked after turning it off").isInstanceOf(IOException.class);
+        assertThat(FxToolkit.call(navigator::holdsPictureClient)).isFalse();
+        assertThat(FxToolkit.call(() -> navigator.playerServer().isClosed())).as("a new one, not started").isFalse();
+        // The old page does not answer any more.
+        java.net.HttpURLConnection connection = (java.net.HttpURLConnection) opened.get(0).toURL()
+            .openConnection(java.net.Proxy.NO_PROXY);
+        connection.setConnectTimeout(2000);
+        assertThatThrownBy(connection::getResponseCode).isInstanceOf(IOException.class);
     }
 
     private Node saveTile() {
