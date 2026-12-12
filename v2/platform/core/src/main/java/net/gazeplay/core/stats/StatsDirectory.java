@@ -60,7 +60,7 @@ public final class StatsDirectory {
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm-ss");
 
     private final Path directory;
-    /** Folder {@link #directory} must lie in, links resolved ({@code ~/GazePlay}). */
+    /** Folder {@link #directory} must lie in, links resolved (the profile folder). */
     private final Path root;
 
     /**
@@ -72,8 +72,10 @@ public final class StatsDirectory {
     }
 
     /**
-     * Statistics in {@code directory} (it may not exist yet), inside {@code root}, the GazePlay folder: nothing
-     * between them may be a link (a profile folder or {@code statistics} leading out of {@code ~/GazePlay}).
+     * Statistics in {@code directory} (it may not exist yet), inside {@code root}: nothing between them may be a
+     * link. {@code root} is the folder of the profile ({@code ~/GazePlay} for the default profile): a profile
+     * folder that is itself a link (to another disk, as v1 allows) is followed, and the statistics are confined
+     * to its real folder; {@code statistics} and everything below it are never followed.
      */
     public StatsDirectory(Path directory, Path root) {
         this.directory = directory.toAbsolutePath().normalize();
