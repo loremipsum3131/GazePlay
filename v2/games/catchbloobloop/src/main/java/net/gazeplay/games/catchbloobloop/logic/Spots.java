@@ -37,6 +37,15 @@ public final class Spots {
      *     the area
      */
     public static Spot next(RandomGenerator random, double width, double height, double extent, Spot previous) {
+        return next(random, width, height, extent, previous, null);
+    }
+
+    /**
+     * {@link #next(RandomGenerator, double, double, double, Spot)} keeping the space BlooBloop takes clear of
+     * {@code reserved} (the application's Menu button), when possible.
+     */
+    public static Spot next(RandomGenerator random, double width, double height, double extent, Spot previous,
+                            Hideouts.Box reserved) {
         double minX = extent;
         double maxX = width - extent;
         double minY = extent;
@@ -49,20 +58,32 @@ public final class Spots {
             minY = height / 2;
             maxY = minY;
         }
-        if (previous == null) {
-            return new Spot(between(random, minX, maxX), between(random, minY, maxY));
-        }
-        double wanted = minDistance(width, height);
+        double wanted = previous == null ? 0 : minDistance(width, height);
         for (int i = 0; i < ATTEMPTS; i++) {
             Spot candidate = new Spot(between(random, minX, maxX), between(random, minY, maxY));
-            if (candidate.distanceTo(previous) >= wanted) {
+            if (clear(candidate, extent, reserved) && (previous == null || candidate.distanceTo(previous) >= wanted)) {
                 return candidate;
             }
         }
         // Too little room for the wanted distance (huge mascot) or bad luck: the corner of the allowed rectangle
-        // farthest from the previous place is the farthest place of all.
-        return new Spot(previous.x() - minX > maxX - previous.x() ? minX : maxX,
-            previous.y() - minY > maxY - previous.y() ? minY : maxY);
+        // farthest from the previous place (and clear of the reserved part) is the farthest place of all.
+        Spot best = null;
+        for (double x : new double[] {minX, maxX}) {
+            for (double y : new double[] {minY, maxY}) {
+                Spot corner = new Spot(x, y);
+                boolean better = best == null || previous == null
+                    || corner.distanceTo(previous) > best.distanceTo(previous);
+                if (clear(corner, extent, reserved) && better) {
+                    best = corner;
+                }
+            }
+        }
+        return best != null ? best : new Spot(minX, maxY);
+    }
+
+    private static boolean clear(Spot centre, double extent, Hideouts.Box reserved) {
+        return reserved == null
+            || !new Hideouts.Box(centre.x() - extent, centre.y() - extent, 2 * extent, 2 * extent).intersects(reserved);
     }
 
     /** The wanted distance between two successive places: a third of the diagonal of the area. */

@@ -41,7 +41,7 @@ class TickleNotesTest {
     void softBrightInstrumentsAndHighKeys() {
         assertThat(TickleNotes.TICKLE_PROGRAM).isEqualTo(8);   // Celesta
         assertThat(TickleNotes.FANFARE_PROGRAM).isEqualTo(9);  // Glockenspiel
-        assertThat(TickleNotes.FANFARE_KEYS).hasSize(3).isSorted();
+        assertThat(TickleNotes.FANFARE_KEYS).hasSize(4).isSorted();
         assertThat(TickleNotes.TICKLE_KEYS).allMatch(key -> key >= 72 && key <= 108);
     }
 }

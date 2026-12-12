@@ -7,11 +7,12 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import net.gazeplay.games.catchbloobloop.logic.Cover;
+import net.gazeplay.games.catchbloobloop.logic.Hideouts;
 import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.GameContext;
 
 /**
- * The backdrop of the game: a cartoon meadow by day (light background style) or a garden at night (dark style),
+ * The backdrop of the game: a candy meadow by day (light background style) or a magic garden at night (dark style),
  * covering the whole area without being stretched; a plain colour when the backgrounds are turned off. Behind
  * everything, transparent to the mouse, never a gaze target.
  */
@@ -24,14 +25,40 @@ final class Scenery {
     /** Size of both pictures. */
     static final double PICTURE_WIDTH = 1536;
     static final double PICTURE_HEIGHT = 1024;
-    /** Dominant colour of each picture (the sky, measured on the middle of the picture): BlooBloop's backdrop. */
-    static final Color DAY_SKY = Color.web("#96D6FC");
-    static final Color NIGHT_SKY = Color.web("#24418D");
+    /** Dominant colour of each picture (the sky above the clear middle, measured): BlooBloop's backdrop. */
+    static final Color DAY_SKY = Color.web("#39C9F5");
+    static final Color NIGHT_SKY = Color.web("#171DA8");
+    /**
+     * Mean colour of the busy edges where he hides (measured on each picture: left, right and bottom strips, top
+     * left corner), given to the engine instead of the sky while he hides there.
+     */
+    static final java.util.Map<Hideouts.Kind, Color> DAY_EDGES = edges("#958E53", "#869073", "#77C913", "#8DB4C9");
+    static final java.util.Map<Hideouts.Kind, Color> NIGHT_EDGES = edges("#4F8680", "#726887", "#3EB13B", "#50595E");
     /** Plain colours when the backgrounds are turned off. */
     static final Color DARK_PLAIN = Color.web("#1E2B45");
     static final Color LIGHT_PLAIN = Color.web("#EAF2FA");
 
     private Scenery() {
+    }
+
+    private static java.util.Map<Hideouts.Kind, Color> edges(String left, String right, String bottom, String topLeft) {
+        java.util.Map<Hideouts.Kind, Color> map = new java.util.EnumMap<>(Hideouts.Kind.class);
+        map.put(Hideouts.Kind.LEFT, Color.web(left));
+        map.put(Hideouts.Kind.BOTTOM_LEFT, Color.web(left));
+        map.put(Hideouts.Kind.RIGHT, Color.web(right));
+        map.put(Hideouts.Kind.BOTTOM_RIGHT, Color.web(right));
+        map.put(Hideouts.Kind.BOTTOM, Color.web(bottom));
+        map.put(Hideouts.Kind.TOP_LEFT, Color.web(topLeft));
+        return java.util.Collections.unmodifiableMap(map);
+    }
+
+    /** The colour behind BlooBloop hiding at {@code kind} (the plain colour when the backgrounds are off). */
+    static Color backdrop(GameContext context, Hideouts.Kind kind) {
+        if (!context.settings().backgroundEnabled()) {
+            return backdrop(context);
+        }
+        boolean light = context.settings().backgroundStyle() == BackgroundStyle.LIGHT;
+        return (light ? DAY_EDGES : NIGHT_EDGES).get(kind);
     }
 
     /** The colour behind BlooBloop for these settings (for the choice of his outline). */

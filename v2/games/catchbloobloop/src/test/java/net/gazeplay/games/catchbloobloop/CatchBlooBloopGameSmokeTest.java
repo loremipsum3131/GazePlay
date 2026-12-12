@@ -44,7 +44,7 @@ class CatchBlooBloopGameSmokeTest {
     }
 
     private static boolean isGazeArea(Node node) {
-        return node.getStyleClass().contains("mascot-gaze-area");
+        return node.getStyleClass().contains(BlooBloopHunt.TARGET_STYLE);
     }
 
     private static boolean isHolder(Node node) {
@@ -77,8 +77,19 @@ class CatchBlooBloopGameSmokeTest {
         Node area = harness.find(CatchBlooBloopGameSmokeTest::isGazeArea);
         return FxToolkit.call(() -> {
             Bounds bounds = area.localToScreen(area.getBoundsInLocal());
-            return new double[] {bounds.getCenterX(), bounds.getCenterY(), bounds.getWidth()};
+            return new double[] {bounds.getCenterX(), bounds.getCenterY(), bounds.getWidth(), bounds.getMinX(),
+                bounds.getMinY(), bounds.getMaxX(), bounds.getMaxY()};
         });
+    }
+
+    /** A gaze resting on the centre of the gaze target where it is now (not following it). */
+    private static void restOn(GameHarness harness, Duration duration) {
+        Node area = harness.find(CatchBlooBloopGameSmokeTest::isGazeArea);
+        double[] centre = FxToolkit.call(() -> {
+            Bounds bounds = area.getBoundsInLocal();
+            return new double[] {bounds.getCenterX(), bounds.getCenterY()};
+        });
+        harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, centre[0], centre[1], duration);
     }
 
     private static void waitForPhase(GameHarness harness, Phase expected, Duration timeout) {
@@ -110,8 +121,9 @@ class CatchBlooBloopGameSmokeTest {
                 waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
                 double[] after = centre(harness);
                 double distance = Math.hypot(after[0] - before[0], after[1] - before[1]);
-                assertThat(Math.max(Math.abs(after[0] - before[0]), Math.abs(after[1] - before[1])))
-                    .as("the place he was caught at is outside his new box").isGreaterThan(after[2] / 2);
+                boolean under = before[0] >= after[3] && before[0] <= after[5] && before[1] >= after[4]
+                    && before[1] <= after[6];
+                assertThat(under).as("the place he was caught at is outside his new gaze target").isFalse();
                 assertThat(distance).isPositive();
                 assertThat(mascot(harness, MascotView::getEmotion)).isIn(Moods.WAITING).isNotEqualTo(face);
                 assertThat(harness.gazeRegistrations()).as("nothing accumulates").isEqualTo(registrations);
@@ -165,9 +177,9 @@ class CatchBlooBloopGameSmokeTest {
             harness.lookAway();
             // Hidden at his new place: the gaze goes there and rests while he appears, then stays.
             waitForPhase(harness, Phase.HIDDEN, REAPPEARANCE);
-            harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofMillis(2200));
+            restOn(harness, Duration.ofMillis(2200));
             assertThat(phase(harness)).isEqualTo(Phase.WAITING);
-            harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofMillis(1200));
+            restOn(harness, Duration.ofMillis(1200));
             assertThat(harness.goalsReached()).as("no catch without a leave").isEqualTo(1);
             assertThat(gaugeShown(harness)).as("no gauge for the resting gaze").isFalse();
             assertThat(mascot(harness, MascotView::getEmotion)).isNotEqualTo(Moods.TICKLED);
@@ -194,7 +206,7 @@ class CatchBlooBloopGameSmokeTest {
             // Vanishes by a fade only: never shrinks.
             harness.waitUntil(() -> phase(harness) == Phase.LEAVING || phase(harness) == Phase.HIDDEN,
                 REAPPEARANCE, "leaving");
-            assertThat(holder(harness, Node::getScaleX)).isEqualTo(1);
+            assertThat(mascot(harness, MascotView::getScaleX)).isEqualTo(1);
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
             assertThat(mascot(harness, MascotView::isPlaying)).isFalse();
         }
@@ -300,7 +312,7 @@ class CatchBlooBloopGameSmokeTest {
             while (phase(harness) == Phase.FLYING && System.nanoTime() < deadline) {
                 moved |= offset(harness) > 0;
                 // Follows him: the point looked at is his centre at this moment.
-                harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofMillis(40));
+                restOn(harness, Duration.ofMillis(40));
                 assertThat(gaugeShown(harness)).as("no gauge while he flies or wriggles").isFalse();
                 assertThat(harness.goalsReached()).as("not catchable while he flies or wriggles").isEqualTo(3);
             }
@@ -309,7 +321,7 @@ class CatchBlooBloopGameSmokeTest {
             assertThat(offset(harness))
                 .as("landed upright at his place").isZero();
             // The gaze that followed him rests on him: nothing without a leave.
-            harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofSeconds(1));
+            restOn(harness, Duration.ofSeconds(1));
             assertThat(harness.goalsReached()).isEqualTo(3);
             assertThat(mascot(harness, MascotView::getEmotion)).isIn(Moods.WAITING);
             harness.lookAway();
@@ -402,6 +414,122 @@ class CatchBlooBloopGameSmokeTest {
             assertThat(mascot(harness, MascotView::isSpeaking)).as("bubble removed by the catch").isFalse();
             harness.lookAway();
             waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+        }
+    }
+
+    private static Object hideoutKind(GameHarness harness) {
+        return holder(harness, node -> node.getProperties().get(BlooBloopHunt.HIDEOUT_KEY));
+    }
+
+    /** Target bounds in the game area, area size, mascot size and lean, without keeping the nodes. */
+    private static double[] hideoutMeasures(GameHarness harness) {
+        Node area = harness.find(CatchBlooBloopGameSmokeTest::isGazeArea);
+        MascotView view = (MascotView) harness.find(candidate -> candidate instanceof MascotView);
+        return FxToolkit.call(() -> {
+            Bounds target = area.localToScene(area.getBoundsInLocal());
+            Bounds root = harness.context().root().localToScene(harness.context().root().getLayoutBounds());
+            return new double[] {target.getMinX() - root.getMinX(), target.getMinY() - root.getMinY(),
+                target.getWidth(), target.getHeight(), harness.context().widthProperty().get(),
+                harness.context().heightProperty().get(), view.getSize(), view.getRotate()};
+        });
+    }
+
+    /**
+     * Now and then he hides at an edge or in a corner: at least 70 % of his box on screen and that part is his gaze
+     * target, inside the game area and clear of the Menu corner, leaning inwards with a cheeky face; never twice in a
+     * row; caught like anywhere else.
+     */
+    @Test
+    void sometimesHeHidesAtAnEdgeOrInACorner() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM, FAST)) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            int registrations = harness.gazeRegistrations();
+            int goals = 0;
+            for (int round = 0; round < 14 && hideoutKind(harness) == null; round++) {
+                catchOnce(harness, ++goals);
+                waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
+            }
+            assertThat(hideoutKind(harness)).as("a hiding place within 14 appearances").isNotNull();
+            harness.waitFor(Duration.ofMillis(700)); // out from behind the edge
+            double[] measures = hideoutMeasures(harness);
+            double side = measures[6];
+            assertThat(measures[0]).isGreaterThanOrEqualTo(-0.5);
+            assertThat(measures[1]).isGreaterThanOrEqualTo(-0.5);
+            assertThat(measures[0] + measures[2]).isLessThanOrEqualTo(measures[4] + 0.5);
+            assertThat(measures[1] + measures[3]).isLessThanOrEqualTo(measures[5] + 0.5);
+            assertThat(measures[2] * measures[3]).as("at least 70 %% visible")
+                .isGreaterThanOrEqualTo(0.7 * side * side - 1);
+            assertThat(measures[2] * measures[3]).as("partly hidden").isLessThan(side * side);
+            boolean underMenu = measures[0] + measures[2] > measures[4] - BlooBloopHunt.MENU_WIDTH
+                && measures[1] < BlooBloopHunt.MENU_HEIGHT;
+            assertThat(underMenu).as("never under the Menu button").isFalse();
+            assertThat(Math.abs(measures[7])).as("leaning inwards").isGreaterThanOrEqualTo(14);
+
+            catchOnce(harness, ++goals);
+            waitForPhase(harness, Phase.WAITING, Duration.ofSeconds(10));
+            assertThat(hideoutKind(harness)).as("never twice in a row").isNull();
+            assertThat(harness.gazeRegistrations()).isEqualTo(registrations);
+        }
+    }
+
+    /**
+     * During a fixation he shakes, more and more as the gauge fills, while his gaze target never moves: the shake is
+     * a movement of the drawing only.
+     */
+    @Test
+    void heShakesMoreAndMoreWhileTheGazeTargetNeverMoves() {
+        Settings slow = new Settings(Duration.ofSeconds(2), 1, 0, 0, true, BackgroundStyle.DARK, 100,
+            Locale.ENGLISH);
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.LARGE, slow)) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            harness.waitFor(Duration.ofMillis(800));
+            double[] first = centre(harness);
+            double early = 0;
+            double late = 0;
+            for (int i = 0; i < 12; i++) {
+                harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(40));
+                double[] now = centre(harness);
+                assertThat(now[3]).as("target never moves").isEqualTo(first[3]);
+                assertThat(now[4]).isEqualTo(first[4]);
+                assertThat(now[5]).isEqualTo(first[5]);
+                assertThat(now[6]).isEqualTo(first[6]);
+                double shake = mascot(harness,
+                    view -> Math.abs(view.getTranslateX()) + Math.abs(view.getTranslateY()));
+                if (i < 3) {
+                    early = Math.max(early, shake);
+                } else if (i >= 8) {
+                    late = Math.max(late, shake);
+                }
+            }
+            assertThat(phase(harness)).isEqualTo(Phase.TICKLED);
+            assertThat(late).as("shakes").isPositive();
+            assertThat(late).as("more and more").isGreaterThan(early);
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, Duration.ofMillis(1200));
+            assertThat(harness.goalsReached()).isEqualTo(1);
+            double rest = mascot(harness, view -> Math.abs(view.getTranslateX()) + Math.abs(view.getTranslateY()));
+            assertThat(rest).as("at rest").isZero();
+        }
+    }
+
+    @Test
+    void aFlightLeavesATrailOfGhosts() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.SMALL, FAST)) {
+            catchOnce(harness, 1);
+            catchOnce(harness, 2);
+            catchOnce(harness, 3);
+            waitForPhase(harness, Phase.FLYING, REAPPEARANCE);
+            boolean trail = false;
+            long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            while (!trail && phase(harness) == Phase.FLYING && System.nanoTime() < deadline) {
+                trail = FxToolkit.call(() -> harness.context().root().lookupAll("." + BlooBloopHunt.GHOST_STYLE)
+                    .stream().anyMatch(ghost -> ghost.isVisible() && ghost.getOpacity() > 0));
+                harness.waitFor(Duration.ofMillis(20));
+            }
+            assertThat(trail).isTrue();
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            boolean left = FxToolkit.call(() -> harness.context().root().lookupAll("." + BlooBloopHunt.GHOST_STYLE)
+                .stream().anyMatch(javafx.scene.Node::isVisible));
+            assertThat(left).as("no ghost left after the landing").isFalse();
         }
     }
 }
