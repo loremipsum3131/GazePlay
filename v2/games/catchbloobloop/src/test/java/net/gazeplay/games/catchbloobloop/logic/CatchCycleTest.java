@@ -95,4 +95,72 @@ class CatchCycleTest {
         cycle.appear();
         assertThatThrownBy(cycle::appear).isInstanceOf(IllegalStateException.class);
     }
+
+    private static void catchAndComeBack(CatchCycle cycle) {
+        cycle.gazeOn(EYE_TRACKER);
+        assertThat(cycle.complete()).isTrue();
+        cycle.gazeOff(EYE_TRACKER);
+        if (cycle.flightDue()) {
+            cycle.fly();
+        } else {
+            cycle.leave();
+            cycle.hide();
+        }
+        cycle.appear();
+    }
+
+    @Test
+    void aFlightIsDueAtTheThirdSixthAndNinthCatchOnly() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        StringBuilder flights = new StringBuilder();
+        for (int i = 1; i <= 9; i++) {
+            cycle.gazeOn(EYE_TRACKER);
+            cycle.complete();
+            flights.append(cycle.flightDue() ? 'F' : '.');
+            cycle.gazeOff(EYE_TRACKER);
+            if (cycle.flightDue()) {
+                cycle.fly();
+            } else {
+                cycle.leave();
+                cycle.hide();
+            }
+            cycle.appear();
+        }
+        assertThat(flights).hasToString("..F..F..F");
+        assertThat(cycle.caught()).isEqualTo(9);
+    }
+
+    @Test
+    void neverCatchableWhileFlyingAndArmedOnLandingOnlyWithoutAGazeOnHim() {
+        CatchCycle cycle = new CatchCycle();
+        cycle.appear();
+        catchAndComeBack(cycle);
+        catchAndComeBack(cycle);
+        cycle.gazeOn(POINTER);
+        assertThat(cycle.complete()).isTrue();
+        assertThat(cycle.flightDue()).isTrue();
+        cycle.fly();
+        assertThat(cycle.phase()).isEqualTo(Phase.FLYING);
+        assertThat(cycle.armed()).isFalse();
+        // The pointer follows him during the flight: leaving and entering again arms nothing.
+        cycle.gazeOff(POINTER);
+        cycle.gazeOn(POINTER);
+        assertThat(cycle.tickle()).isFalse();
+        assertThat(cycle.complete()).isFalse();
+        assertThat(cycle.catchable()).isFalse();
+
+        cycle.appear(); // landed and wriggled, the pointer resting on him
+        assertThat(cycle.armed()).isFalse();
+        cycle.gazeOff(POINTER);
+        assertThat(cycle.armed()).isTrue();
+    }
+
+    @Test
+    void aFlightOnlyAfterACatch() {
+        CatchCycle cycle = new CatchCycle();
+        assertThatThrownBy(cycle::fly).isInstanceOf(IllegalStateException.class);
+        cycle.appear();
+        assertThatThrownBy(cycle::fly).isInstanceOf(IllegalStateException.class);
+    }
 }

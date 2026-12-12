@@ -2,6 +2,7 @@ package net.gazeplay.games.catchbloobloop;
 
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.paint.Color;
 import net.gazeplay.games.catchbloobloop.logic.CatchCycle.Phase;
 import net.gazeplay.games.catchbloobloop.logic.Moods;
 import net.gazeplay.sdk.BackgroundStyle;
@@ -21,6 +22,7 @@ import java.util.Locale;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /** Plays Catch BlooBloop for real with a scripted gaze, and checks that nothing leaks afterwards. */
 @Tag("fx")
@@ -33,7 +35,11 @@ class CatchBlooBloopGameSmokeTest {
     private static final Settings FAST = settings(MascotPreferences.DEFAULT);
 
     private static Settings settings(MascotPreferences mascot) {
-        return new Settings(FIXATION, 1, 0, 0, true, BackgroundStyle.DARK, 100, Locale.ENGLISH, true,
+        return settings(true, BackgroundStyle.DARK, mascot);
+    }
+
+    private static Settings settings(boolean background, BackgroundStyle style, MascotPreferences mascot) {
+        return new Settings(FIXATION, 1, 0, 0, background, style, 100, Locale.ENGLISH, true,
             Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "", mascot);
     }
 
@@ -54,6 +60,12 @@ class CatchBlooBloopGameSmokeTest {
     private static <T> T mascot(GameHarness harness, Function<MascotView, T> read) {
         Node node = harness.find(candidate -> candidate instanceof MascotView);
         return FxToolkit.call(() -> read.apply((MascotView) node));
+    }
+
+    /** Translation and rotation of BlooBloop's node (0 at rest at his place). */
+    private static double offset(GameHarness harness) {
+        return holder(harness, node -> Math.abs(node.getTranslateX()) + Math.abs(node.getTranslateY())
+            + Math.abs(node.getRotate()));
     }
 
     private static Phase phase(GameHarness harness) {
@@ -210,6 +222,124 @@ class CatchBlooBloopGameSmokeTest {
             assertThat(mascot(harness, MascotView::getSize)).isLessThanOrEqualTo(BlooBloopHunt.MAX_RATIO * shortSide);
             harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
             assertThat(harness.goalsReached()).isEqualTo(1);
+        }
+    }
+
+    /** Measures of the backdrop picture, without keeping it (leak check of the harness). */
+    private static double[] picture(GameHarness harness) {
+        Node node = harness.find(candidate -> candidate.getStyleClass().contains(Scenery.PICTURE_STYLE));
+        return FxToolkit.call(() -> {
+            javafx.scene.image.ImageView view = (javafx.scene.image.ImageView) node;
+            javafx.geometry.Rectangle2D viewport = view.getViewport();
+            Bounds bounds = view.getBoundsInParent();
+            return new double[] {bounds.getWidth(), bounds.getHeight(),
+                harness.context().widthProperty().get(), harness.context().heightProperty().get(),
+                viewport.getWidth() / viewport.getHeight(), view.isMouseTransparent() ? 1 : 0,
+                view.getParent().getChildrenUnmodifiable().indexOf(view)};
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(BackgroundStyle.class)
+    void theCartoonBackdropCoversTheAreaBehindEverythingAndNeverTakesTheGaze(BackgroundStyle style) {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            settings(true, style, MascotPreferences.DEFAULT))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            double[] picture = picture(harness);
+            assertThat(picture[0]).isEqualTo(picture[2]);
+            assertThat(picture[1]).isEqualTo(picture[3]);
+            assertThat(picture[4]).as("never stretched").isCloseTo(picture[2] / picture[3], within(1e-6));
+            assertThat(picture[5]).as("transparent to the mouse").isEqualTo(1);
+            assertThat(picture[6]).as("behind BlooBloop").isLessThan(2);
+            Color expected = style == BackgroundStyle.LIGHT ? Scenery.DAY_SKY : Scenery.NIGHT_SKY;
+            Color backdrop = mascot(harness, (MascotView view) -> view.backdropProperty().get());
+            assertThat(backdrop).isEqualTo(expected);
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+            assertThat(harness.goalsReached()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void withoutBackgroundsThePlainColourStays() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM,
+            settings(false, BackgroundStyle.DARK, MascotPreferences.DEFAULT))) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            boolean picture = FxToolkit.call(() -> !harness.context().root()
+                .lookupAll("." + Scenery.PICTURE_STYLE).isEmpty());
+            assertThat(picture).isFalse();
+            Color backdrop = mascot(harness, (MascotView view) -> view.backdropProperty().get());
+            assertThat(backdrop).isEqualTo(Scenery.DARK_PLAIN);
+        }
+    }
+
+    /** Catches the waiting BlooBloop, then looks away (a real tracker keeps sending samples). */
+    private static void catchOnce(GameHarness harness, int expectedGoals) {
+        waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+        harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+        assertThat(harness.goalsReached()).isEqualTo(expectedGoals);
+        harness.lookAway();
+    }
+
+    /**
+     * Every third catch he flies across the screen, lands and wriggles. A gaze following him all along (flight and
+     * wriggle) never catches him and sees no gauge; still resting on him once he has landed, it must leave him first.
+     */
+    @Test
+    void everyThirdCatchHeFliesAndWrigglesWithoutBeingCatchable() {
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.MEDIUM, FAST)) {
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            int registrations = harness.gazeRegistrations();
+            for (int round = 1; round <= 2; round++) {
+                catchOnce(harness, round);
+                waitForPhase(harness, Phase.HIDDEN, REAPPEARANCE); // vanishes: no flight
+            }
+            catchOnce(harness, 3);
+            waitForPhase(harness, Phase.FLYING, REAPPEARANCE);
+            boolean moved = false;
+            long deadline = System.nanoTime() + Duration.ofSeconds(6).toNanos();
+            while (phase(harness) == Phase.FLYING && System.nanoTime() < deadline) {
+                moved |= offset(harness) > 0;
+                // Follows him: the point looked at is his centre at this moment.
+                harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofMillis(40));
+                assertThat(gaugeShown(harness)).as("no gauge while he flies or wriggles").isFalse();
+                assertThat(harness.goalsReached()).as("not catchable while he flies or wriggles").isEqualTo(3);
+            }
+            assertThat(moved).as("he flew").isTrue();
+            assertThat(phase(harness)).isEqualTo(Phase.WAITING);
+            assertThat(offset(harness))
+                .as("landed upright at his place").isZero();
+            // The gaze that followed him rests on him: nothing without a leave.
+            harness.fixatePoint(CatchBlooBloopGameSmokeTest::isGazeArea, 128, 128, Duration.ofSeconds(1));
+            assertThat(harness.goalsReached()).isEqualTo(3);
+            assertThat(mascot(harness, MascotView::getEmotion)).isIn(Moods.WAITING);
+            harness.lookAway();
+            harness.fixate(CatchBlooBloopGameSmokeTest::isGazeArea, CATCH);
+            assertThat(harness.goalsReached()).isEqualTo(4);
+            assertThat(harness.gazeRegistrations()).as("nothing accumulates").isEqualTo(registrations);
+        }
+    }
+
+    /** With reduced motion, the third catch is a normal faded reappearance, amazed: no flight, no wriggle. */
+    @Test
+    void reducedMotionNeverFlies() {
+        Settings still = settings(MascotPreferences.DEFAULT.withReducedMotion(true));
+        try (GameHarness harness = GameHarness.launch(CatchBlooBloopGame.class, CatchBlooBloopVariant.SMALL, still)) {
+            catchOnce(harness, 1);
+            catchOnce(harness, 2);
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            Emotion before = mascot(harness, MascotView::getEmotion);
+            catchOnce(harness, 3);
+            waitForPhase(harness, Phase.HIDDEN, REAPPEARANCE);
+            assertThat(offset(harness))
+                .isZero();
+            waitForPhase(harness, Phase.WAITING, REAPPEARANCE);
+            Emotion after = mascot(harness, MascotView::getEmotion);
+            if (before == Emotion.AMAZED) {
+                assertThat(after).as("never twice the same face").isNotEqualTo(Emotion.AMAZED);
+            } else {
+                assertThat(after).isEqualTo(Emotion.AMAZED);
+            }
+            assertThat(mascot(harness, MascotView::isPlaying)).isFalse();
         }
     }
 }

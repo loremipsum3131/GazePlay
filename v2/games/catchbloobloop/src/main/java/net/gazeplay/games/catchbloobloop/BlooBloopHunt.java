@@ -5,21 +5,22 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Point2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.util.Duration;
 import net.gazeplay.gaze.GazeEventType;
 import net.gazeplay.games.catchbloobloop.logic.CatchCycle;
+import net.gazeplay.games.catchbloobloop.logic.FlightPath;
 import net.gazeplay.games.catchbloobloop.logic.Moods;
 import net.gazeplay.games.catchbloobloop.logic.Spots;
 import net.gazeplay.games.catchbloobloop.logic.TickleNotes;
-import net.gazeplay.sdk.BackgroundStyle;
 import net.gazeplay.sdk.DwellRegistration;
 import net.gazeplay.sdk.DwellSpec;
 import net.gazeplay.sdk.GameContext;
@@ -27,6 +28,9 @@ import net.gazeplay.sdk.GazeChannel;
 import net.gazeplay.sdk.mascot.Emotion;
 import net.gazeplay.sdk.mascot.MascotAnimation;
 import net.gazeplay.sdk.mascot.MascotView;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One game of Catch BlooBloop: a single mascot, reused from one appearance to the next (one gaze registration and
@@ -53,8 +57,13 @@ final class BlooBloopHunt {
     private static final Duration SHOW = Duration.millis(300);
     private static final int MIN_HIDDEN_MILLIS = 800;
     private static final int MAX_HIDDEN_MILLIS = 1500;
-    private static final Color DARK_BACKDROP = Color.web("#1E2B45");
-    private static final Color LIGHT_BACKDROP = Color.web("#EAF2FA");
+    /** Flight across the screen, every {@value CatchCycle#FLIGHT_EVERY} catches. */
+    static final Duration FLIGHT = Duration.millis(1300);
+    /** Crazy wriggle after the landing. */
+    static final Duration FRISK = Duration.millis(1300);
+    /** Sway of the wriggle: one side to the other every 200 ms (2.5 swings a second, a movement, never a flash). */
+    private static final int SWAY_STEP_MILLIS = 200;
+    private static final double SWAY_DEGREES = 7;
 
     private final GameContext context;
     private final CatchBlooBloopVariant variant;
@@ -67,6 +76,12 @@ final class BlooBloopHunt {
     private final Timeline vanish = new Timeline();
     private final Timeline show = new Timeline();
     private final Timeline fanfare = new Timeline();
+    private final DoubleProperty flightProgress = new SimpleDoubleProperty(this, "flightProgress");
+    private final Timeline flight = new Timeline();
+    private final Timeline frisk = new Timeline();
+    private FlightPath path;
+    private int glidePlayed;
+    private boolean frisking;
     private MascotView mascot;
     private double side;
     private Spots.Spot place;
@@ -81,13 +96,7 @@ final class BlooBloopHunt {
     void start() {
         double width = context.widthProperty().get();
         double height = context.heightProperty().get();
-        Color backdrop = context.settings().backgroundStyle() == BackgroundStyle.LIGHT ? LIGHT_BACKDROP
-            : DARK_BACKDROP;
-        Rectangle background = new Rectangle();
-        background.widthProperty().bind(context.widthProperty());
-        background.heightProperty().bind(context.heightProperty());
-        background.setFill(backdrop);
-        background.setMouseTransparent(true);
+        Color backdrop = Scenery.backdrop(context);
 
         double shortSide = Math.min(width, height);
         mascot = MascotView.forGame(context, variant.ratio() * shortSide);
@@ -97,6 +106,7 @@ final class BlooBloopHunt {
         // (until the engine offers a "game target" role that ignores MASCOT_ENABLED).
         mascot.setVisible(true);
         mascot.setManaged(true);
+        // The dominant colour of the backdrop (sky): the engine chooses a dark or light outline from it.
         mascot.setBackdrop(backdrop);
         // Interactive through the engine's API; the game registers the gaze area itself because it needs the
         // progress of the fixation for its gauge and its notes (bindGaze does not expose it).
@@ -108,7 +118,8 @@ final class BlooBloopHunt {
         holder.getChildren().addAll(mascot, gauge);
         holder.getStyleClass().add(HOLDER_STYLE);
         holder.setOpacity(0);
-        context.root().getChildren().addAll(background, holder);
+        context.root().getChildren().add(holder);
+        Scenery.addTo(context);
 
         Node area = mascot.gazeArea();
         context.gaze().onGaze(area, this::onGaze);
@@ -191,6 +202,31 @@ final class BlooBloopHunt {
                 event -> context.audio().note(TickleNotes.FANFARE_PROGRAM, key)));
         }
         context.scope().animate(fanfare);
+
+        flight.getKeyFrames().setAll(
+            new KeyFrame(Duration.ZERO, new KeyValue(flightProgress, 0)),
+            new KeyFrame(FLIGHT, new KeyValue(flightProgress, 1, Interpolator.EASE_BOTH)));
+        flight.setOnFinished(event -> land());
+        context.scope().animate(flight);
+        context.scope().listen(flightProgress, (observable, before, now) -> fly(now.doubleValue()));
+
+        List<KeyFrame> sway = new ArrayList<>();
+        int swings = (int) (FRISK.toMillis() / SWAY_STEP_MILLIS);
+        sway.add(new KeyFrame(Duration.ZERO, new KeyValue(holder.rotateProperty(), 0)));
+        for (int i = 1; i < swings; i++) {
+            sway.add(new KeyFrame(Duration.millis(i * SWAY_STEP_MILLIS),
+                new KeyValue(holder.rotateProperty(), i % 2 == 0 ? SWAY_DEGREES : -SWAY_DEGREES,
+                    Interpolator.EASE_BOTH)));
+        }
+        sway.add(new KeyFrame(FRISK, new KeyValue(holder.rotateProperty(), 0, Interpolator.EASE_BOTH)));
+        for (int i = 0; i < TickleNotes.TICKLE_KEYS.size(); i++) {
+            int key = TickleNotes.TICKLE_KEYS.get(i);
+            sway.add(new KeyFrame(Duration.millis(150 + i * 250.0),
+                event -> context.audio().note(TickleNotes.TICKLE_PROGRAM, key)));
+        }
+        frisk.getKeyFrames().setAll(sway);
+        frisk.setOnFinished(event -> endFrisk());
+        context.scope().animate(frisk);
     }
 
     // ------------------------------------------------------------------------------------------------ gaze
@@ -249,12 +285,17 @@ final class BlooBloopHunt {
     }
 
     private void appear() {
-        cycle.appear();
-        setPhase();
-        context.stats().addGoalsToReach(1);
         context.audio().play("sounds/boing.mp3");
         show.playFromStart();
         mascot.play(context.random().nextBoolean() ? MascotAnimation.PEEK : MascotAnimation.CELEBRATE);
+        ready();
+    }
+
+    /** Shown at his place and waiting: armed at once only if no gaze rests on him. */
+    private void ready() {
+        cycle.appear();
+        setPhase();
+        context.stats().addGoalsToReach(1);
         mascot.play(MascotAnimation.IDLE);
         scheduleGesture(1200 + context.random().nextInt(800));
     }
@@ -292,8 +333,81 @@ final class BlooBloopHunt {
         mascot.play(MascotAnimation.CELEBRATE);
         fanfare.playFromStart();
         step.setDuration(CELEBRATION);
-        step.setOnFinished(event -> leave());
+        // Every third catch he flies to his new place (with reduced motion: a soft fade, amazed).
+        step.setOnFinished(event -> {
+            if (cycle.flightDue() && !reducedMotion) {
+                flyAway();
+            } else {
+                leave();
+            }
+        });
         step.playFromStart();
+    }
+
+    // ------------------------------------------------------------------------------------------------ flight
+
+    /**
+     * Flies from where he was caught to a new place far away, arms up, along a joyful wave. His whole node moves
+     * (his gaze area with it): he is not catchable until he has landed and wriggled.
+     */
+    private void flyAway() {
+        cycle.fly();
+        setPhase();
+        Spots.Spot from = place;
+        Spots.Spot to = Spots.next(context.random(), context.widthProperty().get(), context.heightProperty().get(),
+            extent(), from);
+        path = new FlightPath(from, to, context.widthProperty().get(), context.heightProperty().get(), side * 0.4,
+            context.random().nextBoolean());
+        mascot.stopAnimations();
+        mascot.lookAtCentre();
+        mascot.setEmotion(Emotion.AWAKE); // arms up
+        moveTo(to);
+        glidePlayed = -1;
+        fly(0);
+        flight.playFromStart();
+    }
+
+    private void fly(double t) {
+        if (path == null || cycle.phase() != CatchCycle.Phase.FLYING) {
+            return;
+        }
+        Spots.Spot at = path.at(t);
+        holder.setTranslateX(at.x() - place.x());
+        holder.setTranslateY(at.y() - place.y());
+        holder.setRotate(path.tilt(t));
+        int glide = FlightPath.glideStep(t);
+        if (glide > glidePlayed && t < 1) {
+            glidePlayed = glide;
+            context.audio().note(FlightPath.GLIDE_PROGRAM, FlightPath.GLIDE_KEYS.get(glide));
+        }
+    }
+
+    /** Landed: a little bounce, then a crazy wriggle (laughs, squashes, waves, sways), still not catchable. */
+    private void land() {
+        holder.setTranslateX(0);
+        holder.setTranslateY(0);
+        holder.setRotate(0);
+        context.audio().play("sounds/boing.mp3");
+        mascot.setEmotion(Moods.TICKLED);
+        frisking = true;
+        friskBody();
+        mascot.play(MascotAnimation.WAVE);
+        frisk.playFromStart();
+    }
+
+    private void friskBody() {
+        if (frisking) {
+            mascot.play(MascotAnimation.SQUASH_STRETCH, this::friskBody);
+        }
+    }
+
+    private void endFrisk() {
+        frisking = false;
+        holder.setRotate(0);
+        mascot.stopAnimations();
+        mood = Moods.next(context.random(), mood);
+        mascot.setEmotion(mood);
+        ready();
     }
 
     private void leave() {
@@ -313,7 +427,9 @@ final class BlooBloopHunt {
         holder.setOpacity(0);
         holder.setScaleX(1);
         holder.setScaleY(1);
-        mood = Moods.next(context.random(), mood);
+        // A flight due with reduced motion: a normal (faded) reappearance, amazed.
+        boolean amazed = cycle.flightDue() && mood != Emotion.AMAZED;
+        mood = amazed ? Emotion.AMAZED : Moods.next(context.random(), mood);
         mascot.setEmotion(mood);
         moveTo(Spots.next(context.random(), context.widthProperty().get(), context.heightProperty().get(), extent(),
             place));

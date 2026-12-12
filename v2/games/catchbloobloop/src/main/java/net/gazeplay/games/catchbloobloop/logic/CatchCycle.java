@@ -27,12 +27,21 @@ public final class CatchCycle {
         /** The fixation completed: he celebrates. */
         CAUGHT,
         /** He vanishes. */
-        LEAVING
+        LEAVING,
+        /**
+         * Every {@value CatchCycle#FLIGHT_EVERY} catches: he flies across the screen to his new place, lands and
+         * wriggles; never catchable meanwhile (his gaze area moves with him).
+         */
+        FLYING
     }
+
+    /** Every how many catches he flies to his new place instead of vanishing. */
+    public static final int FLIGHT_EVERY = 3;
 
     private final Set<GazeChannel> onHim = EnumSet.noneOf(GazeChannel.class);
     private Phase phase = Phase.HIDDEN;
     private boolean armed;
+    private int caught;
 
     public Phase phase() {
         return phase;
@@ -66,9 +75,11 @@ public final class CatchCycle {
         return !onHim.isEmpty();
     }
 
-    /** He appears: armed only if no channel is on him. */
+    /** He appears (or has landed and wriggled after a flight): armed only if no channel is on him. */
     public void appear() {
-        require(Phase.HIDDEN);
+        if (phase != Phase.FLYING) {
+            require(Phase.HIDDEN);
+        }
         phase = Phase.WAITING;
         armed = onHim.isEmpty();
     }
@@ -95,6 +106,7 @@ public final class CatchCycle {
     public boolean complete() {
         if (catchable()) {
             phase = Phase.CAUGHT;
+            caught++;
             return true;
         }
         return false;
@@ -104,6 +116,23 @@ public final class CatchCycle {
     public void leave() {
         require(Phase.CAUGHT);
         phase = Phase.LEAVING;
+    }
+
+    /** How many times he has been caught in this game. */
+    public int caught() {
+        return caught;
+    }
+
+    /** Whether the catch just made calls for a flight (the 3rd, 6th, 9th... catch). */
+    public boolean flightDue() {
+        return caught > 0 && caught % FLIGHT_EVERY == 0;
+    }
+
+    /** The celebration ended and a flight is due: he flies away, disarmed until he has landed and wriggled. */
+    public void fly() {
+        require(Phase.CAUGHT);
+        phase = Phase.FLYING;
+        armed = false;
     }
 
     /** He has vanished: hidden and disarmed until the next appearance. */
