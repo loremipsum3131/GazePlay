@@ -98,7 +98,9 @@ Plus de nouvelle JVM par partie, plus de `sleep(6000)`, plus de Spring.
 | Config globale | `~/GazePlay/GazePlay.properties` | même fichier relu (clés conservées) + `config.json` versionné ; migration automatique, sauvegarde `.bak` |
 | Profils | `~/GazePlay/profiles/<nom>/` | même emplacement, migration en place, réversible |
 | Stats | fichiers par session | format JSON versionné ; lecteur v1 conservé pour l'historique |
-| Données des jeux (meilleurs scores…) | `statistics/<jeu>/highscore(s).dat` (biboulejump, space), `data/colors/` (colors) | `<profil>/data/<id>/<clé>.txt` par `ctx.storage()` ; fichiers v1 relus en lecture seule (ADR-0014, proposée) |
+| Données des jeux (meilleurs scores, dernière image…) | `statistics/<jeu>/highscore(s).dat` (biboulejump, space), `data/colors/` + `COLORS_DEFAULT_IMAGE` (colors) | `<profil>/data/<id>/<clé>.txt` et `<clé>.png` par `ctx.storage()` ; fichiers v1 relus en lecture seule (ADR-0014) |
+| Rapports de résultats (gazeplayEval) | texte UTF-16 et XLSX (Apache POI) avec l’identité de la personne, dans `statistics/<jeu>/<date>/` | CSV sans identité `statistics/<jeu>/<date>/<horodatage>-report.csv` par `ctx.report()`, exporté, supprimé et purgé avec les statistiques (ADR-0015, proposée) |
+| Fichiers de l’utilisateur (évaluations, images) | `FILE_DIR` lu directement par les jeux | lecture seule et confinée par `ctx.userFiles(dossier)` / `ctx.userImages(dossier)`, jamais d’écriture |
 | Replay | JSON + liste de jeux en dur | format v2 piloté par le SDK (graine + flux de regard) ; import v1 |
 | i18n | `multilinguism.csv` global | `messages_<lang>.properties` UTF-8 par module (jeu ou plateforme) ; script de migration depuis le CSV |
 
