@@ -24,7 +24,7 @@
 | `draw` | Scribble | 8 | 371 | 0.0 | vide | legacy |
 | `egg` | EggGame, PersonalizeEggGame | 8 | 475 | 1.1 |  | **porté** (`v2/games/egg` : EggGame → `egg`, PersonalizeEggGame → `egg-personalize`, 8 variantes) ; écarts : couleur de jauge `PROGRESS_BAR_COLOR` non lue (jaune v1 par défaut), limiteur v1 non porté ; onglets v1 Classic / ImageShrink (groupes de variantes du SDK) ; ressources 1,30 → 0,97 Mo (sons non réencodés) |
 | `flowerOfNumbers` | FlowerOfNumbers | 5 | 750 | 0.5 |  | **porté** (`v2/games/flowerofnumbers`) ; bug v1 corrigé : un tour pouvait compter deux buts (copies en vol, fixation < 700 ms) ; texte rendu par JavaFX au lieu d'AWT (glyphes possiblement un peu différents) ; ressources 568 → 257 Ko |
-| `follow` | Follow | 7 | 685 | 0.1 |  | legacy |
+| `follow` | Follow | 7 | 685 | 0.1 |  | **porté** (`v2/games/follow`, variantes « Trouver la clé (facile) », « Trouver les clés », « Trouver les pièces ») ; règles v1 conservées (4 px par image vers le point regardé, glissement le long des murs, effet des objets 10 ms après le ramassage, départ après 1 s, transition de victoire puis arrêt du joueur) ; écarts : Biboule suit maintenant aussi l'eye-tracker (en v1 le filtre `GAZE_MOVED` sur la racine ne recevait rien hors enregistrement vidéo : jeu à la souris seulement, même correction que sprintfinish), filtre v1 du centre exact de l'écran (tracker absent) inutile en v2 et non repris, limiteur v1 non porté ; ressources 94,5 → 29,9 Ko (PNG en palette sans perte visible, `door1.png` inutilisé non repris, vignette PNG transparente 9 → 5 Ko) |
 | `gazeRace` | GazeRace | 8 | 1015 | 0.1 |  | legacy |
 | `gazeplayEval` | GazePlayEval | 9 | 1407 | 4.2 |  | legacy |
 | `gazeplayEvalTest` | GazePlayEvalTest | 9 | 1269 | 4.4 |  | legacy |
