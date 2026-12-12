@@ -1,6 +1,6 @@
 # ADR-0014 — Données persistantes des jeux, par profil
 
-- Statut : **Acceptée** (2026-12-12 : l'utilisateur a accepté à l'avance les recommandations, dont cette ADR telle quelle)
+- Statut : **Acceptée** (validée explicitement par l'utilisateur le 2026-12-12, y compris l'ajout « images » ci-dessous)
 - Date : 2026-12-12
 
 ## Contexte
@@ -48,7 +48,7 @@ Le SDK v2 ne donnait aux jeux aucun moyen de conserver quoi que ce soit, et un j
 
 ## Ajout du 2026-12-12 : images (colors)
 
-- Statut de l'ajout : **Acceptée** (2026-12-12 : approbation anticipée de l'utilisateur ; ajout compatible, aucun fichier existant n'est modifié).
+- Statut de l'ajout : **Acceptée** (validée explicitement par l'utilisateur le 2026-12-12 ; ajout compatible, aucun fichier existant n'est modifié).
 
 colors retient la dernière image choisie. Une image ne tient pas dans un petit texte : `GameStorage` reçoit trois méthodes, avec les mêmes règles que les textes (fil `gazeplay-game-data`, ordre des appels, écriture atomique, confinement, fichier inutilisable lu comme « rien ») :
 
