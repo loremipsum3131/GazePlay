@@ -1,6 +1,6 @@
 # ADR-0014 — Données persistantes des jeux, par profil
 
-- Statut : **Proposée**
+- Statut : **Acceptée** (2026-12-12 : l'utilisateur a accepté à l'avance les recommandations, dont cette ADR telle quelle)
 - Date : 2026-12-12
 
 ## Contexte
