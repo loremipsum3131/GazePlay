@@ -58,6 +58,27 @@ public interface GameContext {
      */
     int variantNumber();
 
+    /**
+     * The user's folder chosen with the variant on the variant screen ({@link UserFolderVariant}: v1 gazeplayEval,
+     * one variant per folder of {@code evals/}); empty when the game was started otherwise (command line): the game
+     * should then say that no folder was chosen.
+     *
+     * @throws IllegalStateException when the variant is not a {@link UserFolderVariant} with a folder
+     */
+    java.util.Optional<String> variantFolder();
+
+    /**
+     * Read-only access to {@code <files directory>/<folder>/} (v1 {@code FILE_DIR}): texts, pictures and sounds the
+     * user put there (v1 gazeplayEval: {@code evals}).
+     *
+     * @param folder a simple name ({@link UserFolderVariant#FOLDER_PATTERN})
+     * @throws IllegalArgumentException for any other folder name
+     */
+    UserFiles userFiles(String folder);
+
+    /** Report of the results, written next to the profile's statistics (ADR-0015, proposed). */
+    Report report();
+
     /** Texts of the game in the user's language. */
     Translations translations();
 

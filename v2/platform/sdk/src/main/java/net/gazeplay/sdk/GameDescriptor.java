@@ -54,6 +54,17 @@ public record GameDescriptor(String id, String legacyName, List<GameCategory> ca
                     + " of game " + id);
             }
         }
+        for (Enum<?> variant : variants) {
+            String folder = userFolderOf(variant);
+            if (folder != null && !UserFolderVariant.FOLDER_PATTERN.matcher(folder).matches()) {
+                throw new IllegalArgumentException("Invalid user folder " + folder + " of variant " + variant
+                    + " of game " + id);
+            }
+            if (folder != null && numberOf(variant) != null) {
+                throw new IllegalArgumentException("Variant " + variant + " of game " + id
+                    + " cannot take both a number and a user folder");
+            }
+        }
         if (variants.stream().map(GameDescriptor::numberOf).filter(Objects::nonNull).distinct().count() > 1) {
             throw new IllegalArgumentException("The variants of game " + id + " take different numbers: "
                 + "every NumberedVariant must return the same VariantNumber (or null)");
@@ -70,6 +81,14 @@ public record GameDescriptor(String id, String legacyName, List<GameCategory> ca
      */
     public java.util.Optional<VariantNumber> variantNumber() {
         return variants.stream().map(GameDescriptor::numberOf).filter(Objects::nonNull).findFirst();
+    }
+
+    /**
+     * The folder of the user's files whose sub-folders are offered with {@code variant} ({@link UserFolderVariant}),
+     * or null for a plain variant.
+     */
+    public static String userFolderOf(Enum<?> variant) {
+        return variant instanceof UserFolderVariant folders ? folders.userFolder() : null;
     }
 
     /** Whether {@code variant} takes the {@linkplain #variantNumber() number} of the game. */

@@ -28,4 +28,23 @@ public interface GazeInteractions {
      * targets receive are exactly those of {@code onGaze(node, handler)}.
      */
     GazeRegistration onGaze(Node node, ChannelGazeHandler handler);
+
+    /**
+     * Makes {@code layer} modal for the gaze until the returned registration is closed (or the game ends): every gaze
+     * target of the game outside {@code layer} (registered with this object, before or during the modal period) is
+     * disabled ({@link Node#setDisable}), so that neither the eye tracker nor the pointer selects anything behind it,
+     * and enabled again when the registration is closed (unless the game disabled it meanwhile, or another modal
+     * layer still covers it). For an overlay built inside {@link GameContext#root()} (v1 colors: the custom colour
+     * dialog, a second window in v1): add {@code layer} last, give it a background that covers the game area (the
+     * pointer then never reaches the nodes behind), register its own targets, then call this.
+     * <p>
+     * Why this is needed: as in v1, the eye tracker reaches every target under the gaze whatever is drawn above it,
+     * and only the target's <em>own</em> {@code disable} flag stops it (disabling a parent does not), so an overlay
+     * alone would let a fixation select a target hidden behind it. Disabled JavaFX controls look disabled. A target
+     * enabled again under a gaze that has not moved starts its fixation, as any target enabled under the gaze
+     * (GAZE-COMPAT §2 bis).
+     *
+     * @param layer the node whose targets stay active (it and its descendants)
+     */
+    GazeRegistration modal(Node layer);
 }
