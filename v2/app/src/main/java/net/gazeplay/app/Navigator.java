@@ -92,6 +92,7 @@ final class Navigator {
     /** Runs the 1.x games (empty without a 1.x distribution). */
     private final Optional<LegacyRunner> legacyRunner;
     private final HomeConfirmation homeConfirmation = new HomeConfirmation();
+    private Runnable quitApplication = Platform::exit;
     private final StackPane content = new StackPane();
     private final VBox notices = new VBox(8);
     private long screenShownAt;
@@ -220,6 +221,13 @@ final class Navigator {
             open.getStyleClass().add("settings-button");
             heading.getChildren().add(open);
         }
+        // Leaving GazePlay: a caregiver action too (click only; confirmed with a gaze-driven cursor), so a tablet
+        // without a keyboard or window frame (TD I-13 in full screen) can still be closed.
+        Node quitTile = caregiverTile(texts.text("menu.quit"), texts.text("menu.quitConfirm"),
+            () -> quitApplication.run());
+        quitTile.setId("menu-quit");
+        quitTile.getStyleClass().add("quit-button");
+        heading.getChildren().add(quitTile);
         heading.setAlignment(Pos.CENTER_LEFT);
         VBox top = new VBox(4, heading, scrollBar(scroll, -1));
         top.setPadding(new Insets(24, 24, 0, 24));
@@ -983,10 +991,23 @@ final class Navigator {
      * offers to open it, with a confirmation ({@link #askToConfirm}).
      */
     private Node caregiverTile(String label, Runnable open) {
+        return caregiverTile(label, texts.text("menu.openConfirm", label), open);
+    }
+
+    /** A caregiver tile whose confirmation (gaze-driven cursor only) asks {@code question}. */
+    private Node caregiverTile(String label, String question, Runnable action) {
         if (!settings.gazeDrivenCursor()) {
-            return tile(label, null, open, false);
+            return tile(label, null, action, false);
         }
-        return tile(label, null, () -> askToConfirm(content, texts.text("menu.openConfirm", label), open), false);
+        return tile(label, null, () -> askToConfirm(content, question, action), false);
+    }
+
+    /**
+     * What the quit tile of the menu does: {@link Platform#exit()} by default, which runs the application's
+     * {@code stop()} (statistics and settings written, tracker released). Replaced by tests.
+     */
+    void onQuit(Runnable action) {
+        quitApplication = java.util.Objects.requireNonNull(action);
     }
 
     /**
