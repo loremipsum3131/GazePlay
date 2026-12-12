@@ -117,7 +117,8 @@ public final class LegacySettingsReader {
             path(filesDirectory, defaultFilesDirectory),
             AppSettings.GazeCursor.parse(p.getProperty("GAZE_DRIVEN_CURSOR")),
             new StatsPolicy(StatsPolicy.Recording.parse(p.getProperty(SettingKeys.STATS_RECORDING)),
-                StatsPolicy.parseRetentionDays(p.getProperty(SettingKeys.STATS_RETENTION_DAYS))));
+                StatsPolicy.parseRetentionDays(p.getProperty(SettingKeys.STATS_RETENTION_DAYS))),
+            HiddenGames.parse(p.getProperty(SettingKeys.HIDDEN_GAMES)));
     }
 
     /** An invalid path (forbidden characters on Windows...) falls back to the default, never stops start-up. */

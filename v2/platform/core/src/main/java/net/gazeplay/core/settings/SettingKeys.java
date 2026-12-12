@@ -27,6 +27,8 @@ public final class SettingKeys {
     public static final String STATS_RECORDING = "STATS_RECORDING";
     /** v2 only (ADR-0012): days the v2 sessions are kept, {@code 0} (default) for forever. */
     public static final String STATS_RETENTION_DAYS = "STATS_RETENTION_DAYS";
+    /** v2 only: ids of the games left out of the home screen, separated by commas (see {@link HiddenGames}). */
+    public static final String HIDDEN_GAMES = "HIDDEN_GAMES";
     /** Name of a named profile, written by v1 when it creates the profile. */
     public static final String USER_NAME = "USER_NAME";
     /** Picture of a named profile (absolute path). */
