@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GazePlay Rebond : le guide pas à pas</title>
+  <meta name="description" content="GazePlay Rebond pas à pas pour les aidants : ouvrir l’application, choisir un profil, régler le suivi du regard (eye-tracker), choisir les jeux et voir les statistiques.">
+  <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="img/favicon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="alternate" hreflang="fr" href="guide.html">
+  <link rel="alternate" hreflang="en" href="en/guide.html">
+  <link rel="alternate" hreflang="es" href="es/guide.html">
+  <link rel="alternate" hreflang="de" href="de/guide.html">
+  <link rel="alternate" hreflang="x-default" href="guide.html">
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="site-header">
+    <nav class="lang-switch" aria-label="Langue">
+      <div class="wrap">
+        <ul class="lang-list">
+          <li><a href="guide.html" hreflang="fr" lang="fr" title="Français" aria-current="true"><span aria-hidden="true">FR</span><span class="visually-hidden">Français</span></a></li>
+          <li><a href="en/guide.html" hreflang="en" lang="en" title="English"><span aria-hidden="true">EN</span><span class="visually-hidden">English</span></a></li>
+          <li><a href="es/guide.html" hreflang="es" lang="es" title="Español"><span aria-hidden="true">ES</span><span class="visually-hidden">Español</span></a></li>
+          <li><a href="de/guide.html" hreflang="de" lang="de" title="Deutsch"><span aria-hidden="true">DE</span><span class="visually-hidden">Deutsch</span></a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <picture><source srcset="img/gazeplay-logo.webp" type="image/webp"><img src="img/gazeplay-logo.png" width="223" height="44" alt="GazePlay"></picture>
+        <small class="tagline"><span class="visually-hidden">Rebond</span><span class="tagline-letters" aria-hidden="true"><span>R</span><span>e</span><span>b</span><span>o</span><span>n</span><span>d</span></span></small>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <ul>
+          <li><a href="index.html#jeux">Les jeux</a></li>
+          <li><a href="index.html#ce-qui-change">Ce qui change</a></li>
+          <li><a href="index.html#merci">Les auteurs</a></li>
+          <li><a href="guide.html" aria-current="page">Guide</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <div class="guide-hero">
+      <img class="char char-guide-hero" src="img/chars/biboule-yellow.webp" width="220" height="148" alt="" aria-hidden="true" decoding="async">
+      <div class="wrap">
+        <h1>Pas à pas avec GazePlay Rebond</h1>
+        <p class="lede">Parents, aidants, professionnels : ce guide vous accompagne pour installer Rebond pour une personne. Pas besoin de connaissances techniques.</p>
+        <div class="callout warn">
+          <p><strong>Une version à tester.</strong> Rebond est en cours de développement. Gardez GazePlay 1.x installé&nbsp;: c’est la version officielle. Rebond partage toujours vos profils et réglages avec GazePlay 1.x.</p>
+        </div>
+        <nav class="toc" aria-labelledby="t-toc">
+          <h2 id="t-toc">Au fil du guide</h2>
+          <ol>
+            <li><a href="#sauvegarde">Sauvegarder vos données</a></li>
+            <li><a href="#lancer">Ouvrir Rebond</a></li>
+            <li><a href="#profil">Choisir qui joue</a></li>
+            <li><a href="#jouer">Choisir un jeu</a></li>
+            <li><a href="#quitter">Quitter un jeu</a></li>
+            <li><a href="#eyetracker">Régler le suivi du regard</a></li>
+            <li><a href="#fixation">Régler la durée de fixation et la jauge</a></li>
+            <li><a href="#jeux-affiches">Choisir les jeux à afficher</a></li>
+            <li><a href="#stats">Statistiques et vie privée</a></li>
+            <li><a href="#donnees">Retrouver vos données</a></li>
+            <li><a href="#probleme">Si quelque chose ne fonctionne pas</a></li>
+          </ol>
+        </nav>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <section class="step" id="sauvegarde" aria-labelledby="t-s1">
+        <img class="char char-step" src="img/chars/biboule-red.webp" width="180" height="121" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        <h2 id="t-s1"><span class="num" aria-hidden="true">1</span>Sauvegarder vos données</h2>
+        <p>Rebond partage avec GazePlay 1.x le dossier des profils, réglages et statistiques. Avant votre premier essai, copiez ce dossier&nbsp;:</p>
+        <ol>
+          <li>Ouvrez l’Explorateur de fichiers Windows.</li>
+          <li>Tapez <code>%USERPROFILE%</code> dans la barre d’adresse, puis appuyez sur <kbd>Entrée</kbd>.</li>
+          <li>Copiez le dossier <code>GazePlay</code>, puis collez-le ailleurs (sur une clé USB ou dans un autre dossier).</li>
+        </ol>
+        <p>Avant de modifier les réglages pour la première fois, Rebond en fait une copie (<code>GazePlay.properties.bak</code>). Une sauvegarde du dossier complet reste toutefois plus sûre.</p>
+      </section>
+
+      <section class="step" id="lancer" aria-labelledby="t-s2">
+        <h2 id="t-s2"><span class="num" aria-hidden="true">2</span>Ouvrir Rebond</h2>
+        <p>La version de test est un fichier zip, un dossier compressé, «&nbsp;portable&nbsp;» pour Windows 64 bits&nbsp;: rien à installer.</p>
+        <ol>
+          <li>Faites un clic droit sur le fichier zip, cliquez sur <span class="ui">Extraire tout…</span>, puis choisissez un dossier.</li>
+          <li>Ouvrez le dossier extrait et double-cliquez sur <code>GazePlay.bat</code>.</li>
+          <li>Si vous voulez voir ce que fait GazePlay pendant son fonctionnement, ouvrez plutôt <code>GazePlay-console.bat</code>&nbsp;: une fenêtre noire affiche le journal de son activité. C’est utile en cas de souci.</li>
+        </ol>
+        <p class="note">Les programmes d’installation pour Windows, Linux et macOS arriveront plus tard.</p>
+      </section>
+
+      <section class="step" id="profil" aria-labelledby="t-s3">
+        <h2 id="t-s3"><span class="num" aria-hidden="true">3</span>Choisir qui joue</h2>
+        <p>Vous avez déjà des profils dans GazePlay 1.x ? Rebond s’ouvre sur l’écran <span class="ui">Qui joue ?</span>. Il présente l’image et le nom de chaque profil, ainsi que la case <span class="ui">Utilisateur par défaut</span>.</p>
+        <ul>
+          <li>Pour choisir un profil, cliquez dessus ou regardez-le jusqu’à ce que la jauge soit pleine.</li>
+          <li>Sans profil, cet écran n’apparaît pas&nbsp;: GazePlay passe directement à l’accueil avec l’utilisateur par défaut.</li>
+        </ul>
+        <p class="note">Pour le moment, utilisez GazePlay 1.x pour créer, renommer ou supprimer les profils&nbsp;; Rebond les retrouve automatiquement.</p>
+      </section>
+
+      <section class="step" id="jouer" aria-labelledby="t-s4">
+        <h2 id="t-s4"><span class="num" aria-hidden="true">4</span>Choisir un jeu</h2>
+        <p>Sur l’accueil <span class="ui">Choisis un jeu</span>, les jeux sont regroupés par catégories (action-réaction, sélection, mémorisation, logique et mathématiques, lecture…).</p>
+        <ul>
+          <li><strong>Avec le regard</strong>&nbsp;: regardez la case d’un jeu. La jauge se remplit, puis le jeu s’ouvre. Le regard doit arriver sur la case&nbsp;: si elle apparaît sous un regard immobile, le jeu ne démarre pas tout seul.</li>
+          <li><strong>Avec la souris</strong>&nbsp;: cliquez, et c’est parti.</li>
+          <li>Pour faire défiler l’écran, regardez les barres <span class="ui">▲</span> et <span class="ui">▼</span> en haut et en bas, ou cliquez dessus.</li>
+          <li>Certains jeux offrent ensuite plusieurs versions sur l’écran <span class="ui">Choisis une variante</span>. Pour revenir à l’accueil, choisissez <span class="ui">Retour</span>.</li>
+          <li>Une fois la partie terminée, l’écran <span class="ui">Bravo !</span> propose <span class="ui">Rejouer</span> ou <span class="ui">Menu</span>.</li>
+        </ul>
+      </section>
+
+      <section class="step" id="quitter" aria-labelledby="t-s5">
+        <h2 id="t-s5"><span class="num" aria-hidden="true">5</span>Quitter un jeu</h2>
+        <ul>
+          <li><strong>Touche <kbd>Q</kbd></strong> du clavier&nbsp;: elle quitte aussitôt le jeu pour revenir à l’accueil. C’est le moyen le plus sûr pour l’aidant. L’accueil le rappelle&nbsp;: <span class="ui">Appuie sur Q pour quitter un jeu</span>.</li>
+          <li><strong>Bouton <span class="ui">Menu</span></strong> en haut à droite du jeu&nbsp;: il répond seulement au clic, jamais au regard. Ainsi, suivre une cible dans ce coin ne fait pas quitter la partie par accident.</li>
+          <li>La touche <kbd>Échap</kbd> sert uniquement à sortir du plein écran.</li>
+          <li><strong><span class="ui">Quitter GazePlay</span></strong>&nbsp;: cette case de l’accueil ferme GazePlay au clic seulement, jamais au regard. Elle est utile sur une tablette sans clavier. Avec le réglage <span class="ui">Pointeur piloté par le regard (TD Control...)</span>, une confirmation est demandée&nbsp;: «&nbsp;Quitter GazePlay&nbsp;? Appuie ici pour confirmer&nbsp;».</li>
+        </ul>
+        <p>Si l’option «&nbsp;pointeur piloté par le regard&nbsp;» est activée (voir l’étape suivante), le bouton <span class="ui">Menu</span> demande une confirmation ou disparaît.</p>
+      </section>
+
+      <section class="step" id="eyetracker" aria-labelledby="t-s6">
+        <h2 id="t-s6"><span class="num" aria-hidden="true">6</span>Régler le suivi du regard</h2>
+        <p>À l’accueil, cliquez sur <span class="ui">Réglages</span>, en haut à droite. Cette case répond seulement au clic. Le titre précise le profil concerné, par exemple <span class="ui">Réglages de Léa</span>. Une fois vos changements faits, cliquez sur <span class="ui">Enregistrer</span>.</p>
+        <p>Dans <span class="ui">Suivi du regard</span>, le choix <span class="ui">Eye-tracker</span> permet de choisir comment suivre le regard&nbsp;:</p>
+        <ul class="choices">
+          <li><span class="ui">Eye-tracker Tobii</span>&nbsp;: pour un appareil Tobii qui suit le regard, branché sur l’ordinateur (Windows ou Linux). Ce choix n’est pas proposé sur Mac.</li>
+          <li><span class="ui">Souris (ou pointeur piloté par un autre logiciel)</span>&nbsp;: pour jouer à la souris, ou si un autre logiciel déplace déjà le pointeur avec le regard. C’est le cas de <strong>TD Control</strong> sur les tablettes Tobii Dynavox. GazePlay utilise alors le pointeur comme un regard.</li>
+        </ul>
+        <div class="callout">
+          <p><strong>Après un changement d’eye-tracker, redémarrez GazePlay</strong>&nbsp;: l’écran vous le rappelle (<span class="ui">Redémarre GazePlay pour utiliser le nouvel eye-tracker.</span>). Les autres réglages prennent effet dès le jeu suivant.</p>
+        </div>
+        <h3>Avec TD Control ou un autre logiciel de clic au regard</h3>
+        <p>Sélectionnez <span class="ui">Souris (ou pointeur piloté par un autre logiciel)</span>, puis choisissez le réglage <span class="ui">Pointeur piloté par le regard (TD Control...)</span>&nbsp;:</p>
+        <ul class="choices">
+          <li><span class="ui">Non</span>&nbsp;: c’est le réglage par défaut.</li>
+          <li><span class="ui">Oui, le bouton Accueil demande une confirmation</span>&nbsp;: pendant le jeu, le bouton <span class="ui">Menu</span> affiche en bas de l’écran <span class="ui">Quitter le jeu ? Appuie ici pour confirmer</span> durant 3 secondes. Les cases <span class="ui">Réglages</span> et <span class="ui">Statistiques</span> demandent aussi une confirmation.</li>
+          <li><span class="ui">Oui, sans bouton Accueil (touche de sortie seulement)</span>&nbsp;: le bouton <span class="ui">Menu</span> n’apparaît plus en jeu&nbsp;; seul l’aidant peut quitter avec la touche <kbd>Q</kbd>. Ce choix est utile si le joueur ne lit pas.</li>
+        </ul>
+        <p>Dans les menus, les cases ne répondent alors plus aux clics du logiciel. Le choix se fait uniquement avec la jauge de GazePlay, pour éviter de passer deux écrans sans le vouloir.</p>
+        <p class="note">Le pointeur doit suivre le regard en continu&nbsp;: s’il bouge seulement au moment du clic, les jauges ne se remplissent pas. Le réglage avec TD Control n’a pas encore été testé sur l’appareil, ni celui avec Windows Eye Control.</p>
+      </section>
+
+      <section class="step" id="fixation" aria-labelledby="t-s7">
+        <h2 id="t-s7"><span class="num" aria-hidden="true">7</span>Régler la durée de fixation et la jauge</h2>
+        <ul>
+          <li><span class="ui">Durée de fixation</span> (dans <span class="ui">Suivi du regard</span>)&nbsp;: le temps nécessaire pour choisir un élément en le regardant, de 0,1 à 10 secondes. Prévoyez assez de temps au départ (2 secondes par exemple), puis réduisez selon la personne.</li>
+          <li><span class="ui">Couleur de la jauge</span> et <span class="ui">Taille de la jauge</span>&nbsp;: pour mieux voir la jauge.</li>
+          <li>Dans <span class="ui">Jeux</span>&nbsp;: <span class="ui">Vitesse des animations</span>, <span class="ui">Volume des effets sonores</span>, <span class="ui">Volume de la musique</span>, <span class="ui">Fonds des jeux</span> et <span class="ui">Style de fond</span> (<span class="ui">Clair</span> ou <span class="ui">Sombre</span>).</li>
+          <li>Dans <span class="ui">Général</span>&nbsp;: <span class="ui">Langue</span>.</li>
+          <li>Dans les Réglages, section «&nbsp;Mascotte&nbsp;», sélectionnez «&nbsp;Ouvrir BlooBloop Studio&nbsp;» pour choisir l’apparence de BlooBloop pour ce profil. Dans l’onglet «&nbsp;Salutation&nbsp;», vous pouvez activer le bonjour et saisir le prénom. Cette salutation est désactivée par défaut.</li>
+        </ul>
+        <p class="note">Ces réglages sont gardés dans le profil. GazePlay 1.x les lit également.</p>
+      </section>
+
+      <section class="step" id="jeux-affiches" aria-labelledby="t-s8">
+        <h2 id="t-s8"><span class="num" aria-hidden="true">8</span>Choisir les jeux à afficher</h2>
+        <p>Dans <span class="ui">Réglages</span>, la partie <span class="ui">Jeux affichés sur l’écran d’accueil</span> présente chaque jeu avec une image et une case à cocher.</p>
+        <ul>
+          <li>Décochez les jeux à masquer pour ce profil. Pour aller plus vite, utilisez <span class="ui">Tout afficher</span> ou <span class="ui">Tout masquer</span>.</li>
+          <li>Le compteur donne le nombre de jeux affichés.</li>
+          <li>Les nouveaux jeux s’affichent automatiquement, sauf si vous les décochez.</li>
+          <li>Votre choix s’applique au profil ouvert&nbsp;: chaque profil garde son propre choix.</li>
+        </ul>
+        <h3>Activer «&nbsp;Chantons&nbsp;» pour un profil</h3>
+        <p>Dans les Réglages, section «&nbsp;Chantons&nbsp;», cochez «&nbsp;Activer «&nbsp;Chantons&nbsp;» pour ce profil&nbsp;», puis ajoutez des liens YouTube à la liste. Une fois la fonction activée, YouTube reçoit l’adresse IP de l’ordinateur. Depuis la vignette «&nbsp;Chantons&nbsp;» sur l’accueil, le joueur choisit une vidéo du regard, puis elle se lit dans le navigateur internet. Pour revenir à GazePlay, l’aidant ferme le navigateur&nbsp;: le joueur ne peut pas quitter la vidéo du regard.</p>
+      </section>
+
+      <section class="step" id="stats" aria-labelledby="t-s9">
+        <h2 id="t-s9"><span class="num" aria-hidden="true">9</span>Statistiques et vie privée</h2>
+        <p>À l’accueil, cliquez sur <span class="ui">Statistiques</span> pour voir les parties du profil. Vous y trouverez la date, la durée, les buts, les erreurs et une carte des endroits regardés (<span class="ui">Eye-tracker</span>, <span class="ui">Souris</span> ou <span class="ui">Les deux</span>). <span class="ui">Rejouer le regard</span> montre à nouveau son trajet. Les parties de GazePlay 1.x sont aussi présentes.</p>
+        <h3>Choisir ce qui est enregistré</h3>
+        <p>Ouvrez <span class="ui">Réglages</span>, puis la partie <span class="ui">Statistiques</span>&nbsp;:</p>
+        <ul class="choices">
+          <li><span class="ui">Enregistrement des parties</span>&nbsp;: choisissez <span class="ui">Trace complète du regard</span>, <span class="ui">Résumé seul (buts, erreurs, durées)</span> ou <span class="ui">Rien</span>.</li>
+          <li><span class="ui">Conserver les parties</span>&nbsp;: choisissez <span class="ui">Sans limite</span>, 30, 90 ou 365 jours. Au démarrage, les parties plus anciennes sont supprimées, uniquement pour Rebond.</li>
+        </ul>
+        <div class="callout">
+          <p><strong>Les statistiques restent sur votre ordinateur.</strong> Elles peuvent contenir des informations de santé. GazePlay ne les envoie nulle part.</p>
+          <p><span class="ui">Exporter (zip)</span> crée le fichier de votre choix après un avertissement&nbsp;: il n’est pas chiffré, donc pas protégé par un code. Partagez-le uniquement avec l’accord du joueur ou de son représentant légal. Après confirmation, <span class="ui">Supprimer les statistiques</span> efface toutes les parties du profil, y compris celles de GazePlay 1.x.</p>
+        </div>
+      </section>
+
+      <section class="step" id="donnees" aria-labelledby="t-s10">
+        <h2 id="t-s10"><span class="num" aria-hidden="true">10</span>Retrouver vos données</h2>
+        <p>Toutes les données sont dans <code>%USERPROFILE%\GazePlay</code> (par exemple <code>C:\Users\Marie\GazePlay</code>). Ce dossier est <strong>partagé avec GazePlay 1.x</strong>&nbsp;:</p>
+        <ul>
+          <li><code>GazePlay.properties</code>&nbsp;: les réglages de l’utilisateur par défaut&nbsp;;</li>
+          <li><code>profiles\&lt;nom du profil&gt;\</code>&nbsp;: les réglages et les statistiques de chaque profil&nbsp;;</li>
+          <li><code>statistics\</code>&nbsp;: les statistiques de l’utilisateur par défaut.</li>
+        </ul>
+        <p>Pensez à faire régulièrement une copie de ce dossier (voir l’<a href="#sauvegarde">étape 1</a>).</p>
+      </section>
+
+      <section class="step" id="probleme" aria-labelledby="t-s11">
+        <h2 id="t-s11"><span class="num" aria-hidden="true">11</span>Si quelque chose ne fonctionne pas</h2>
+        <ul>
+          <li><strong><span class="ui">L’eye-tracker n’est pas disponible. Tu peux continuer à jouer avec la souris.</span></strong> Vérifiez le branchement de l’eye-tracker et le fonctionnement de son logiciel Tobii. Redémarrez ensuite GazePlay. En attendant, vous pouvez toujours utiliser la souris.</li>
+          <li><strong>Un jeu ou un écran réagit de façon inattendue</strong>&nbsp;: relancez GazePlay avec <code>GazePlay-console.bat</code>. Notez le texte de la fenêtre noire et transmettez-le à la personne qui vous a fourni la version de test.</li>
+          <li><strong>Pour revenir à GazePlay 1.x</strong>&nbsp;: ouvrez-le comme d’habitude. Il retrouve ses profils et ses réglages.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <h2>Licence</h2>
+        <p>GazePlay et Rebond sont des logiciels libres distribués sous la licence <a href="https://www.gnu.org/licenses/gpl-3.0.fr.html">GNU GPL version&nbsp;3</a>.</p>
+      </div>
+      <div>
+        <h2>Liens utiles</h2>
+        <ul>
+          <li><a href="https://gazeplay.github.io/GazePlay/">gazeplay.github.io/GazePlay</a> (GazePlay 1.x, version officielle)</li>
+          <li><a href="https://github.com/GazePlay/GazePlay">github.com/GazePlay/GazePlay</a></li>
+          <li><a href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener">Code de la version Rebond</a> (contribution distincte du projet d’origine)</li>
+          <li><a href="index.html#merci">Les auteurs de GazePlay</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+  <script src="site.js"></script>
+</body>
+</html>

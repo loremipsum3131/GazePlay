@@ -32,3 +32,4 @@ __pycache__/
 
 # Local test builds (never committed)
 /dist/
+/site/telechargement/

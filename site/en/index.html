@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GazePlay Rebond — play with your eyes</title>
+  <meta name="description" content="GazePlay Rebond continues the GazePlay adventure, with free, open-source educational games you play with your eyes. Currently in development.">
+  <link rel="icon" href="../img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../img/favicon-180.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="alternate" hreflang="fr" href="../index.html">
+  <link rel="alternate" hreflang="en" href="../en/index.html">
+  <link rel="alternate" hreflang="es" href="../es/index.html">
+  <link rel="alternate" hreflang="de" href="../de/index.html">
+  <link rel="alternate" hreflang="x-default" href="../index.html">
+</head>
+<body>
+  <a class="skip" href="#contenu">Skip to content</a>
+
+  <header class="site-header">
+    <nav class="lang-switch" aria-label="Language">
+      <div class="wrap">
+        <ul class="lang-list">
+          <li><a href="../index.html" hreflang="fr" lang="fr" title="Français"><span aria-hidden="true">FR</span><span class="visually-hidden">Français</span></a></li>
+          <li><a href="../en/index.html" hreflang="en" lang="en" title="English" aria-current="true"><span aria-hidden="true">EN</span><span class="visually-hidden">English</span></a></li>
+          <li><a href="../es/index.html" hreflang="es" lang="es" title="Español"><span aria-hidden="true">ES</span><span class="visually-hidden">Español</span></a></li>
+          <li><a href="../de/index.html" hreflang="de" lang="de" title="Deutsch"><span aria-hidden="true">DE</span><span class="visually-hidden">Deutsch</span></a></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <picture><source srcset="../img/gazeplay-logo.webp" type="image/webp"><img src="../img/gazeplay-logo.png" width="223" height="44" alt="GazePlay"></picture>
+        <small class="tagline"><span class="visually-hidden">Rebond</span><span class="tagline-letters" aria-hidden="true"><span>R</span><span>e</span><span>b</span><span>o</span><span>n</span><span>d</span></span></small>
+      </a>
+      <nav class="site-nav" aria-label="Main menu">
+        <ul>
+          <li><a href="#jeux">The games</a></li>
+          <li><a href="#ce-qui-change">What’s new</a></li>
+          <li><a href="#merci">The creators</a></li>
+          <li><a href="guide.html">The guide</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <h1>Your turn to play with your <span class="look">eyes</span>.</h1>
+          <p class="lede">GazePlay brings together free, open-source educational games you can play with your eyes. They are designed for children and adults with profound and multiple disabilities.</p>
+          <p>GazePlay Rebond continues the GazePlay adventure&nbsp;: the same games, the same settings and the same eye trackers, devices that follow your gaze. The application is lighter and makes it easier to add new games. It builds entirely on the work of the GazePlay team and its contributors.</p>
+          <p class="status"><span class="dot" aria-hidden="true"></span><span><strong>Development continues.</strong> Rebond does not have an official release yet, but it includes all 76 games from GazePlay 1.x, plus its first original game. That makes 77 games in total.</span></p>
+          <div class="hero-actions">
+            <a class="btn" href="guide.html"><span class="gauge" aria-hidden="true"></span>Explore the step-by-step guide</a>
+            <a href="#merci">Who do we have to thank for GazePlay&nbsp;?</a>
+          </div>
+        </div>
+        <div class="playground" aria-hidden="true">
+          <p class="playground-caption">Place the pointer over a bubble and wait&nbsp;: the gauge fills up, then the bubble pops.</p>
+        </div>
+        <img class="char char-hero" src="../img/chars/biboule.webp" width="240" height="161" alt="" aria-hidden="true" decoding="async">
+      </div>
+    </div>
+
+    <section id="telecharger" data-seen aria-labelledby="t-download">
+      <!--
+        Activer les téléchargements à la publication d'une version (tag GitHub, ex. v2.0.0) :
+        1. Pour chaque fichier publié, remplacer <a class="dl-file" aria-disabled="true" data-os="…" data-file="…">
+           par <a class="dl-file" href="https://github.com/loremipsum3131/GazePlay/releases/download/<tag>/<fichier>">,
+           où <fichier> est data-file avec <version> remplacé (ex. GazePlay-2.0.0-windows-x64.msi ;
+           le .deb porte le nom choisi par jpackage, ex. gazeplay_2.0.0_amd64.deb). Retirer aria-disabled.
+        2. Retirer ou adapter le badge « En développement » (p.dl-status) avec un texte validé par GPT ;
+           les cartes passent alors au style actif (classe dl-file sans aria-disabled = bouton plein).
+        3. Mettre à jour l'introduction et les notes avec des textes validés par GPT.
+        Aucun JavaScript ni appel à l'API GitHub : les liens sont écrits en dur.
+      -->
+      <div class="wrap">
+        <div class="section-head"><span class="mark" aria-hidden="true"></span><h2 id="t-download">Download Rebond</h2></div>
+        <p class="intro">Rebond is a contribution in development, separate from the original GazePlay project. No release is available to download yet; installers will be published on the “Releases” page of our GitHub fork.</p>
+        <ul class="dl-cards">
+          <li class="dl-card dl-windows">
+            <span class="dl-pic dl-pic-win" aria-hidden="true"></span>
+            <h3>Windows</h3>
+            <p class="dl-status">In development</p>
+            <p>An <code>.msi</code> installer is planned for 64-bit Windows 10 and 11.</p>
+            <ul class="dl-files">
+              <li><a class="dl-file" aria-disabled="true" data-os="windows" data-file="GazePlay-&lt;version&gt;-windows-x64.msi">.msi</a></li>
+            </ul>
+          </li>
+          <li class="dl-card dl-linux">
+            <span class="dl-pic dl-pic-linux" aria-hidden="true"></span>
+            <h3>Linux</h3>
+            <p class="dl-status">In development</p>
+            <p>For 64-bit Linux, an <code>.deb</code> package for Ubuntu/Debian and a <code>.tar.gz</code> archive requiring no installation are planned.</p>
+            <ul class="dl-files">
+              <li><a class="dl-file" aria-disabled="true" data-os="linux" data-file="gazeplay_&lt;version&gt;_amd64.deb">.deb</a></li>
+              <li><a class="dl-file" aria-disabled="true" data-os="linux" data-file="GazePlay-&lt;version&gt;-linux-x64.tar.gz">.tar.gz</a></li>
+            </ul>
+          </li>
+          <li class="dl-card dl-macos-arm">
+            <span class="dl-pic dl-pic-mac" aria-hidden="true"></span>
+            <h3>Mac with Apple silicon</h3>
+            <p class="dl-status">In development</p>
+            <p>A <code>.dmg</code> file is planned for Macs with Apple silicon, for use with a mouse or a software-controlled pointer only, without Tobii eye tracker support.</p>
+            <ul class="dl-files">
+              <li><a class="dl-file" aria-disabled="true" data-os="macos-aarch64" data-file="GazePlay-&lt;version&gt;-macos-aarch64.dmg">.dmg</a></li>
+            </ul>
+          </li>
+          <li class="dl-card dl-macos-intel">
+            <span class="dl-pic dl-pic-mac" aria-hidden="true"></span>
+            <h3>Intel Mac</h3>
+            <p class="dl-status">In development</p>
+            <p>A <code>.dmg</code> file is planned for Intel Macs, for use with a mouse or a software-controlled pointer only, without Tobii eye tracker support.</p>
+            <ul class="dl-files">
+              <li><a class="dl-file" aria-disabled="true" data-os="macos-x64" data-file="GazePlay-&lt;version&gt;-macos-x64.dmg">.dmg</a></li>
+            </ul>
+          </li>
+        </ul>
+        <div class="hero-actions">
+          <a class="btn" href="https://github.com/loremipsum3131/GazePlay/releases" rel="noopener"><span class="gauge" aria-hidden="true"></span>View GitHub releases</a>
+        </div>
+        <ul class="dl-notes">
+          <li>The first installers will not be signed; your computer may show a warning when you first launch the application.</li>
+          <li>Each release will come with SHA-256 checksums so you can verify the downloaded file.</li>
+          <li>For everyday use, you can download <a href="https://gazeplay.github.io/GazePlay/">GazePlay 1.x, which remains the official version</a>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="jeux" class="band-yellow" data-seen aria-labelledby="t-games">
+      <img class="char char-mole" src="../img/chars/biboule-mole.webp" width="247" height="240" alt="" aria-hidden="true" loading="lazy" decoding="async">
+      <div class="wrap">
+        <div class="section-head"><span class="mark" style="--c:var(--green-text)" aria-hidden="true"></span><h2 id="t-games">Ready to play already</h2></div>
+        <p class="intro">Discover Rebond’s 77 games, including “Catch BlooBloop!”, the first game created for Rebond. While you wait for its official release, you can still download and play GazePlay 1.x, the official version available today.</p>
+        <div class="game-filters" hidden>
+          <div class="filter-group" role="group" aria-label="Filter games by theme">
+            <button type="button" class="filter filter-all" data-filter="all" aria-pressed="true"><span class="filter-dot" aria-hidden="true"></span>All games</button>
+            <button type="button" class="filter filter-action-reaction" data-filter="action-reaction" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Action-Reaction games</button>
+            <button type="button" class="filter filter-selection" data-filter="selection" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Selection games</button>
+            <button type="button" class="filter filter-memorization" data-filter="memorization" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Memorization games</button>
+            <button type="button" class="filter filter-logic-maths" data-filter="logic-maths" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Logic and Maths games</button>
+            <button type="button" class="filter filter-literacy" data-filter="literacy" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Literacy games</button>
+            <button type="button" class="filter filter-multimedia" data-filter="multimedia" aria-pressed="false"><span class="filter-dot" aria-hidden="true"></span>Multimedia</button>
+          </div>
+          <p class="filter-count" aria-live="polite" data-one="{n} game shown." data-other="{n} games shown."></p>
+        </div>
+        <ul class="games">
+        <li class="game" data-categories="action-reaction"><img src="../img/games/catchbloobloop.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Catch BlooBloop!”"><span>Catch BlooBloop!</span><b class="game-badge">New</b></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/biboulejump.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Biboule Jump”"><span>Biboule Jump</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/blocs.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Blocks”"><span>Blocks</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/cassebrique.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Breakout”"><span>Breakout</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/bubbles.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Colored Bubbles”"><span>Colored Bubbles</span></li>
+        <li class="game" data-categories="action-reaction selection logic-maths"><img src="../img/games/connect4.webp" width="320" height="254" loading="lazy" decoding="async" alt="Preview of the game “Connect 4”"><span>Connect 4</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/creampie.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Cream pies”"><span>Cream pies</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/divisor.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Divisor”"><span>Divisor</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/gazerace.webp" width="320" height="164" loading="lazy" decoding="async" alt="Preview of the game “GazeRace”"><span>GazeRace</span></li>
+        <li class="game" data-categories="action-reaction selection"><img src="../img/games/labyrinth.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Labyrinth”"><span>Labyrinth</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/ninja.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Ninja!”"><span>Ninja!</span></li>
+        <li class="game" data-categories="action-reaction selection multimedia"><img src="../img/games/pianosight.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Piano”"><span>Piano</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/bubbles-portrait.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Portrait Bubbles”"><span>Portrait Bubbles</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/divisor-rabbits.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Rabbits”"><span>Rabbits</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/race.webp" width="320" height="200" loading="lazy" decoding="async" alt="Preview of the game “Ribbit Run!”"><span>Ribbit Run!</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/blocs-scratchcard.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Scratch Cards”"><span>Scratch Cards</span></li>
+        <li class="game" data-categories="action-reaction multimedia"><img src="../img/games/draw.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Scribble”"><span>Scribble</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/shooter.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Shoot the Biboules”"><span>Shoot the Biboules</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/shooter-robots.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Shoot the robots”"><span>Shoot the robots</span></li>
+        <li class="game" data-categories="action-reaction selection multimedia"><img src="../img/games/simon.webp" width="320" height="219" loading="lazy" decoding="async" alt="Preview of the game “Simon”"><span>Simon</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/space.webp" width="320" height="214" loading="lazy" decoding="async" alt="Preview of the game “Space Game”"><span>Space Game</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/sprintfinish.webp" width="320" height="146" loading="lazy" decoding="async" alt="Preview of the game “Sprint to the finish”"><span>Sprint to the finish</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/sprintfinish-mouse.webp" width="320" height="146" loading="lazy" decoding="async" alt="Preview of the game “Sprint to the finish (Gaze)”"><span>Sprint to the finish (Gaze)</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/surviveagainstrobots.webp" width="320" height="170" loading="lazy" decoding="async" alt="Preview of the game “Survive Against Robots”"><span>Survive Against Robots</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/surviveagainstrobots.webp" width="320" height="170" loading="lazy" decoding="async" alt="Preview of the game “Survive Against Robots (Gaze)”"><span>Survive Against Robots (Gaze)</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/room.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “The room”"><span>The room</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/towerdefense.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Tower Defense”"><span>Tower Defense</span></li>
+        <li class="game" data-categories="action-reaction selection"><img src="../img/games/trainswitches.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Train Switches”"><span>Train Switches</span></li>
+        <li class="game" data-categories="action-reaction"><img src="../img/games/moles.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Whac-a-mole”"><span>Whac-a-mole</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/bottle.webp" width="320" height="226" loading="lazy" decoding="async" alt="Preview of the game “Bottle”"><span>Bottle</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/colorblend.webp" width="320" height="214" loading="lazy" decoding="async" alt="Preview of the game “Color Blend”"><span>Color Blend</span></li>
+        <li class="game" data-categories="selection multimedia"><img src="../img/games/colors.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Coloring”"><span>Coloring</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/cups.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Cups and Balls”"><span>Cups and Balls</span></li>
+        <li class="game" data-categories="selection logic-maths multimedia"><img src="../img/games/dice.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Dice”"><span>Dice</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/dottodot.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Dot to Dot”"><span>Dot to Dot</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/egg.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Egg Game”"><span>Egg Game</span></li>
+        <li class="game" data-categories="selection memorization logic-maths"><img src="../img/games/whereisit-odd-one-out.webp" width="320" height="180" loading="lazy" decoding="async" alt="Preview of the game “Find the odd one out”"><span>Find the odd one out</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/goosegame.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Game of the Goose”"><span>Game of the Goose</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/pet.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “I&#x27;ve got a Biball!”"><span>I&#x27;ve got a Biball!</span></li>
+        <li class="game" data-categories="selection memorization literacy"><img src="../img/games/literacy.webp" width="320" height="164" loading="lazy" decoding="async" alt="Preview of the game “Identify the Letters”"><span>Identify the Letters</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/ladder.webp" width="320" height="199" loading="lazy" decoding="async" alt="Preview of the game “Ladder”"><span>Ladder</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/gazeplayeval.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Launch an evaluation”"><span>Launch an evaluation</span></li>
+        <li class="game" data-categories="selection multimedia"><img src="../img/games/horses.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Ludo”"><span>Ludo</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/horses-simplified.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Ludo (simplified)”"><span>Ludo (simplified)</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/magiccards.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Magic cards”"><span>Magic cards</span></li>
+        <li class="game" data-categories="selection memorization logic-maths"><img src="../img/games/magicpotions.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Magic Potions”"><span>Magic Potions</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/math101.webp" width="320" height="229" loading="lazy" decoding="async" alt="Preview of the game “Math 101: Addition”"><span>Math 101: Addition</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/math101.webp" width="320" height="229" loading="lazy" decoding="async" alt="Preview of the game “Math 101: All operations”"><span>Math 101: All operations</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/math101.webp" width="320" height="229" loading="lazy" decoding="async" alt="Preview of the game “Math 101: Division”"><span>Math 101: Division</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/math101.webp" width="320" height="229" loading="lazy" decoding="async" alt="Preview of the game “Math 101: Multiplication”"><span>Math 101: Multiplication</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/math101.webp" width="320" height="229" loading="lazy" decoding="async" alt="Preview of the game “Math 101: Subtraction”"><span>Math 101: Subtraction</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/memory.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Memory”"><span>Memory</span></li>
+        <li class="game" data-categories="selection memorization literacy"><img src="../img/games/memory-letters.webp" width="320" height="192" loading="lazy" decoding="async" alt="Preview of the game “Memory (letters)”"><span>Memory (letters)</span></li>
+        <li class="game" data-categories="selection memorization logic-maths literacy"><img src="../img/games/memory-numbers.webp" width="320" height="191" loading="lazy" decoding="async" alt="Preview of the game “Memory (numbers)”"><span>Memory (numbers)</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/memory-open.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Open Memory”"><span>Open Memory</span></li>
+        <li class="game" data-categories="selection memorization literacy"><img src="../img/games/memory-open-letters.webp" width="320" height="192" loading="lazy" decoding="async" alt="Preview of the game “Open Memory (letters)”"><span>Open Memory (letters)</span></li>
+        <li class="game" data-categories="selection memorization logic-maths literacy"><img src="../img/games/memory-open-numbers.webp" width="320" height="190" loading="lazy" decoding="async" alt="Preview of the game “Open Memory (numbers)”"><span>Open Memory (numbers)</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/opinions.webp" width="320" height="214" loading="lazy" decoding="async" alt="Preview of the game “Opinions”"><span>Opinions</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/order.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Order”"><span>Order</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/egg-personalize.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Personalised Egg Game”"><span>Personalised Egg Game</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/rockpaperscissors.webp" width="320" height="241" loading="lazy" decoding="async" alt="Preview of the game “Rock paper scissors”"><span>Rock paper scissors</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/rushhour.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Rush Hour”"><span>Rush Hour</span></li>
+        <li class="game" data-categories="selection memorization logic-maths"><img src="../img/games/slidingpuzzle.webp" width="320" height="205" loading="lazy" decoding="async" alt="Preview of the game “Sliding Puzzle”"><span>Sliding Puzzle</span></li>
+        <li class="game" data-categories="selection"><img src="../img/games/soundsoflife.webp" width="320" height="198" loading="lazy" decoding="async" alt="Preview of the game “Sounds of Life”"><span>Sounds of Life</span></li>
+        <li class="game" data-categories="selection memorization logic-maths"><img src="../img/games/spotthedifferences.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Spot the Difference”"><span>Spot the Difference</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/gazeplayeval.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Test your configuration”"><span>Test your configuration</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/cakes.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “The Cake Factory”"><span>The Cake Factory</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/flowerofnumbers.webp" width="320" height="320" loading="lazy" decoding="async" alt="Preview of the game “The Flower of Numbers”"><span>The Flower of Numbers</span></li>
+        <li class="game" data-categories="selection logic-maths"><img src="../img/games/tictactoe.webp" width="320" height="318" loading="lazy" decoding="async" alt="Preview of the game “Tic-tac-toe”"><span>Tic-tac-toe</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-sound.webp" width="320" height="200" loading="lazy" decoding="async" alt="Preview of the game “What is this sound?”"><span>What is this sound?</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-animal.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the animal?”"><span>Where is the animal?</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-color.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the color?”"><span>Where is the color?</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-flag.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the flag?”"><span>Where is the flag?</span></li>
+        <li class="game" data-categories="selection memorization literacy"><img src="../img/games/whereisit-letter.webp" width="320" height="179" loading="lazy" decoding="async" alt="Preview of the game “Where is the letter?”"><span>Where is the letter?</span></li>
+        <li class="game" data-categories="selection memorization logic-maths literacy"><img src="../img/games/whereisit-number.webp" width="320" height="166" loading="lazy" decoding="async" alt="Preview of the game “Where is the number?”"><span>Where is the number?</span></li>
+        <li class="game" data-categories="selection memorization logic-maths"><img src="../img/games/whereisit-shape.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the shape?”"><span>Where is the shape?</span></li>
+        <li class="game" data-categories="logic-maths"><img src="../img/games/follow.webp" width="320" height="160" loading="lazy" decoding="async" alt="Preview of the game “Follow the path”"><span>Follow the path</span></li>
+        </ul>
+        <p class="games-more note">The thumbnails, images and sounds come from GazePlay 1.x, except those for “Catch BlooBloop!”, which were created for Rebond.</p>
+      </div>
+    </section>
+
+    <section id="bloobloop" class="bb" data-seen aria-labelledby="t-bloobloop">
+      <div class="wrap">
+        <div class="section-head"><span class="mark" aria-hidden="true"></span><h2 id="t-bloobloop">Meet BlooBloop</h2></div>
+        <p class="intro">BlooBloop (pronounced “Bloo-Bloop”) is the new mascot of GazePlay Rebond. This little round monster is playful and curious, with three tufts of hair, two big eyes, two little arms and two feet.</p>
+        <p class="bb-status"><strong>BlooBloop is ready</strong> The engine that animates BlooBloop is complete, and “BlooBloop Studio” is available in Settings. Rebond’s mascot is now the star of “Catch BlooBloop!”.</p>
+        <div class="bb-layout">
+          <div class="bb-play">
+            <div class="bb-stage" role="img" aria-label="BlooBloop, expression: Happy, color: Mango" data-aria-template="BlooBloop, expression: {emotion}, color: {color}">
+              <svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><g data-part="feet"><ellipse cx="88" cy="219" rx="31" ry="15" fill="#FFB800" stroke="#302018" stroke-width="5" data-fill-role="body" data-stroke-role="outline"/><ellipse cx="168" cy="219" rx="31" ry="15" fill="#FFB800" stroke="#302018" stroke-width="5" data-fill-role="body" data-stroke-role="outline"/></g><g data-part="arms"><path d="M55 139 Q15 106 21 145 Q24 166 53 170Z" fill="#FFB800" stroke="#302018" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-fill-role="body" data-stroke-role="outline"/><path d="M201 139 Q241 106 235 145 Q232 166 203 170Z" fill="#FFB800" stroke="#302018" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-fill-role="body" data-stroke-role="outline"/></g><g data-part="body"><path d="M43 149 C39 100 61 66 111 60 Q89 29 107 34 Q122 38 128 55 Q130 17 146 29 Q156 39 143 57 Q171 33 177 47 Q181 58 161 66 C201 76 221 112 214 159 C209 199 180 216 128 216 C74 216 46 195 43 149Z" fill="#FFB800" stroke="#302018" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-fill-role="body" data-stroke-role="outline"/></g><g data-part="eyes"><ellipse cx="99" cy="119" rx="28" ry="34" fill="#FFFFFF" stroke="#302018" stroke-width="5" data-fill-role="eyeWhite" data-stroke-role="outline"/><ellipse cx="157" cy="119" rx="28" ry="34" fill="#FFFFFF" stroke="#302018" stroke-width="5" data-fill-role="eyeWhite" data-stroke-role="outline"/></g><g data-part="pupils"><ellipse cx="99" cy="121" rx="12" ry="17" fill="#302018" stroke="none" stroke-width="5" data-fill-role="pupil"/><circle cx="95" cy="115" r="4" fill="white" data-fill-role="highlight"/><ellipse cx="157" cy="121" rx="12" ry="17" fill="#302018" stroke="none" stroke-width="5" data-fill-role="pupil"/><circle cx="153" cy="115" r="4" fill="white" data-fill-role="highlight"/></g><g data-part="brows"/><g data-part="mouth"><path d="M91 164 Q128 179 165 159 Q159 203 128 202 Q101 202 91 164Z" fill="#302018" stroke="#302018" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-fill-role="mouth" data-stroke-role="outline"/><ellipse cx="132" cy="190" rx="17" ry="7" fill="#F46A79" stroke="none" stroke-width="5" data-fill-role="tongue"/></g></svg>
+            </div>
+            <div class="bb-colors" role="group" aria-label="Its color">
+              <button type="button" class="bb-color" data-bb-color="#FFB800" style="--bb:#FFB800" aria-pressed="true"><span class="bb-swatch" aria-hidden="true"></span>Mango</button>
+              <button type="button" class="bb-color" data-bb-color="#19BBD0" style="--bb:#19BBD0" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Turquoise</button>
+              <button type="button" class="bb-color" data-bb-color="#8BCB20" style="--bb:#8BCB20" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Apple</button>
+              <button type="button" class="bb-color" data-bb-color="#F04488" style="--bb:#F04488" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Raspberry</button>
+              <button type="button" class="bb-color" data-bb-color="#9254D5" style="--bb:#9254D5" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Blueberry</button>
+              <button type="button" class="bb-color" data-bb-color="#EF4444" style="--bb:#EF4444" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Strawberry</button>
+              <button type="button" class="bb-color" data-bb-color="#427BE5" style="--bb:#427BE5" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Ocean</button>
+              <button type="button" class="bb-color" data-bb-color="#FFFFFF" style="--bb:#FFFFFF" aria-pressed="false"><span class="bb-swatch" aria-hidden="true"></span>Snow</button>
+            </div>
+          </div>
+          <div class="bb-text">
+            <h3>A playtime companion</h3>
+            <p>Its eyes follow your gaze, and it is the star of “Catch BlooBloop!”, the first game created for Rebond. Later, it will be able to join you in other games.</p>
+            <p class="bb-note">Its sad or sulky expressions will be used in games about emotions, never to punish a mistake or a lack of response.</p>
+            <h3>Your way</h3>
+            <p>You can choose how BlooBloop looks for each profile in “BlooBloop Studio”. To get there, open Settings, then the “Mascot” section, and select “Open BlooBloop Studio”. You can choose from 8 colors or pick your own, and adjust its size. You can also turn on enhanced contrast and reduced motion mode. Its vector artwork stays sharp at any size.</p>
+            <h3>A personal hello</h3>
+            <p>At the start of games that feature it, BlooBloop can greet you with a speech bubble, such as “Hello Alex!”, and a little music-box babble: one note per syllable, with no voice. This greeting is off by default. The caregiver can turn it on and choose the first name in “BlooBloop Studio”, under the “Greeting” tab. The first name stays in the profile, on the computer.</p>
+            <p class="bb-hint">Choose a color and an expression, then watch its eyes follow your pointer, controlled by mouse or gaze.</p>
+          </div>
+        </div>
+        <h3 class="bb-gallery-title" id="t-bb-emotions-en">Its 15 expressions</h3>
+        <div class="bb-emotions" role="group" aria-labelledby="t-bb-emotions-en">
+          <button type="button" class="bb-emotion" data-bb-emotion="NEUTRAL" aria-pressed="false"><img src="../img/bloobloop/neutral.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Neutral</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="HAPPY" aria-pressed="true"><img src="../img/bloobloop/happy.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Happy</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="LAUGH" aria-pressed="false"><img src="../img/bloobloop/laugh.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Laughing</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="MISCHIEVOUS" aria-pressed="false"><img src="../img/bloobloop/mischievous.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Mischievous</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="SURPRISED" aria-pressed="false"><img src="../img/bloobloop/surprised.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Surprised</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="CURIOUS" aria-pressed="false"><img src="../img/bloobloop/curious.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Curious</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="AMAZED" aria-pressed="false"><img src="../img/bloobloop/amazed.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Amazed</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="PROUD" aria-pressed="false"><img src="../img/bloobloop/proud.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Proud</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="ENCOURAGING" aria-pressed="false"><img src="../img/bloobloop/encouraging.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Encouraging</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="LOVE" aria-pressed="false"><img src="../img/bloobloop/love.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>In love</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="SAD" aria-pressed="false"><img src="../img/bloobloop/sad.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Sad</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="SULKY" aria-pressed="false"><img src="../img/bloobloop/sulky.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Sulky</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="TIRED" aria-pressed="false"><img src="../img/bloobloop/tired.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Tired</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="SLEEPING" aria-pressed="false"><img src="../img/bloobloop/sleeping.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Asleep</span></button>
+          <button type="button" class="bb-emotion" data-bb-emotion="AWAKE" aria-pressed="false"><img src="../img/bloobloop/awake.svg" width="72" height="72" alt="" loading="lazy" decoding="async"><span>Awake</span></button>
+        </div>
+        <div class="bb-game">
+          <h3 id="t-bb-catch">Discover “Catch BlooBloop!”</h3>
+          <p>In “Catch BlooBloop!”, a cause-and-effect game and the first game created for Rebond, you look at BlooBloop to tickle him. He disappears, then pops up somewhere else with a new expression. The day and night backgrounds are now drawn entirely with vector graphics, so they stay sharp on every screen. BlooBloop often hides behind a bush, a giant lollipop, mushrooms or a rock, then peeks out to say hello. Every 3 catches, he flies across the screen in a zigzag, leaving a trail behind him, then wiggles. Sounds accompany the game: “plop” sounds and a little fanfare when you catch him. You can choose from three sizes: large, medium and small. The game also respects reduced motion mode.</p>
+          <div class="bb-shots">
+            <figure><img src="../img/bloobloop/catch-day-hide.webp" width="640" height="360" alt="Daytime scene with a blue sky, a rainbow, smiling clouds, a smiling sun and green hills. In the foreground, a flowering bush on the left and a large pink spiral lollipop. On the right, yellow BlooBloop winks with a big smile as he peeks out from behind a red mushroom with white spots, next to a small blue mushroom." loading="lazy" decoding="async"><figcaption>Peekaboo! BlooBloop smiles from behind a mushroom</figcaption></figure>
+            <figure><img src="../img/bloobloop/catch-night-hide.webp" width="640" height="360" alt="Nighttime scene with a midnight-blue sky, stars, two planets, a sleeping, smiling crescent moon and purple hills. In the foreground, glowing turquoise and pink mushrooms on the left and a purple rock with flowers. On the right, yellow BlooBloop winks as he peeks out from behind a bush with glowing bell-shaped flowers." loading="lazy" decoding="async"><figcaption>A wink from BlooBloop under the stars</figcaption></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="ce-qui-change" class="band-yellow" data-seen aria-labelledby="t-change">
+      <div class="wrap">
+        <div class="section-head"><span class="mark" aria-hidden="true"></span><h2 id="t-change">What’s new for everyday use</h2></div>
+        <p class="intro">Rebond keeps GazePlay working as before and adds a few useful settings, both for players and for the people who support them.</p>
+
+        <div class="side side-users" id="cote-utilisateurs">
+        <ol class="changes">
+          <li>
+            <h3>Your profiles and settings stay the same</h3>
+            <p>Rebond reads the <code>GazePlay</code> folder from GazePlay 1.x&nbsp;: profiles, gaze fixation length, selected eye tracker and language. No need to set anything up again. A backup copy of the settings file is saved before it is changed for the first time.</p>
+          </li>
+          <li>
+            <h3>Your eye trackers are still here for you</h3>
+            <p>Tobii eye trackers (Windows and Linux) and “&nbsp;Mouse&nbsp;” mode work as they do in GazePlay 1.x. This mode also works with software that moves the pointer with your eyes, such as TD Control. This is the project’s first rule&nbsp;: preserve existing functionality. An initial test on a Tobii Dynavox TD I-13 tablet running Windows 11, with the Tobii eye tracker, went well&nbsp;; tests with TD Control are still to come.</p>
+            <div class="compat">
+              <h4>Compatibility update</h4>
+              <p>An initial test, carried out on 12 December 2026 on a Tobii Dynavox TD I-13 tablet running Windows 11, confirms that native Tobii eye tracking works. Other combinations still need to be checked.</p>
+              <ul class="compat-legend">
+                <li><span class="st st-ok" aria-hidden="true"></span>Tested and working</li>
+                <li><span class="st st-todo" aria-hidden="true"></span>To be tested</li>
+                <li><span class="st st-no" aria-hidden="true"></span>Not supported</li>
+              </ul>
+              <div class="compat-frame">
+                <table class="compat-table" role="table">
+                  <caption>Testing and support status in Rebond by control mode, hardware and operating system.</caption>
+                  <thead role="rowgroup">
+                    <tr role="row"><td class="corner" role="cell"></td><th scope="col" role="columnheader">Tobii Dynavox TD I-13 tablet · Windows 11</th><th scope="col" role="columnheader">Windows 10 / 11 PC</th><th scope="col" role="columnheader">Linux PC</th><th scope="col" role="columnheader">Mac</th></tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    <tr role="row"><th scope="row" role="rowheader">Tobii eye tracker (native)</th><td role="cell" data-label="Tablette Tobii Dynavox TD I-13 · Windows 11" class="cell-ok"><span class="st st-ok" aria-hidden="true"></span><span class="st-label">Tested and working</span></td><td role="cell" data-label="PC Windows 10 / 11" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="PC Linux" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="Mac" class="cell-no has-note" aria-describedby="compat-note-mac"><span class="st st-no" aria-hidden="true"></span><span class="st-label">Not supported</span></td></tr>
+                    <tr role="row"><th scope="row" role="rowheader">Gaze-controlled pointer (TD Control, Windows Eye Control…)</th><td role="cell" data-label="Tablette Tobii Dynavox TD I-13 · Windows 11" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="PC Windows 10 / 11" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="PC Linux" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="Mac" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td></tr>
+                    <tr role="row"><th scope="row" role="rowheader">Mouse</th><td role="cell" data-label="Tablette Tobii Dynavox TD I-13 · Windows 11" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="PC Windows 10 / 11" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td><td role="cell" data-label="PC Linux" class="cell-ok"><span class="st st-ok" aria-hidden="true"></span><span class="st-label">Tested and working</span></td><td role="cell" data-label="Mac" class="cell-todo"><span class="st st-todo" aria-hidden="true"></span><span class="st-label">To be tested</span></td></tr>
+                    <tr role="row"><th scope="row" role="rowheader">EyeTribe</th><td role="cell" data-label="Tablette Tobii Dynavox TD I-13 · Windows 11" class="cell-no has-note" aria-describedby="compat-note-eyetribe"><span class="st st-no" aria-hidden="true"></span><span class="st-label">Not supported</span></td><td role="cell" data-label="PC Windows 10 / 11" class="cell-no has-note" aria-describedby="compat-note-eyetribe"><span class="st st-no" aria-hidden="true"></span><span class="st-label">Not supported</span></td><td role="cell" data-label="PC Linux" class="cell-no has-note" aria-describedby="compat-note-eyetribe"><span class="st st-no" aria-hidden="true"></span><span class="st-label">Not supported</span></td><td role="cell" data-label="Mac" class="cell-no has-note" aria-describedby="compat-note-eyetribe"><span class="st st-no" aria-hidden="true"></span><span class="st-label">Not supported</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="compat-note" id="compat-note-mac" data-mark="*">Tobii does not provide a driver for Mac.</p>
+              <p class="compat-note" id="compat-note-eyetribe" data-mark="**">EyeTribe is not yet supported in Rebond and can still be used in GazePlay 1.x.</p>
+              <p class="compat-call">If you have one of these devices, help us check compatibility.</p>
+            </div>
+          </li>
+          <li>
+            <h3>Check calibration with nine targets</h3>
+            <p>In Settings, under “Eye tracking”, clicking the “Check the calibration” button opens a screen for the caregiver. The player looks at the 9 targets in turn, with their gaze point shown live. For each target, the offset is displayed with a rating of “Good”, “Fair” or “Recalibrate”, followed by a summary at the end.</p>
+          </li>
+          <li>
+            <h3>A home-screen game selection for each profile</h3>
+            <p>Each profile can hide games that are not suitable and simplify its home screen. New games appear there automatically.</p>
+          </li>
+          <li>
+            <h3>Statistics stay on your computer</h3>
+            <p>Each profile chooses what is recorded during games (full gaze tracking, a simple summary or nothing), and for how long. This data never leaves the computer&nbsp;; a warning appears before any export, which means copying it elsewhere.</p>
+          </li>
+          <li>
+            <h3>A setting for gaze-controlled pointers</h3>
+            <p>With software such as TD Control, your gaze moves the pointer and triggers clicks. The “&nbsp;Pointer driven by the gaze&nbsp;” option prevents an accidental click from closing a game or opening a screen by mistake. In the menus, you can also choose a game with your eyes, using a gauge that fills up.</p>
+          </li>
+          <li>
+            <h3>“Let's sing”: choose a video with your gaze</h3>
+            <p>“Let's sing” is a feature, not a game. The caregiver chooses a list of YouTube videos in Settings, under “Let's sing”. It is off by default for each profile. Until it is turned on, its tile stays hidden and nothing is sent over the Internet. Once the feature is on, the player opens the “Let's sing” tile on the home screen and chooses a video with their gaze. The video plays in the web browser using the YouTube player without advertising cookies. However, YouTube still receives the computer’s IP address. The player cannot exit the video with their gaze. The caregiver closes the browser to return to GazePlay.</p>
+          </li>
+          <li>
+            <h3>Close GazePlay without a keyboard</h3>
+            <p>On the home screen, the “Quit GazePlay” button lets you close GazePlay without a keyboard. This is handy on a tablet in full-screen mode. It responds only to clicks, never to gaze. With the “Pointer driven by the gaze” setting (TD Control), confirmation is required: “Quit GazePlay? Press here to confirm”.</p>
+          </li>
+          <li>
+            <h3>A colourful new home screen</h3>
+            <p>The new home screen uses the colours of the GazePlay logo: pink, blue, yellow and green. At the top, the GazePlay logo and the word “Rebond” come before the game categories, shown in colourful badges. In “BlooBloop Studio”, the buttons stay visible even on small screens.</p>
+            <figure class="change-shot"><img src="../img/app/accueil.webp" width="800" height="450" alt="Home screen in French: a black header with the multicoloured GazePlay logo and “Rebond”, the title “Choisis un jeu” (Choose a game), the sentence “Appuie sur Q pour quitter un jeu” (Press Q to leave a game) and the buttons “Statistiques” (Statistics), “Réglages” (Settings) and “Quitter GazePlay” (Quit GazePlay). A strip uses the four colours of the logo. A scrollbar with an arrow is visible, along with the yellow “Musique” (Music) badge and its “Chantons” (Let's sing) thumbnail, and the pink “Jeux d'action-réaction” (Action-Reaction games) badge above the first game thumbnails." loading="lazy" decoding="async"><figcaption>Rebond’s new home screen, in GazePlay colours</figcaption></figure>
+          </li>
+          <li>
+            <h3>Rebond also speaks Spanish and German</h3>
+            <p>Alongside French and English, GazePlay Rebond is now available in Spanish and German. You can choose your language in “Settings”, under “General”, using the “Language” setting.</p>
+          </li>
+        </ol>
+        </div>
+
+      </div>
+    </section>
+
+    <section id="comment" data-seen aria-labelledby="t-how">
+      <img class="char char-fish" src="../img/chars/fish.webp" width="400" height="264" alt="" aria-hidden="true" loading="lazy" decoding="async">
+      <div class="wrap">
+        <div class="section-head"><span class="mark" style="--c:var(--blue)" aria-hidden="true"></span><h2 id="t-how">Behind the scenes of Rebond</h2></div>
+        <p class="intro">Want to learn more or get involved? Here is how we work.</p>
+        <div class="how">
+          <div>
+            <h3>AI lends a hand, people make the decisions</h3>
+            <p>Claude, Anthropic’s artificial intelligence (AI), helps with the work. The person leading this new version makes the decisions, tests and approves. Every change is reviewed and checked with automated tests before it is accepted.</p>
+          </div>
+          <div>
+            <h3>Games that stay true to GazePlay 1.x</h3>
+            <p>Each adapted game keeps its original gameplay, variants, sounds and images. The few differences are documented individually as part of the adaptation process.</p>
+          </div>
+          <div>
+            <h3>Rule no.&nbsp;1&nbsp;: keep every eye tracker working as before</h3>
+            <p>Everything related to gaze (Tobii, mouse mode, fixation length) is compared with how it works in GazePlay 1.x. Checks on real hardware are needed before an official release.</p>
+          </div>
+          <div>
+            <h3>A folder for every game</h3>
+            <p>Each game has its own folder, with its images, sounds and translations. Adding a game requires no other changes to the application.</p>
+          </div>
+        </div>
+        <p class="repo-note">You can explore the Rebond code on <a href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener">github.com/loremipsum3131/GazePlay</a>, on the refonte/v2-socle branch: this continuation, offered to the community by a contributor, remains separate from the original project. It does not replace GazePlay 1.x or assume it will be integrated in the future.</p>
+        <div class="hero-actions">
+          <a class="btn" href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener"><span class="gauge" aria-hidden="true"></span>Browse the code</a>
+        </div>
+
+        <div class="side side-tech" id="cote-technique">
+          <h3 class="side-title"><span class="side-dot" aria-hidden="true"></span>The technical side</h3>
+          <p class="side-intro">Explore Rebond’s tools and how it works for your development, contributions and integrations.</p>
+        <ol class="changes changes-tech">
+          <li>
+            <h4>Faster startup, less memory used</h4>
+            <div>
+              <p>Measurements taken on 11 December 2026 on Linux, on the same computer, in mouse mode&nbsp;:</p>
+              <div class="measures">
+                <div class="measure">
+                  <h5>Time before the window opens</h5>
+                  <div class="bar-row"><span class="who">GazePlay 1.x</span><span class="bar v1" style="--w:100%">4,5 s</span></div>
+                  <div class="bar-row"><span class="who">GazePlay Rebond</span><span class="bar v2" style="--w:40%">1,8 s</span></div>
+                </div>
+                <div class="measure">
+                  <h5>Memory used in the menu</h5>
+                  <div class="bar-row"><span class="who">GazePlay 1.x</span><span class="bar v1" style="--w:100%">472 MB</span></div>
+                  <div class="bar-row"><span class="who">GazePlay Rebond</span><span class="bar v2" style="--w:64%">302 MB</span></div>
+                </div>
+              </div>
+              <p class="note">Rebond benefits from newer tools (Java&nbsp;25, JavaFX&nbsp;25) that did not exist when GazePlay 1.x was created. These measurements were taken during development, on a single computer.</p>
+              <img class="char char-bib-green" src="../img/chars/biboule-green.webp" width="200" height="135" alt="" aria-hidden="true" loading="lazy" decoding="async">
+            </div>
+          </li>
+          <li>
+            <h4>Modern build tools</h4>
+            <p>Rebond uses Java 25 and JavaFX 25. It is built with Gradle in a self-contained folder.</p>
+          </li>
+          <li>
+            <h4>An independent module for each game</h4>
+            <p>Each game is an independent module that uses only the game software development kit (SDK). You can add a game without changing the application or the platform. A game creation template and a reference game are available.</p>
+          </li>
+          <li>
+            <h4>Tobii and your existing settings</h4>
+            <p>GazePlay 1.x and Rebond use the same Tobii library, Stream Engine via JNI, on Windows x64 and Linux x64. Rebond reads <code>GazePlay.properties</code> and GazePlay 1.x profiles without conversion. A backup copy is made before the first write.</p>
+          </li>
+          <li>
+            <h4>The bridge to GazePlay 1.x has been removed</h4>
+            <p>All GazePlay 1.x games have been adapted for Rebond. The “Where is it? (custom)” variant, which uses images chosen by the caregiver, is still being adapted and is not yet available. The bridge that launched games not yet adapted in a separate GazePlay 1.x program has therefore been removed. Rebond no longer launches any other program. The Tobii eye tracker is no longer paused to hand over control to another program. Rebond still shares the <code>GazePlay</code> folder with GazePlay 1.x for settings, profiles and statistics.</p>
+          </li>
+          <li>
+            <h4>A readable file for each game session</h4>
+            <p>Each game session produces a readable <code>JSON</code> file, saved in the profile folder. Nothing is sent over the Internet.</p>
+          </li>
+          <li>
+            <h4>The BlooBloop engine</h4>
+            <p>Described in ADR-0016, the engine lives in the SDK, in the <code>net.gazeplay.sdk.mascot</code> package. It uses pure JavaFX with no new dependencies. It provides 15 emotions in SVG and a restricted, secure SVG reader. No DTDs or external entities are allowed. Only a subset of SVG is accepted; everything else is rejected. The mascot can be a companion or a game target. Its interactions use the existing gaze engine, with no second engine. Per-profile preferences are stored in <code>GazePlay.properties</code> under the <code>MASCOT_*</code> keys, which GazePlay 1.x ignores but preserves. The <code>MASCOT_GREETING</code> greeting is off by default, uses MIDI babble and never logs the first name.</p>
+          </li>
+          <li>
+            <h4>The “Let's sing” integration</h4>
+            <p>According to ADR-0017, “Let's sing” is off by default with <code>SING_ENABLED=false</code>. The code is in <code>app</code> and <code>platform/core</code> and is tested without outgoing network access. Links are strictly validated. Only known YouTube URL formats are accepted, with an 11-character ID and exact hostname matching. A link entered by a user is never opened as-is. GazePlay serves a local page only on <code>127.0.0.1</code>. It is protected by a random token renewed at each startup and a strict Content Security Policy (CSP), and embeds the <code>youtube-nocookie.com</code> player. Thumbnails are downloaded once over HTTPS, only from <code>i.ytimg.com</code>.</p>
+          </li>
+          <li>
+            <h4>An automatic translation check</h4>
+            <p>An automatic test checks that every text in the application is available in French, Spanish and German.</p>
+          </li>
+          <li>
+            <h4>Quality, security and planned installers</h4>
+            <p>Automated tests cover the logic and the interface; the build is strict, with no warnings. Dependency versions are pinned and verified using SHA-256 checksums. The planned installers are built with <code>jlink</code> and <code>jpackage</code>: Windows (<code>.msi</code>), Linux (<code>.deb</code>, <code>.tar.gz</code>) and macOS (<code>.dmg</code>); only the Linux installers have been checked so far.</p>
+          </li>
+        </ol>
+          <div class="stack">
+            <h4 class="stack-title"><span class="stack-prompt" aria-hidden="true"></span>Working on Rebond with Claude Code</h4>
+            <p class="stack-intro">The repository’s <code>.claude/</code> folder contains Claude Code tools to help you develop Rebond. Two multi-agent workflows complement the agents and commands: <code>review-changes</code> for an in-depth review and <code>port-games</code> for porting several games in parallel.</p>
+            <div class="stack-grid">
+              <div class="stack-box">
+                <p class="stack-lead">Each specialised agent works within a specific scope.</p>
+                <ul class="stack-list">
+                <li><code>gaze-compat-guardian</code> — checks that no eye tracker suffers a regression</li>
+                <li><code>java-reviewer</code> — reviews Java/JavaFX code</li>
+                <li><code>security-auditor</code> — examines security</li>
+                <li><code>build-engineer</code> — works on Gradle, installers and CI</li>
+                <li><code>game-porter</code> — ports a game from GazePlay 1.x to Rebond</li>
+                <li><code>asset-optimizer</code> — reduces image and sound file sizes</li>
+                </ul>
+              </div>
+              <div class="stack-box">
+                <p class="stack-lead">Commands (skills) help you work through project tasks.</p>
+                <ul class="stack-list">
+                <li><code>roadmap</code> — shows the project’s current status and the next task</li>
+                <li><code>build</code> — runs the build</li>
+                <li><code>revue</code> — reviews changes before merging</li>
+                <li><code>gaze-check</code> — checks eye tracker compatibility</li>
+                <li><code>new-game</code> — creates a game</li>
+                <li><code>port-game</code> — ports a game</li>
+                <li><code>optimize-assets</code> — reduces image and sound file sizes</li>
+                </ul>
+              </div>
+            </div>
+            <div class="stack-box">
+              <ul class="stack-list stack-docs">
+                <li><code>CLAUDE.md</code> is read automatically by Claude Code and sets the project rules: eye tracker compatibility first, code, security and data</li>
+                <li><code>docs/refonte/</code> brings together the roadmap, architecture decision records (ADR), the eye tracker compatibility contract, the game SDK guide and the porting status.</li>
+              </ul>
+              <p class="stack-human">Every major decision requires human approval: Claude proposes, a person decides.</p>
+            </div>
+            <ol class="stack-steps">
+              <li>Clone our fork <a href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener">github.com/loremipsum3131/GazePlay</a> on the <code>refonte/v2-socle</code> branch
+                <pre><code>git clone -b refonte/v2-socle https://github.com/loremipsum3131/GazePlay.git</code></pre></li>
+              <li>open Claude Code at the root of the repository</li>
+              <li>run the <code>roadmap</code> command</li>
+            </ol>
+            <p class="stack-fork">Our fork <a href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener">github.com/loremipsum3131/GazePlay</a> is the place to contribute to Rebond, a continuation of GazePlay in development, separate from the original project.</p>
+            <div class="hero-actions">
+              <a class="btn btn-fork" href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener"><span class="gauge" aria-hidden="true"></span>Contribute on our fork</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="merci" class="thanks" data-seen aria-labelledby="t-thanks">
+      <div class="wrap">
+        <div class="section-head"><span class="mark" aria-hidden="true"></span><h2 id="t-thanks">A big thank you to the creators of GazePlay</h2></div>
+        <p class="intro">Without GazePlay, there would be no Rebond. The games, ideas, images, sounds and translations are the work of the GazePlay team and its contributors. We are simply continuing their journey.</p>
+
+        <div class="founder">
+          <h3>Didier Schwab and the LIG</h3>
+          <p>Didier Schwab created GazePlay as part of a research project by the GETALP team at the LIG (Laboratoire d’Informatique de Grenoble). Its academic partners are Université Grenoble Alpes, CNRS, Grenoble INP and Inria.</p>
+          <p>GAZEPLAY Copyright © 2016-2020 Univ. Grenoble Alpes, CNRS, LIG UMR 5217. Many students and interns also contributed to the project, supervised by Didier Schwab.</p>
+          <img class="char char-detective" src="../img/chars/detective.webp" width="312" height="480" alt="" aria-hidden="true" loading="lazy" decoding="async">
+        </div>
+
+        <h3>The people who contributed to GazePlay 1.x</h3>
+        <p>The file history of the original project (February 2017 to July 2024) lists these people who made at least around ten changes, ranked by number of contributions&nbsp;:</p>
+        <ul class="people">
+          <li><span class="who-name">Yann Robert</span><a class="gh" href="https://github.com/YannRobert" rel="noopener">@YannRobert</a></li>
+          <li><span class="who-name">Sébastien Riou <span class="alias">(kuhlkrein)</span></span><a class="gh" href="https://github.com/kuhlkrein" rel="noopener">@kuhlkrein</a></li>
+          <li><span class="who-name">Didier Schwab <span class="alias">(schwab)</span></span><a class="gh" href="https://github.com/schwabdidier" rel="noopener">@schwabdidier</a></li>
+          <li><span class="who-name">Miles Bardon <span class="alias">(milesbardon, Tohaker)</span></span><a class="gh" href="https://github.com/Tohaker" rel="noopener">@Tohaker</a></li>
+          <li><span class="who-name">Arrigoj <span class="alias">(Noars)</span></span><a class="gh" href="https://github.com/Noars" rel="noopener">@Noars</a></li>
+          <li><span class="who-name">Iluvrog</span><a class="gh" href="https://github.com/Iluvrog" rel="noopener">@Iluvrog</a></li>
+          <li><span class="who-name">PillouMatou</span><a class="gh" href="https://github.com/PillouMatou" rel="noopener">@PillouMatou</a></li>
+          <li><span class="who-name">johzz-o2</span><a class="gh" href="https://github.com/johzz-o2" rel="noopener">@johzz-o2</a></li>
+          <li><span class="who-name">Téo Blachère</span><a class="gh" href="https://github.com/teoblachere" rel="noopener">@teoblachere</a></li>
+          <li><span class="who-name">Thomas Medard <span class="alias">(WaffleBuffer)</span></span><a class="gh" href="https://github.com/WaffleBuffer" rel="noopener">@WaffleBuffer</a></li>
+          <li><span class="who-name">Hugolin Bouhineau-Chevigny</span><a class="gh" href="https://github.com/HugolinBouhineau" rel="noopener">@HugolinBouhineau</a></li>
+          <li><span class="who-name">iwa</span><a class="gh" href="https://github.com/Noha-Boutemeur" rel="noopener">@Noha-Boutemeur</a></li>
+          <li><span class="who-name">verafili</span><a class="gh" href="https://github.com/verafili" rel="noopener">@verafili</a></li>
+          <li><span class="who-name">sannara</span></li>
+          <li><span class="who-name">Yaniissou</span><a class="gh" href="https://github.com/Yaniissou" rel="noopener">@Yaniissou</a></li>
+          <li><span class="who-name">Sakraft</span></li>
+          <li><span class="who-name">Wafaa</span></li>
+          <li><span class="who-name">DMyTryC</span></li>
+          <li><span class="who-name">Peter Bardawil</span><a class="gh" href="https://github.com/petinhoss7" rel="noopener">@petinhoss7</a></li>
+          <li><span class="who-name">HUANG Yidong</span><a class="gh" href="https://github.com/Adrieennn" rel="noopener">@Adrieennn</a></li>
+          <li><span class="who-name">MelanieCarriere</span><a class="gh" href="https://github.com/MelanieCarriere" rel="noopener">@MelanieCarriere</a></li>
+          <li><span class="who-name">Karine Benhaimi</span><a class="gh" href="https://github.com/Karine-Benhaimi" rel="noopener">@Karine-Benhaimi</a></li>
+          <li><span class="who-name">Vincent Givaudan <span class="alias">(Skullhack)</span></span><a class="gh" href="https://github.com/givaudanv" rel="noopener">@givaudanv</a></li>
+          <li><span class="who-name">Dalabayev</span><a class="gh" href="https://github.com/dalabayev" rel="noopener">@dalabayev</a></li>
+          <li><span class="who-name">dark1wador</span></li>
+          <li><span class="who-name">christophe</span><a class="gh" href="https://github.com/christophezei" rel="noopener">@christophezei</a></li>
+        </ul>
+        <p>Thank you also to everyone who suggested a game, a translation or an image, reported a problem or helped spread the word about GazePlay. You can find the full list on the <a href="https://github.com/GazePlay/GazePlay/graphs/contributors">GazePlay project’s contributors page</a>.</p>
+        <div class="hero-actions">
+          <a class="btn" href="https://gazeplay.github.io/GazePlay/"><span class="gauge" aria-hidden="true"></span>Visit the GazePlay website</a>
+          <a href="https://github.com/GazePlay/GazePlay">The original project’s files on GitHub</a>
+        </div>
+        <p class="note">We only show full names if they appear in the project’s history or documentation&nbsp;; otherwise, we keep usernames. A mistake or someone missing&nbsp;? Let us know and we will put it right.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <h2>Free and open source</h2>
+        <p>GazePlay and Rebond are free software licensed under <a href="https://www.gnu.org/licenses/gpl-3.0.fr.html">GNU GPL version&nbsp;3</a>. They are free of charge. You can use, study, modify and share them.</p>
+      </div>
+      <div>
+        <h2>Useful links</h2>
+        <ul>
+          <li><a href="https://gazeplay.github.io/GazePlay/">gazeplay.github.io/GazePlay</a> (official GazePlay 1.x version)</li>
+          <li><a href="https://github.com/GazePlay/GazePlay">github.com/GazePlay/GazePlay</a></li>
+          <li><a href="https://github.com/loremipsum3131/GazePlay/tree/refonte/v2-socle" rel="noopener">Rebond source code</a> (a contribution separate from the original project)</li>
+          <li><a href="guide.html">The guide to using Rebond</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Where are we now?</h2>
+        <p>Rebond is still in development. For everyday play, the official version remains <a href="https://gazeplay.github.io/GazePlay/">GazePlay 1.x</a>.</p>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js"></script>
+  <script src="../bloobloop.js"></script>
+</body>
+</html>
