@@ -84,12 +84,13 @@ public final class YouTubeLinks {
     }
 
     /**
-     * Where the video is played: its YouTube page, which starts it. Not the embedded player
-     * ({@code youtube-nocookie.com/embed/<id>}): opened by itself in a browser tab, without a page around it, it
-     * shows "Error 153" instead of the video (measured on 2026-12-12, ADR-0017).
+     * YouTube's player without advertising cookies for the video, started at once, without suggestions of other
+     * channels at the end. It plays only inside a page (ADR-0017: {@link LocalPlayerServer}); opened by itself in
+     * a browser tab, without a referrer, it shows "Error 153" (measured on 2026-12-12).
      */
-    public static URI playUrl(String id) {
-        return URI.create("https://www.youtube.com/watch?v=" + checked(id));
+    public static URI embedUrl(String id) {
+        return URI.create("https://www.youtube-nocookie.com/embed/" + checked(id)
+            + "?autoplay=1&rel=0&modestbranding=1&playsinline=1");
     }
 
     /** The picture of the video (480 x 360 JPEG), the only file downloaded from YouTube. */

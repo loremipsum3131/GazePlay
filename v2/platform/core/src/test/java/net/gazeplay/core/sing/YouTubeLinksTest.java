@@ -90,12 +90,13 @@ class YouTubeLinksTest {
 
     @Test
     void addressesAreRebuiltFromTheIdentifierOnly() {
-        assertThat(YouTubeLinks.playUrl("NPYr6f9ivXs"))
-            .isEqualTo(URI.create("https://www.youtube.com/watch?v=NPYr6f9ivXs"));
+        assertThat(YouTubeLinks.embedUrl("NPYr6f9ivXs"))
+            .isEqualTo(URI.create("https://www.youtube-nocookie.com/embed/NPYr6f9ivXs"
+                + "?autoplay=1&rel=0&modestbranding=1&playsinline=1"));
         assertThat(YouTubeLinks.thumbnailUrl("au6du1rItcM"))
             .isEqualTo(URI.create("https://i.ytimg.com/vi/au6du1rItcM/hqdefault.jpg"));
         assertThat(YouTubeLinks.shortLink("au6du1rItcM")).isEqualTo("youtu.be/au6du1rItcM");
-        assertThatThrownBy(() -> YouTubeLinks.playUrl("../evil/x")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> YouTubeLinks.embedUrl("../evil/x")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> YouTubeLinks.thumbnailUrl(null)).isInstanceOf(IllegalArgumentException.class);
     }
 

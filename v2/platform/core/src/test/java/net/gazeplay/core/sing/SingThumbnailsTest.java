@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The pictures of the videos: downloaded once from YouTube's picture server, kept in the profile folder. */
 class SingThumbnailsTest {
 
-    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
+    private static final byte[] JPEG = TestJpegs.of(480, 360);
 
     @TempDir
     Path profile;
@@ -97,6 +97,75 @@ class SingThumbnailsTest {
         assertThat(asked).isEmpty();
         try (var files = Files.list(elsewhere)) {
             assertThat(files).isEmpty();
+        }
+    }
+
+    @Test
+    void picturesDeclaringMoreThan1280x720AreRefusedDownloadedOrCached() throws Exception {
+        assertThat(SingThumbnails.jpegSize(JPEG)).containsExactly(480, 360);
+        assertThat(SingThumbnails.isAcceptable(TestJpegs.of(1280, 720))).isTrue();
+        assertThat(SingThumbnails.isAcceptable(TestJpegs.of(1281, 10))).isFalse();
+        assertThat(SingThumbnails.isAcceptable(TestJpegs.of(10, 721))).isFalse();
+        // A frame header claiming a huge picture in a small file.
+        byte[] huge = JPEG.clone();
+        int sof = indexOfFrameHeader(huge);
+        huge[sof + 5] = (byte) 0xFF;
+        huge[sof + 6] = (byte) 0xFF;
+        assertThat(SingThumbnails.isAcceptable(huge)).isFalse();
+        assertThat(SingThumbnails.isAcceptable(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0}))
+            .as("cut").isFalse();
+        try (SingThumbnails thumbnails = new SingThumbnails(profile, answering(huge))) {
+            assertThat(get(thumbnails, "NPYr6f9ivXs")).isEmpty();
+        }
+        // A cached file changed since: refused, deleted, downloaded again.
+        Path cached = SingThumbnails.folder(profile).resolve("au6du1rItcM.jpg");
+        Files.createDirectories(cached.getParent());
+        Files.write(cached, huge);
+        try (SingThumbnails thumbnails = new SingThumbnails(profile, answering(JPEG))) {
+            assertThat(get(thumbnails, "au6du1rItcM")).contains(cached);
+        }
+        assertThat(Files.readAllBytes(cached)).isEqualTo(JPEG);
+        Files.writeString(cached, "<html>");
+        try (SingThumbnails thumbnails = new SingThumbnails(profile, answering("x".getBytes(
+            java.nio.charset.StandardCharsets.US_ASCII)))) {
+            assertThat(get(thumbnails, "au6du1rItcM")).isEmpty();
+        }
+        assertThat(cached).doesNotExist();
+    }
+
+    private static int indexOfFrameHeader(byte[] jpeg) {
+        for (int i = 2; i + 1 < jpeg.length; i++) {
+            if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xC0) {
+                return i;
+            }
+        }
+        throw new IllegalStateException("no SOF0");
+    }
+
+    @Test
+    void turningItOffDeletesOnlyItsPicturesInTheProfile(@TempDir Path elsewhere) throws Exception {
+        try (SingThumbnails thumbnails = new SingThumbnails(profile, answering(JPEG))) {
+            assertThat(get(thumbnails, "NPYr6f9ivXs")).isPresent();
+        }
+        Path folder = SingThumbnails.folder(profile);
+        Files.writeString(folder.resolve("notes.txt"), "kept");
+        new SingThumbnails(profile, answering(JPEG)).clearAndClose().get(5, TimeUnit.SECONDS);
+        try (var files = Files.list(folder)) {
+            assertThat(files.map(f -> f.getFileName().toString())).containsExactly("notes.txt");
+        }
+        Files.delete(folder.resolve("notes.txt"));
+        new SingThumbnails(profile, answering(JPEG)).clearAndClose().get(5, TimeUnit.SECONDS);
+        assertThat(folder).as("empty folder removed").doesNotExist();
+        // Nothing to delete: no error.
+        new SingThumbnails(profile, answering(JPEG)).clearAndClose().get(5, TimeUnit.SECONDS);
+        assertThat(asked).hasSize(1);
+        if (!System.getProperty("os.name", "").startsWith("Windows")) {
+            Path outside = elsewhere.resolve("NPYr6f9ivXs.jpg");
+            Files.write(outside, JPEG);
+            Files.createSymbolicLink(folder, elsewhere);
+            assertThat(new SingThumbnails(profile, answering(JPEG)).clearAndClose())
+                .failsWithin(5, TimeUnit.SECONDS);
+            assertThat(outside).as("a link is never followed").exists();
         }
     }
 
