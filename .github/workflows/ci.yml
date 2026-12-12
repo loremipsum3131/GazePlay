@@ -38,7 +38,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # parent of v6.5.0 (2026-12-10); kept deliberately, see dependabot.yml
 
       - name: Compile
         run: ./gradlew --stacktrace compileJava compileTestJava -x spotbugsMain
@@ -91,7 +91,7 @@ jobs:
           java-version: '25'
 
       - name: Set up Gradle (validates the wrapper checksum)
-        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # parent of v6.5.0 (2026-12-10); kept deliberately, see dependabot.yml
 
       # v2 tests are blocking. Dependencies are checked against gradle/verification-metadata.xml.
       # JavaFX 25 has no headless platform: the fxTest task needs a display (virtual on Linux).
@@ -130,7 +130,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # parent of v6.5.0 (2026-12-10); kept deliberately, see dependabot.yml
 
       - name: Run SpotBugs
         run: ./gradlew --stacktrace spotbugsMain

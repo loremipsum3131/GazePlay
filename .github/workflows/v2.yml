@@ -51,7 +51,7 @@ jobs:
           java-version: '25'
 
       - name: Set up Gradle (validates the wrapper checksum)
-        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # parent of v6.5.0 (2026-12-10); kept deliberately, see dependabot.yml
 
       # check = compilation (-Werror, Error Prone), test, fxTest, Spotless, game resources. Dependencies are
       # checked against gradle/verification-metadata.xml. JavaFX 25 has no headless platform: fxTest needs a
@@ -112,7 +112,7 @@ jobs:
           java-version: '25'
 
       - name: Set up Gradle (validates the wrapper checksum)
-        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # v6.5.0
+        uses: gradle/actions/setup-gradle@9de80aa3c95575db3e2f0b073e31fbed0151b9b6 # parent of v6.5.0 (2026-12-10); kept deliberately, see dependabot.yml
 
       # jlink runtime (modules checked with jdeps), JavaFX jmods downloaded over HTTPS with their SHA-256
       # checked (gradle/openjfx-jmods.sha256), jpackage image and installer, SHA256SUMS. No 1.x distribution
