@@ -1,5 +1,7 @@
 package net.gazeplay.games.catchbloobloop.logic;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.random.RandomGenerator;
 
 /**
@@ -46,6 +48,16 @@ public final class Spots {
      */
     public static Spot next(RandomGenerator random, double width, double height, double extent, Spot previous,
                             Hideouts.Box reserved) {
+        return next(random, width, height, extent, previous, reserved, List.of());
+    }
+
+    /**
+     * {@link #next(RandomGenerator, double, double, double, Spot)} keeping the space BlooBloop takes clear of
+     * {@code reserved} (the Menu button) and, when there is room enough, of {@code covers} (the foreground elements,
+     * so that he is seen whole); far from {@code previous} when possible.
+     */
+    public static Spot next(RandomGenerator random, double width, double height, double extent, Spot previous,
+                            Hideouts.Box reserved, List<Hideouts.Box> covers) {
         double minX = extent;
         double maxX = width - extent;
         double minY = extent;
@@ -59,31 +71,54 @@ public final class Spots {
             maxY = minY;
         }
         double wanted = previous == null ? 0 : minDistance(width, height);
+        List<Hideouts.Box> all = new ArrayList<>(covers);
+        if (reserved != null) {
+            all.add(reserved);
+        }
+        Spot farthestClear = null;
+        Spot farthestBesideMenu = null;
         for (int i = 0; i < ATTEMPTS; i++) {
             Spot candidate = new Spot(between(random, minX, maxX), between(random, minY, maxY));
-            if (clear(candidate, extent, reserved) && (previous == null || candidate.distanceTo(previous) >= wanted)) {
+            boolean clearOfAll = clear(candidate, extent, all);
+            if (clearOfAll && (previous == null || candidate.distanceTo(previous) >= wanted)) {
                 return candidate;
+            }
+            if (clearOfAll && farther(candidate, farthestClear, previous)) {
+                farthestClear = candidate;
+            }
+            if (clear(candidate, extent, reserved == null ? List.of() : List.of(reserved))
+                && farther(candidate, farthestBesideMenu, previous)) {
+                farthestBesideMenu = candidate;
             }
         }
         // Too little room for the wanted distance (huge mascot) or bad luck: the corner of the allowed rectangle
-        // farthest from the previous place (and clear of the reserved part) is the farthest place of all.
+        // farthest from the previous place (and clear of everything) is the farthest place of all.
         Spot best = null;
         for (double x : new double[] {minX, maxX}) {
             for (double y : new double[] {minY, maxY}) {
                 Spot corner = new Spot(x, y);
-                boolean better = best == null || previous == null
-                    || corner.distanceTo(previous) > best.distanceTo(previous);
-                if (clear(corner, extent, reserved) && better) {
+                if (clear(corner, extent, all) && farther(corner, best, previous)) {
                     best = corner;
                 }
             }
         }
-        return best != null ? best : new Spot(minX, maxY);
+        if (best != null && (farthestClear == null || farther(best, farthestClear, previous))) {
+            return best;
+        }
+        if (farthestClear != null) {
+            return farthestClear;
+        }
+        // No room clear of the foreground: in front of it (he is drawn behind it, his target stays reachable).
+        return farthestBesideMenu != null ? farthestBesideMenu : new Spot(minX, maxY);
     }
 
-    private static boolean clear(Spot centre, double extent, Hideouts.Box reserved) {
-        return reserved == null
-            || !new Hideouts.Box(centre.x() - extent, centre.y() - extent, 2 * extent, 2 * extent).intersects(reserved);
+    private static boolean farther(Spot candidate, Spot best, Spot previous) {
+        return best == null || previous == null || candidate.distanceTo(previous) > best.distanceTo(previous);
+    }
+
+    private static boolean clear(Spot centre, double extent, List<Hideouts.Box> reserved) {
+        Hideouts.Box box = new Hideouts.Box(centre.x() - extent, centre.y() - extent, 2 * extent, 2 * extent);
+        return reserved.stream().noneMatch(box::intersects);
     }
 
     /** The wanted distance between two successive places: a third of the diagonal of the area. */

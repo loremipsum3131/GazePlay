@@ -42,6 +42,24 @@ public final class CatchCycle {
     private Phase phase = Phase.HIDDEN;
     private boolean armed;
     private int caught;
+    /** Moved meanwhile (window resized): not armed until {@link #settle()}. */
+    private boolean settling;
+    /**
+     * A real move of the pointer has been seen (or the first appearance is over). Before that, a pointer on him may
+     * be a pointer that was resting there when the game started: JavaFX reports such a hover late (after the
+     * appearance), so it must not catch him by itself.
+     */
+    private boolean pointerProven;
+    private boolean pointerParked;
+    private double parkedX;
+    private double parkedY;
+
+    /**
+     * Smallest move, in pixels, that tells a real pointer move from a pointer resting where he appeared: JavaFX
+     * repeats the last pointer event at the same place when the scene changes under a still pointer; any real move
+     * of the pointer (a mouse, or a cursor driven from the eyes, which always trembles a little) changes it.
+     */
+    public static final double REAL_MOVE = 1;
 
     public Phase phase() {
         return phase;
@@ -49,12 +67,12 @@ public final class CatchCycle {
 
     /** Whether a fixation may tickle and catch him: shown and not appeared under a gaze still resting on him. */
     public boolean armed() {
-        return armed;
+        return armed && !pointerParked;
     }
 
     /** Whether a fixation on him shows a gauge and a tickle: shown, armed, not caught yet. */
     public boolean catchable() {
-        return armed && (phase == Phase.WAITING || phase == Phase.TICKLED);
+        return armed() && (phase == Phase.WAITING || phase == Phase.TICKLED);
     }
 
     /** A channel entered or moved on his gaze area (also while he is hidden). */
@@ -62,10 +80,35 @@ public final class CatchCycle {
         onHim.add(channel);
     }
 
+    /**
+     * The pointer entered or moved on his gaze area at ({@code x}, {@code y}). Until a real pointer move has been
+     * seen, a pointer arriving on him is taken as resting there: he is not catchable by it until it moves by
+     * {@link #REAL_MOVE} pixels or leaves him.
+     */
+    public void pointerOn(double x, double y) {
+        gazeOn(GazeChannel.POINTER);
+        if (pointerProven) {
+            return;
+        }
+        if (!pointerParked) {
+            pointerParked = true;
+            parkedX = x;
+            parkedY = y;
+        } else if (Math.hypot(x - parkedX, y - parkedY) >= REAL_MOVE) {
+            pointerProven = true;
+            pointerParked = false;
+        }
+    }
+
     /** A channel left his gaze area: arms him once no channel is left on him. */
     public void gazeOff(GazeChannel channel) {
         onHim.remove(channel);
-        if (!armed && onHim.isEmpty() && (phase == Phase.WAITING || phase == Phase.TICKLED)) {
+        if (channel == GazeChannel.POINTER) {
+            // A real exit: the pointer moved (he never moves while shown).
+            pointerProven = true;
+            pointerParked = false;
+        }
+        if (!armed && !settling && onHim.isEmpty() && (phase == Phase.WAITING || phase == Phase.TICKLED)) {
             armed = true;
         }
     }
@@ -84,9 +127,27 @@ public final class CatchCycle {
         armed = onHim.isEmpty();
     }
 
+    /**
+     * He is moved while waiting (the game area was resized): disarmed until {@link #settle()}, so that a gaze resting
+     * where he lands never catches him by itself. Only while waiting: never during a fixation.
+     */
+    public void relocate() {
+        require(Phase.WAITING);
+        armed = false;
+        settling = true;
+    }
+
+    /** Settled at his new place (the gaze channels are known there): armed only if no channel is on him. */
+    public void settle() {
+        if (settling) {
+            settling = false;
+            armed = onHim.isEmpty() && (phase == Phase.WAITING || phase == Phase.TICKLED);
+        }
+    }
+
     /** A fixation started: true if it tickles him (armed and waiting). */
     public boolean tickle() {
-        if (phase == Phase.WAITING && armed) {
+        if (phase == Phase.WAITING && armed()) {
             phase = Phase.TICKLED;
             return true;
         }
@@ -133,6 +194,7 @@ public final class CatchCycle {
         require(Phase.CAUGHT);
         phase = Phase.FLYING;
         armed = false;
+        firstAppearanceOver();
     }
 
     /** He has vanished: hidden and disarmed until the next appearance. */
@@ -140,6 +202,14 @@ public final class CatchCycle {
         require(Phase.LEAVING);
         phase = Phase.HIDDEN;
         armed = false;
+        firstAppearanceOver();
+    }
+
+    /** After the first appearance, he moves at least 800 ms before each appearance: the hover is known by then. */
+    private void firstAppearanceOver() {
+        pointerProven = true;
+        pointerParked = false;
+        settling = false;
     }
 
     private void require(Phase expected) {

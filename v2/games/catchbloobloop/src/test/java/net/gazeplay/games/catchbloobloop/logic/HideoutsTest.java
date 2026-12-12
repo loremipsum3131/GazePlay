@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.SplittableRandom;
 
@@ -44,7 +45,8 @@ class HideoutsTest {
             kinds.add(hideout.kind());
             previous = hideout.centre();
         }
-        assertThat(kinds).containsExactlyInAnyOrder(Hideouts.Kind.values());
+        assertThat(kinds).containsExactlyInAnyOrder(java.util.Arrays.stream(Hideouts.Kind.values())
+            .filter(kind -> !kind.behind()).toArray(Hideouts.Kind[]::new));
     }
 
     @Test
@@ -82,5 +84,67 @@ class HideoutsTest {
             assertThat(new Hideouts.Box(spot.x() - 250, spot.y() - 250, 500, 500).intersects(MENU)).isFalse();
             previous = spot;
         }
+    }
+
+    @Test
+    void neverATargetSmallerThanAHundredPixels() {
+        SplittableRandom random = new SplittableRandom(6);
+        // 120 px: an edge would leave 88 px, a corner 102 px: corners only.
+        Set<Hideouts.Kind> kinds = EnumSet.noneOf(Hideouts.Kind.class);
+        for (int i = 0; i < 500; i++) {
+            Hideouts.Hideout hideout = Hideouts.next(random, 1024, 768, 120, MENU, null);
+            assertThat(hideout).isNotNull();
+            assertThat(Math.min(hideout.visible().width(), hideout.visible().height()))
+                .isGreaterThanOrEqualTo(Hideouts.MIN_TARGET);
+            kinds.add(hideout.kind());
+        }
+        assertThat(kinds).allMatch(kind -> kind.outX != 0 && kind.outY != 0);
+        // 110 px and less: no hiding place at all.
+        assertThat(Hideouts.next(random, 1024, 768, 110, MENU, null)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {240, 410, 600})
+    void behindAnElementAtLeastSeventyPercentSeenAndTheTargetNeverUnderAnElement(double side) {
+        for (List<Foreground.Element> elements : List.of(Foreground.DAY, Foreground.NIGHT)) {
+            List<Hideouts.Box> covers = Foreground.layout(elements, WIDTH, HEIGHT);
+            SplittableRandom random = new SplittableRandom(31);
+            Set<Hideouts.Kind> kinds = EnumSet.noneOf(Hideouts.Kind.class);
+            Spots.Spot previous = null;
+            for (int i = 0; i < 1000; i++) {
+                Hideouts.Hideout hideout = Hideouts.next(random, WIDTH, HEIGHT, side, MENU, covers, previous, true);
+                if (hideout == null) {
+                    continue;
+                }
+                assertThat(hideout.kind().behind()).isTrue();
+                Hideouts.Box box = new Hideouts.Box(hideout.centre().x() - side / 2,
+                    hideout.centre().y() - side / 2, side, side);
+                Hideouts.Box visible = hideout.visible();
+                assertThat(SCREEN.contains(box)).as("whole box on screen").isTrue();
+                assertThat(box.contains(visible)).as("the target is a part of his box").isTrue();
+                assertThat(visible.area()).isGreaterThanOrEqualTo(Hideouts.MIN_VISIBLE * side * side - 1e-6);
+                assertThat(Math.min(visible.width(), visible.height())).isGreaterThanOrEqualTo(Hideouts.MIN_TARGET);
+                assertThat(covers).noneMatch(cover -> cover.intersects(visible));
+                assertThat(covers).as("partly behind an element").anyMatch(cover -> cover.intersects(box));
+                assertThat(visible.intersects(MENU)).isFalse();
+                kinds.add(hideout.kind());
+                previous = hideout.centre();
+            }
+            assertThat(kinds).as("%s px", side).isNotEmpty();
+        }
+    }
+
+    @Test
+    void elementsAndEdgesShareTheHidingPlacesAndEdgesKeepClearOfTheElements() {
+        List<Hideouts.Box> covers = Foreground.layout(Foreground.DAY, WIDTH, HEIGHT);
+        SplittableRandom random = new SplittableRandom(17);
+        int behind = 0;
+        for (int i = 0; i < 1000; i++) {
+            Hideouts.Hideout hideout = Hideouts.next(random, WIDTH, HEIGHT, 410, MENU, covers, null);
+            assertThat(hideout).isNotNull();
+            assertThat(covers).noneMatch(cover -> cover.intersects(hideout.visible()));
+            behind += hideout.kind().behind() ? 1 : 0;
+        }
+        assertThat(behind).isBetween(100, 900);
     }
 }
