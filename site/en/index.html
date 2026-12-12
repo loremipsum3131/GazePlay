@@ -51,7 +51,7 @@
           <h1>Your turn to play with your <span class="look">eyes</span>.</h1>
           <p class="lede">GazePlay brings together free, open-source educational games you can play with your eyes. They are designed for children and adults with profound and multiple disabilities.</p>
           <p>GazePlay Rebond continues the GazePlay adventure&nbsp;: the same games, the same settings and the same eye trackers, devices that follow your gaze. The application is lighter and makes it easier to add new games. It builds entirely on the work of the GazePlay team and its contributors.</p>
-          <p class="status"><span class="dot" aria-hidden="true"></span><span><strong>Development continues.</strong> Rebond does not have an official release yet, but it includes all 76 games from GazePlay 1.x, plus its first original game. That makes 77 games in total.</span></p>
+          <p class="status"><span class="dot" aria-hidden="true"></span><span><strong>Development continues.</strong> Rebond does not yet have an official release. It now includes 78 games: all the games from GazePlay 1.x, including “Where is it?”, plus “Catch BlooBloop!”, the first game created for Rebond.</span></p>
           <div class="hero-actions">
             <a class="btn" href="guide.html"><span class="gauge" aria-hidden="true"></span>Explore the step-by-step guide</a>
             <a href="#merci">Who do we have to thank for GazePlay&nbsp;?</a>
@@ -133,7 +133,7 @@
       <img class="char char-mole" src="../img/chars/biboule-mole.webp" width="247" height="240" alt="" aria-hidden="true" loading="lazy" decoding="async">
       <div class="wrap">
         <div class="section-head"><span class="mark" style="--c:var(--green-text)" aria-hidden="true"></span><h2 id="t-games">Ready to play already</h2></div>
-        <p class="intro">Discover Rebond’s 77 games, including “Catch BlooBloop!”, the first game created for Rebond. While you wait for its official release, you can still download and play GazePlay 1.x, the official version available today.</p>
+        <p class="intro">Discover Rebond’s 78 games, including “Catch BlooBloop!”, the first game created for Rebond. In “Where is it?”, the caregiver can use their own images, questions, sounds and pictograms: Rebond automatically uses the same folder as GazePlay 1.x. While you wait for an official release, you can still download and play GazePlay 1.x, the official version available today.</p>
         <div class="game-filters" hidden>
           <div class="filter-group" role="group" aria-label="Filter games by theme">
             <button type="button" class="filter filter-all" data-filter="all" aria-pressed="true"><span class="filter-dot" aria-hidden="true"></span>All games</button>
@@ -217,6 +217,7 @@
         <li class="game" data-categories="selection logic-maths"><img src="../img/games/flowerofnumbers.webp" width="320" height="320" loading="lazy" decoding="async" alt="Preview of the game “The Flower of Numbers”"><span>The Flower of Numbers</span></li>
         <li class="game" data-categories="selection logic-maths"><img src="../img/games/tictactoe.webp" width="320" height="318" loading="lazy" decoding="async" alt="Preview of the game “Tic-tac-toe”"><span>Tic-tac-toe</span></li>
         <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-sound.webp" width="320" height="200" loading="lazy" decoding="async" alt="Preview of the game “What is this sound?”"><span>What is this sound?</span></li>
+        <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-custom.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is it?”"><span>Where is it?</span></li>
         <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-animal.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the animal?”"><span>Where is the animal?</span></li>
         <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-color.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the color?”"><span>Where is the color?</span></li>
         <li class="game" data-categories="selection memorization"><img src="../img/games/whereisit-flag.webp" width="320" height="159" loading="lazy" decoding="async" alt="Preview of the game “Where is the flag?”"><span>Where is the flag?</span></li>
@@ -436,7 +437,7 @@
           </li>
           <li>
             <h4>The bridge to GazePlay 1.x has been removed</h4>
-            <p>All GazePlay 1.x games have been adapted for Rebond. The “Where is it? (custom)” variant, which uses images chosen by the caregiver, is still being adapted and is not yet available. The bridge that launched games not yet adapted in a separate GazePlay 1.x program has therefore been removed. Rebond no longer launches any other program. The Tobii eye tracker is no longer paused to hand over control to another program. Rebond still shares the <code>GazePlay</code> folder with GazePlay 1.x for settings, profiles and statistics.</p>
+            <p>All GazePlay 1.x games have now been adapted for Rebond, including “Where is it?”. The bridge that launched games not yet adapted in a separate GazePlay 1.x program has therefore been removed. Rebond no longer launches any other program, and the Tobii eye tracker is no longer paused to hand over control to another program. Rebond still shares the <code>GazePlay</code> folder with GazePlay 1.x for settings, profiles and statistics. The caregiver’s image folder is opened read-only, so Rebond never writes to it, and network paths, such as Windows shares in the form <code>\\server\share</code>, are rejected.</p>
           </li>
           <li>
             <h4>A readable file for each game session</h4>
