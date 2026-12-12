@@ -100,6 +100,23 @@
 .calibration-screen {
     -fx-background-color: #10131a;
 }
+/* BlooBloop Studio (ADR-0016): opaque over the settings; selected choices framed and ticked, never colour alone. */
+.mascot-studio {
+    -fx-background-color: #10131a;
+}
+.mascot-studio .tile {
+    -fx-min-height: 76;
+    -fx-padding: 6;
+}
+.mascot-studio .tile-label {
+    -fx-font-size: 19px;
+}
+.mascot-studio .color-picker .label {
+    -fx-text-fill: #10131a;
+}
+.mascot-stage {
+    -fx-background-radius: 16;
+}
 .calibration-button {
     -fx-min-height: 64;
 }
