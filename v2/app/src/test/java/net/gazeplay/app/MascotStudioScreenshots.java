@@ -62,6 +62,22 @@ class MascotStudioScreenshots {
             navigator[0] = new Navigator(root, service.settings(), texts,
                 GameCatalog.discover(getClass().getClassLoader()), Optional.empty(), service2, statistics);
             navigator[0].enableSettings(service);
+            navigator[0].useStudioSound(volume -> new MascotStudio.Sound(new net.gazeplay.sdk.Audio() {
+                @Override
+                public void play(String path) {
+                    // Silent screenshots.
+                }
+
+                @Override
+                public void note(int program, int key) {
+                    // Silent screenshots.
+                }
+
+                @Override
+                public void pauseBackgroundMusic() {
+                    // Silent screenshots.
+                }
+            }, () -> { }));
             navigator[0].showSettings();
             root.applyCss();
             root.layout();
@@ -111,6 +127,16 @@ class MascotStudioScreenshots {
             s.mascot().setEmotion(Emotion.ENCOURAGING);
             s.mascot().play(net.gazeplay.sdk.mascot.MascotAnimation.WAVE);
         }, 450);
+        shot(out, "08-salutation-bonjour-alex", studio, s -> {
+            s.showSection(MascotStudio.Section.COLOURS);
+            s.view().lookup("#mascot-initial-palette").fireEvent(press());
+            s.showSection(MascotStudio.Section.DISPLAY);
+            s.view().lookup("#mascot-size-smaller").fireEvent(press());
+            s.mascot().setEmotion(Emotion.HAPPY);
+            s.showSection(MascotStudio.Section.GREETING);
+            ((javafx.scene.control.TextField) s.view().lookup("#mascot-greet-name")).setText("Alex");
+            s.greet();
+        }, 420);
         FxToolkit.run(() -> {
             navigator[0].close();
             gaze.close();

@@ -44,6 +44,31 @@ class MascotSettingsTest {
             .isEqualTo(new MascotPreferences(false, "#19BBD0", MascotPreferences.MAX_SIZE, true, true, true));
     }
 
+    @Test
+    void theGreetingIsOffByDefaultAndItsNameIsReadBackButNeverAControlCharacter() throws IOException {
+        assertThat(MascotPreferences.DEFAULT.greeting()).isFalse();
+        assertThat(MascotPreferences.DEFAULT.greetingName()).isEmpty();
+        Properties p = new Properties();
+        p.setProperty(SettingKeys.MASCOT_GREETING, "true");
+        p.setProperty(SettingKeys.MASCOT_GREETING_NAME, "  Zoé ");
+        MascotPreferences read = MascotSettings.read(p);
+        assertThat(read.greeting()).isTrue();
+        assertThat(read.greetingName()).isEqualTo("Zoé");
+        assertThat(read.nameToGreet("Léo")).isEqualTo("Zoé");
+        assertThat(read.withGreetingName("").nameToGreet("Léo")).as("USER_NAME by default").isEqualTo("Léo");
+        assertThat(read.withGreetingName("").nameToGreet("")).isEmpty();
+        p.setProperty(SettingKeys.MASCOT_GREETING_NAME, "Zo\u0007é");
+        assertThat(MascotSettings.read(p).greetingName()).isEmpty();
+
+        Profile alex = Profiles.named(home, "Alex").orElseThrow();
+        Files.createDirectories(alex.directory());
+        ProfileSettings profile = ProfileSettings.load(alex, Locale.FRENCH);
+        MascotPreferences chosen = MascotPreferences.DEFAULT.withGreeting(true).withGreetingName("Alex");
+        profile.apply(MascotSettings.keys(chosen));
+        profile.save(MascotSettings.keys(chosen));
+        assertThat(ProfileSettings.load(alex, Locale.FRENCH).settings().game().mascot()).isEqualTo(chosen);
+    }
+
     /** Written by the studio in the profile's file, read back after a restart; v1 keys untouched, backup made. */
     @Test
     void preferencesSurviveARestartAndKeepTheV1Keys() throws IOException {

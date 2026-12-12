@@ -33,6 +33,12 @@ Clés **v2 uniquement** du `GazePlay.properties` du profil, ignorées et conserv
 | `MASCOT_HALO` | `true` / `false` | `false` | défaut |
 | `MASCOT_HIGH_CONTRAST` | `true` / `false` | `false` | défaut |
 | `MASCOT_REDUCED_MOTION` | `true` / `false` | `false` | défaut |
+| `MASCOT_GREETING` | `true` / `false` : BlooBloop salue l'enfant au début des jeux qui l'affichent | `false` (aucun son non choisi) | défaut |
+| `MASCOT_GREETING_NAME` | prénom salué, 40 caractères au plus, sans caractère de contrôle ; vide : `USER_NAME` du profil, sinon « Bonjour ! » | vide | vide |
+
+### Salutation (ajout du 2026-12-12, validé par l'utilisateur)
+
+`MascotView.say(texte, audio, fini)` : bulle de parole (texte quasi noir sur blanc chaud, contraste ≈ 17:1, 24 px à la taille par défaut, au-dessus de BlooBloop s'il y a la place, sinon à côté, jamais sur le visage ; transparente à la souris, jamais cible) et **babil MIDI** : une note par syllabe (`MascotSpeech` : groupes de voyelles fr/en, `e` muet final), boîte à musique (programme GM 10), pentatonique de do5, montée puis descente par degrés, ≈ 7 syllabes/s, bouche qui s'ouvre en rythme sans changer d'émotion ; bulle retirée 1,8 s après la dernière syllabe, puis `fini`. Pas de synthèse vocale ni de voix enregistrée. Mouvement réduit : bulle et notes, bouche immobile ; volume des effets 0 : bulle seule ; une autre parole, une nouvelle émotion, `stopSpeaking()` ou `dispose()` l'interrompent proprement. `MascotView.greet(ctx, fini)` : « Bonjour Alex ! » (`mascot.greeting`, `mascot.greeting.noName`) si `MASCOT_GREETING`. Le prénom est une donnée personnelle : dans le fichier du profil seulement, jamais journalisé. Le Studio (onglet « Salutation ») joue les notes avec le synthétiseur MIDI des jeux (`MidiAudio`, libéré à sa fermeture).
 
 ## Conséquences
 

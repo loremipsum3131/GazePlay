@@ -51,6 +51,8 @@ class MascotStudioTest {
     private SettingsService service;
     private Navigator navigator;
     private final FakeTracker tracker = new FakeTracker();
+    private final java.util.List<Integer> notes = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.concurrent.atomic.AtomicInteger closedSounds = new java.util.concurrent.atomic.AtomicInteger();
 
     @BeforeEach
     void profileWithAShortFixation() throws Exception {
@@ -77,6 +79,23 @@ class MascotStudioTest {
             gaze.start();
             navigator = new Navigator(root, service.settings(), texts, catalog, Optional.empty(), gaze, statistics);
             navigator.enableSettings(service);
+            // Never the real synthesizer in tests: the notes are recorded.
+            navigator.useStudioSound(volume -> new MascotStudio.Sound(new net.gazeplay.sdk.Audio() {
+                @Override
+                public void play(String path) {
+                    // Not used.
+                }
+
+                @Override
+                public void note(int program, int key) {
+                    notes.add(key);
+                }
+
+                @Override
+                public void pauseBackgroundMusic() {
+                    // Not used.
+                }
+            }, closedSounds::incrementAndGet));
             navigator.showSettings();
             root.applyCss();
             root.layout();
@@ -203,6 +222,39 @@ class MascotStudioTest {
     }
 
     /** The label of a tile; JavaFX thread (used in the conditions of {@link #fixate}). */
+    @Test
+    void theGreetingIsTriedSavedWithItsNameAndItsNotesAreReleased() throws Exception {
+        MascotStudio studio = open();
+        fixate(studio, "mascot-section-GREETING", () -> root.lookup("#mascot-greet") != null);
+        fixate(studio, "mascot-greet", () -> studio.mascot().isSpeaking());
+        assertThat(FxToolkit.call(() -> bubbleText(studio))).as("no USER_NAME in this profile").isEqualTo("Bonjour !");
+        waitFor("the notes", () -> notes.size() == 2);
+        FxToolkit.run(() -> ((javafx.scene.control.TextField) root.lookup("#mascot-greet-name")).setText("Alex"));
+        FxToolkit.run(studio::greet);
+        assertThat(FxToolkit.call(() -> bubbleText(studio))).isEqualTo("Bonjour Alex !");
+        waitFor("the notes of the second greeting", () -> notes.size() == 2 + 5);
+        fixate(studio, "mascot-greet-at-start", () -> studio.preferences().greeting());
+        fixate(studio, "mascot-save", () -> !((javafx.scene.control.Label) root.lookup("#mascot-studio-saved"))
+            .getText().isEmpty());
+        Path file = Profiles.defaultProfile(temp).settingsFile();
+        waitFor("the profile written", () -> {
+            try {
+                return Files.readString(file).contains("MASCOT_GREETING_NAME=Alex");
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        });
+        assertThat(Files.readString(file)).contains("MASCOT_GREETING=true");
+        FxToolkit.run(navigator::leaveGame);
+        assertThat(closedSounds.get()).as("the notes released with the studio").isEqualTo(1);
+        assertThat(FxToolkit.call(studio::registeredCount)).isZero();
+        assertThat(FxToolkit.call(() -> studio.mascot().activeAnimationCount())).isZero();
+    }
+
+    private static String bubbleText(MascotStudio studio) {
+        return ((javafx.scene.control.Label) studio.mascot().lookup(".mascot-bubble-text")).getText();
+    }
+
     private String label(String selector) {
         Node tile = root.lookup(selector);
         return tile.lookupAll(".tile-label").stream().map(n -> ((javafx.scene.control.Label) n).getText())

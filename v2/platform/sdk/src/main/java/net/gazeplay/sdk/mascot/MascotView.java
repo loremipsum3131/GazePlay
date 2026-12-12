@@ -76,6 +76,12 @@ public final class MascotView extends Region {
 
     /** Default side of the box, in pixels. */
     public static final double DEFAULT_SIZE = 200;
+    /** Speech bubble: near-black text on a warm white (contrast about 17:1, WCAG AAA), dark border. */
+    static final String BUBBLE_FILL = "#FFFDF5";
+    static final String BUBBLE_TEXT = "#1A1A1A";
+    static final String BUBBLE_LINE = "#302018";
+    /** Font size of the bubble at {@link #DEFAULT_SIZE}; it follows the size, within 20..40 px. */
+    public static final double BUBBLE_FONT_SIZE = 24;
     /** Duration of the cross-fade between two emotions. */
     public static final int EMOTION_FADE_MILLIS = 300;
     /** Outline scale of the high-contrast mode. */
@@ -134,6 +140,15 @@ public final class MascotView extends Region {
     private final Rectangle gazeArea = new Rectangle(0, 0, VIEW, VIEW);
     private final Rectangle peekClip = new Rectangle(-VIEW, -VIEW, 3 * VIEW, VIEW + 242);
     private final List<Shape> rigShapes = new ArrayList<>();
+    /** Mouth of the babble ({@link #say}): the round open mouth, shown in turn with the mouth of the emotion. */
+    private final Group talkMouth = new Group();
+    private final javafx.scene.control.Label bubbleText = new javafx.scene.control.Label();
+    private final javafx.scene.layout.StackPane bubble = new javafx.scene.layout.StackPane(bubbleText);
+    private final javafx.scene.shape.Polygon bubbleTail = new javafx.scene.shape.Polygon();
+    /** The speech bubble and its tail: decorative, outside the box, never a target. */
+    private final Group speechBubble = new Group(bubbleTail, bubble);
+    private final Timeline speech = new Timeline();
+    private Runnable speechThen;
     /**
      * Static halo: a blurred silhouette (feet and body) behind the figure, rendered once and
      * cached as a bitmap that follows the hops of the body (an effect on the animated figure itself would be
@@ -227,6 +242,24 @@ public final class MascotView extends Region {
         gazeArea.setFill(Color.TRANSPARENT);
         gazeArea.getStyleClass().add("mascot-gaze-area");
         getChildren().add(rig);
+        talkMouth.getChildren().addAll(shapes(MascotLibrary.model(Emotion.SURPRISED).mouth(), rigShapes));
+        talkMouth.setVisible(false);
+        mouth.getChildren().add(talkMouth);
+        bubble.setStyle("-fx-background-color: " + BUBBLE_FILL + "; -fx-background-radius: 18; -fx-border-color: "
+            + BUBBLE_LINE + "; -fx-border-width: 3; -fx-border-radius: 18; -fx-padding: 10 18 10 18;");
+        bubble.getStyleClass().add("mascot-bubble");
+        bubbleText.setWrapText(true);
+        bubbleText.getStyleClass().add("mascot-bubble-text");
+        bubbleTail.setFill(Color.web(BUBBLE_FILL));
+        bubbleTail.setStroke(Color.web(BUBBLE_LINE));
+        bubbleTail.setStrokeWidth(3);
+        bubbleTail.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        speechBubble.setManaged(false);
+        speechBubble.setVisible(false);
+        speechBubble.setMouseTransparent(true);
+        speechBubble.setId("mascot-speech-bubble");
+        getChildren().add(speechBubble);
+        speech.setOnFinished(event -> stopSpeech(true));
         getStyleClass().add("mascot");
         setMinSize(USE_PREF_SIZE, USE_PREF_SIZE);
         setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
@@ -426,6 +459,7 @@ public final class MascotView extends Region {
         if (disposed || value == face.model.emotion()) {
             return;
         }
+        stopSpeech(true);
         finishFade();
         Face next = new Face(MascotLibrary.model(value));
         next.attach();
@@ -560,6 +594,156 @@ public final class MascotView extends Region {
             setInteractive(false);
             lookAtCentre();
         };
+    }
+
+    // ----------------------------------------------------------------------------------------------- speech
+
+    /**
+     * BlooBloop says {@code text}: a speech bubble above it, or beside it when there is no room above (never over its
+     * eyes), and for each syllable a soft high note on {@code audio} ({@link MascotSpeech}: no voice, a musical babble
+     * rising then falling, about 7 syllables per second) while its mouth opens in rhythm (the emotion does not
+     * change). The bubble stays {@value MascotSpeech#READING_MILLIS} ms after the last syllable to be read, then
+     * {@code then} runs.
+     * <p>
+     * {@code audio} null: the bubble only (pass null when the effects volume is 0). Reduced motion: bubble and notes,
+     * the mouth stays still. Another {@code say}, a new emotion or {@link #stopSpeaking()} ends it at once (its
+     * {@code then} runs); {@link #dispose()} too (without {@code then}). The bubble is decorative: transparent to the
+     * mouse, never a gaze target.
+     */
+    public void say(String text, net.gazeplay.sdk.Audio audio, Runnable then) {
+        Objects.requireNonNull(text, "text");
+        if (disposed) {
+            return;
+        }
+        stopSpeech(true);
+        bubbleText.setText(text);
+        speechBubble.setVisible(true);
+        placeBubble();
+        int[] keys = MascotSpeech.melody(MascotSpeech.syllables(text));
+        List<KeyFrame> frames = new ArrayList<>();
+        for (int i = 0; i < keys.length; i++) {
+            int key = keys[i];
+            double start = (double) i * MascotSpeech.SYLLABLE_MILLIS;
+            frames.add(new KeyFrame(Duration.millis(start), event -> {
+                if (audio != null) {
+                    audio.note(MascotSpeech.PROGRAM, key);
+                }
+                openMouth(true);
+            }));
+            frames.add(new KeyFrame(Duration.millis(start + MascotSpeech.SYLLABLE_MILLIS * 0.55),
+                event -> openMouth(false)));
+        }
+        frames.add(new KeyFrame(Duration.millis((double) keys.length * MascotSpeech.SYLLABLE_MILLIS
+            + MascotSpeech.READING_MILLIS)));
+        speech.getKeyFrames().setAll(frames);
+        speechThen = then;
+        speech.playFromStart();
+    }
+
+    /**
+     * Greets the player at the start of a game when the profile asked for it ({@link MascotPreferences#greeting()}):
+     * "Hello Alex!" with the {@code MASCOT_GREETING_NAME} of the profile, else its {@code USER_NAME}, else
+     * "Hello!" ({@code mascot.greeting} texts in the player's language). Silent at effects volume 0. Otherwise (or for
+     * a companion turned off by the profile) {@code then} runs at once.
+     *
+     * @return whether BlooBloop greets
+     */
+    public boolean greet(GameContext ctx, Runnable then) {
+        MascotPreferences preferences = ctx.settings().mascot();
+        if (disposed || turnedOff || !preferences.greeting()) {
+            if (then != null) {
+                then.run();
+            }
+            return false;
+        }
+        String name = preferences.nameToGreet(ctx.settings().userName());
+        say(greeting(ctx.translations(), name), ctx.settings().effectsVolume() > 0 ? ctx.audio() : null, then);
+        return true;
+    }
+
+    /** "Hello {name}!", or "Hello!" without a name, in the language of {@code texts}. */
+    public static String greeting(net.gazeplay.sdk.Translations texts, String name) {
+        return name == null || name.isBlank() ? texts.text("mascot.greeting.noName")
+            : texts.text("mascot.greeting", name.strip());
+    }
+
+    /** Ends what BlooBloop says: bubble removed, mouth of the emotion back, its {@code then} runs. */
+    public void stopSpeaking() {
+        stopSpeech(true);
+    }
+
+    /** Whether the speech bubble is shown. */
+    public boolean isSpeaking() {
+        return speechBubble.isVisible();
+    }
+
+    /** The speech bubble (tests, screenshots). */
+    Node speechBubble() {
+        return speechBubble;
+    }
+
+    /** Whether the babble's open mouth is shown (tests). */
+    boolean mouthOpen() {
+        return talkMouth.isVisible();
+    }
+
+    private void stopSpeech(boolean runThen) {
+        boolean speaking = speechBubble.isVisible() || speech.getStatus() != Animation.Status.STOPPED;
+        speech.stop();
+        openMouth(false);
+        speechBubble.setVisible(false);
+        Runnable after = speechThen;
+        speechThen = null;
+        if (speaking && runThen && after != null) {
+            after.run();
+        }
+    }
+
+    private void openMouth(boolean open) {
+        boolean shown = open && !reducedMotion.get() && !disposed;
+        talkMouth.setVisible(shown);
+        face.mouthGroup.setVisible(!shown);
+    }
+
+    /**
+     * Above the mascot when its parent has room there, else beside it at mouth height (right, else left): never over
+     * the face. The tail points towards the mouth.
+     */
+    private void placeBubble() {
+        double side = Math.max(1, size.get());
+        double font = Math.clamp(BUBBLE_FONT_SIZE * side / DEFAULT_SIZE, 20, 40);
+        bubbleText.setStyle("-fx-text-fill: " + BUBBLE_TEXT + "; -fx-font-size: " + font + "px;");
+        bubble.setMaxWidth(Math.max(260, 1.6 * side));
+        bubble.applyCss();
+        bubble.autosize();
+        double width = bubble.getWidth();
+        double height = bubble.getHeight();
+        double gap = 18;
+        double mouthX = side / 2;
+        double mouthY = side * 0.7;
+        javafx.geometry.Bounds box = localToParent(new javafx.geometry.BoundingBox(0, 0, side, side));
+        double roomAbove = Double.MAX_VALUE;
+        double roomRight = Double.MAX_VALUE;
+        if (getParent() instanceof Region region) {
+            roomAbove = box.getMinY();
+            roomRight = region.getWidth() - box.getMaxX();
+        }
+        double x;
+        double y;
+        if (roomAbove >= height + gap) {
+            x = mouthX - width / 2;
+            y = -height - gap;
+            bubbleTail.getPoints().setAll(mouthX - 14, y + height - 2, mouthX + 14, y + height - 2, mouthX, -2.0);
+        } else if (roomRight >= width + gap) {
+            x = side + gap;
+            y = mouthY - height / 2;
+            bubbleTail.getPoints().setAll(x + 2, mouthY - 12, x + 2, mouthY + 12, side * 0.86, mouthY);
+        } else {
+            x = -width - gap;
+            y = mouthY - height / 2;
+            bubbleTail.getPoints().setAll(x + width - 2, mouthY - 12, x + width - 2, mouthY + 12, side * 0.14, mouthY);
+        }
+        bubble.relocate(x, y);
     }
 
     // ----------------------------------------------------------------------------------------------- animations
@@ -748,6 +932,10 @@ public final class MascotView extends Region {
         breathChannel.cancel();
         fade.stop();
         fade.setOnFinished(null);
+        speechThen = null;
+        speech.stop();
+        speech.setOnFinished(null);
+        speechBubble.setVisible(false);
         blinkPause.stop();
         blinkPause.setOnFinished(null);
         pupilMotor.stop();
@@ -793,6 +981,7 @@ public final class MascotView extends Region {
         count += fade.getStatus() == Animation.Status.STOPPED ? 0 : 1;
         count += blinkPause.getStatus() == Animation.Status.STOPPED ? 0 : 1;
         count += motorRunning ? 1 : 0;
+        count += speech.getStatus() == Animation.Status.STOPPED ? 0 : 1;
         return count;
     }
 
@@ -832,6 +1021,7 @@ public final class MascotView extends Region {
 
     private void onReducedMotion() {
         if (reducedMotion.get()) {
+            openMouth(false);
             stopAnimations();
             finishFade();
         }
