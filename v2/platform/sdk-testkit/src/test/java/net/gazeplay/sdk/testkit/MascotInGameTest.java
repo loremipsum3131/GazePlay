@@ -13,6 +13,7 @@ import net.gazeplay.sdk.Settings;
 import net.gazeplay.sdk.mascot.Emotion;
 import net.gazeplay.sdk.mascot.MascotAnimation;
 import net.gazeplay.sdk.mascot.MascotPreferences;
+import net.gazeplay.sdk.mascot.MascotRole;
 import net.gazeplay.sdk.mascot.MascotView;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,20 @@ class MascotInGameTest {
         }
     }
 
+    /** BlooBloop IS the target: kept for a profile that turned the mascot off. */
+    @GazePlayGame(id = "catch", category = GameCategory.SELECTION)
+    public static final class CatchGame implements Game<NoVariant> {
+        @Override
+        public void start(GameContext context, NoVariant variant) {
+            context.stats().addGoalsToReach(1);
+            MascotView mascot = MascotView.forGame(context, 300, MascotRole.GAME_TARGET);
+            mascot.relocate(250, 250);
+            mascot.bindGaze(context.gaze(), DwellSpec.of(context.settings().fixationLength()),
+                () -> context.stats().goalReached());
+            context.root().getChildren().add(mascot);
+        }
+    }
+
     /** The registrations an interactive mascot should take: one {@code onGaze}, one {@code onDwell}. */
     @GazePlayGame(id = "reference", category = GameCategory.SELECTION)
     public static final class ReferenceGame implements Game<NoVariant> {
@@ -139,6 +154,26 @@ class MascotInGameTest {
         try (GameHarness harness = GameHarness.launch(DecoratedGame.class, NoVariant.DEFAULT, without)) {
             assertThat(mascot(harness, MascotView::isVisible)).isFalse();
             assertThat(mascot(harness, MascotView::getSize)).isEqualTo(450);
+        }
+    }
+
+    @Test
+    void aProfileWithoutMascotRegistersNothingForACompanionButKeepsAGameTarget() {
+        Settings without = new Settings(FIXATION, 1, 0, 0, false, BackgroundStyle.DARK, 100, Locale.ENGLISH, true,
+            Settings.DEFAULT_PROGRESS_BAR_COLOR, 100, Settings.DEFAULT_QUESTION_LENGTH, true, "",
+            MascotPreferences.DEFAULT.withEnabled(false));
+        try (GameHarness harness = GameHarness.launch(InteractiveGame.class, NoVariant.DEFAULT, without)) {
+            assertThat(harness.gazeRegistrations()).as("hidden companion: no target").isZero();
+        }
+        int reference;
+        try (GameHarness harness = GameHarness.launch(ReferenceGame.class, NoVariant.DEFAULT, SETTINGS)) {
+            reference = harness.gazeRegistrations();
+        }
+        try (GameHarness harness = GameHarness.launch(CatchGame.class, NoVariant.DEFAULT, without)) {
+            assertThat(harness.gazeRegistrations()).isEqualTo(reference);
+            assertThat(mascot(harness, MascotView::isVisible)).isTrue();
+            harness.fixate(node -> node.getStyleClass().contains("mascot-gaze-area"), Duration.ofMillis(900));
+            assertThat(harness.goalsReached()).isEqualTo(1);
         }
     }
 }

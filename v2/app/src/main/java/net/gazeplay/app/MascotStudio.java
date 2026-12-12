@@ -37,6 +37,7 @@ import net.gazeplay.sdk.mascot.MascotContrast;
 import net.gazeplay.sdk.mascot.MascotPalette;
 import net.gazeplay.sdk.mascot.MascotPreferences;
 import net.gazeplay.sdk.mascot.MascotPreset;
+import net.gazeplay.sdk.mascot.MascotRole;
 import net.gazeplay.sdk.mascot.MascotView;
 
 import java.time.Duration;
@@ -162,10 +163,8 @@ final class MascotStudio {
         view.setId("mascot-studio");
         view.getStyleClass().add("mascot-studio");
         mascot.setId("mascot-studio-mascot");
-        mascot.apply(preferences, BASE_SIZE);
         // Always shown here, even when the profile turns it off in the games (the status line says so).
-        mascot.setVisible(true);
-        mascot.setManaged(true);
+        mascot.apply(preferences, BASE_SIZE, MascotRole.GAME_TARGET);
         mascot.setEmotion(Emotion.HAPPY);
         scope.add(mascot::dispose);
 
@@ -536,10 +535,9 @@ final class MascotStudio {
 
     private void unbindMascotGaze() {
         if (mascotGaze != null) {
+            // Makes the mascot decorative again, eyes at rest.
             mascotGaze.close();
             mascotGaze = null;
-            mascot.setInteractive(false);
-            mascot.lookAtCentre();
         }
     }
 

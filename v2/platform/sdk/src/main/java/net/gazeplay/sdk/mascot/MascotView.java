@@ -112,6 +112,11 @@ public final class MascotView extends Region {
     private final Scale rigScale = new Scale(1, 1, 0, 0);
     private final Group rig = new Group();
     private final Group figure = new Group();
+    /**
+     * Holds the figure, never the gaze area: the clip of {@link MascotAnimation#PEEK} is set here, so that it never
+     * cuts the gaze area of an interactive mascot (a gaze on its bottom band would leave it).
+     */
+    private final Group clipped = new Group();
     private final Translate shift = new Translate();
     private final Scale squash = new Scale(1, 1, FACE_X, GROUND_Y);
     private final Scale breath = new Scale(1, 1, FACE_X, GROUND_Y);
@@ -160,6 +165,8 @@ public final class MascotView extends Region {
     private final InvalidationListener sizeListener = observable -> applySize();
     private final InvalidationListener motionListener = observable -> onReducedMotion();
     private boolean disposed;
+    /** Turned off by the profile ({@code MASCOT_ENABLED=false}) as a companion: never a gaze target. */
+    private boolean turnedOff;
 
     /** A neutral mascot of {@link #DEFAULT_SIZE} with the kit palette (Mango). */
     public MascotView() {
@@ -176,7 +183,7 @@ public final class MascotView extends Region {
             shift.setY(0);
             squash.setX(1);
             squash.setY(1);
-            rig.setClip(null);
+            clipped.setClip(null);
         });
         armsChannel = new Channel(() -> {
             armLeftTurn.setAngle(0);
@@ -212,7 +219,11 @@ public final class MascotView extends Region {
         figure.getTransforms().addAll(shift, squash, breath);
         figure.getChildren().addAll(haloGroup, feet, armLeft, armRight, body, eyeLeft, eyeRight, brows, mouth);
         rig.getTransforms().add(rigScale);
-        rig.getChildren().add(figure);
+        // Only the gaze area takes the pointer: the hair goes past the box during a hop and must never hide a
+        // target next to the mascot.
+        figure.setMouseTransparent(true);
+        clipped.getChildren().add(figure);
+        rig.getChildren().add(clipped);
         gazeArea.setFill(Color.TRANSPARENT);
         gazeArea.getStyleClass().add("mascot-gaze-area");
         getChildren().add(rig);
@@ -240,31 +251,65 @@ public final class MascotView extends Region {
     }
 
     /**
-     * A mascot for a game, with the preferences of the player's profile ({@code ctx.settings().mascot()}): colour,
-     * halo, outline, reduced motion, and a size of {@code baseSize} pixels times the size preference. Hidden (and
-     * not managed) when the profile turned the mascot off. Disposed when the game ends.
+     * A {@link MascotRole#COMPANION} for a game, with the preferences of the player's profile
+     * ({@code ctx.settings().mascot()}): colour, halo, outline, reduced motion, and a size of {@code baseSize} pixels
+     * times the size preference. Hidden (and not managed) when the profile turned the mascot off; {@link #bindGaze}
+     * then registers nothing. Disposed when the game ends.
      */
     public static MascotView forGame(GameContext ctx, double baseSize) {
+        return forGame(ctx, baseSize, MascotRole.COMPANION);
+    }
+
+    /**
+     * A mascot for a game in {@code role}. {@link MascotRole#GAME_TARGET}: BlooBloop is the gameplay itself (the
+     * player must look at it), so it is shown even when the profile turned the mascot off ({@code MASCOT_ENABLED}),
+     * with the other preferences of the profile. Disposed when the game ends.
+     */
+    public static MascotView forGame(GameContext ctx, double baseSize, MascotRole role) {
         MascotView view = new MascotView();
-        view.apply(ctx.settings().mascot(), baseSize);
+        view.apply(ctx.settings().mascot(), baseSize, role);
         ctx.scope().onClose(view::dispose);
         return view;
     }
 
-    /** Applies the preferences of a profile; the size is {@code baseSize} times {@link MascotPreferences#sizePercent()}. */
+    /**
+     * Applies the preferences of a profile to a {@link MascotRole#COMPANION}; the size is {@code baseSize} times
+     * {@link MascotPreferences#sizePercent()}. Never during a fixation on an interactive mascot: a new size moves
+     * the edges of its gaze area.
+     */
     public void apply(MascotPreferences preferences, double baseSize) {
+        apply(preferences, baseSize, MascotRole.COMPANION);
+    }
+
+    /**
+     * Applies the preferences of a profile for {@code role}: a companion turned off by the profile is hidden, not
+     * managed, and {@link #bindGaze} registers nothing for it; a game target is always shown. Never during a
+     * fixation on an interactive mascot.
+     */
+    public void apply(MascotPreferences preferences, double baseSize, MascotRole role) {
+        Objects.requireNonNull(role, "role");
         setPalette(preferences.palette());
         setSize(baseSize * preferences.sizePercent() / 100.0);
         setHalo(preferences.halo());
         setHighContrast(preferences.highContrast());
         setReducedMotion(preferences.reducedMotion());
-        setVisible(preferences.enabled());
-        setManaged(preferences.enabled());
+        boolean shown = preferences.enabled() || role == MascotRole.GAME_TARGET;
+        turnedOff = !shown;
+        setVisible(shown);
+        setManaged(shown);
+    }
+
+    /** Whether the profile turned this companion off ({@link #apply}): it is hidden and never a gaze target. */
+    public boolean isTurnedOff() {
+        return turnedOff;
     }
 
     // ----------------------------------------------------------------------------------------------- properties
 
-    /** Side of the square box, in pixels. */
+    /**
+     * Side of the square box, in pixels. Never change it (nor {@link #apply}) during a fixation on an interactive
+     * mascot: the edges of its gaze area would move under the gaze.
+     */
     public DoubleProperty sizeProperty() {
         return size;
     }
@@ -477,25 +522,43 @@ public final class MascotView extends Region {
     }
 
     /**
-     * Makes the mascot interactive and registers its fixed gaze area: hovering (gaze or pointer) makes the pupils
-     * look at the point, leaving brings them back; a complete fixation of {@code spec} runs {@code onActivate}. The
-     * mascot is never moved while the fixation goes on (only its pupils do). Closing the returned registration
-     * removes both (in a game, they are also removed when it ends).
+     * Makes the mascot interactive and registers its fixed gaze area (one {@code onGaze}, one {@code onDwell}):
+     * hovering (gaze or pointer) makes the pupils look at the point, leaving brings them back; a complete fixation
+     * of {@code spec} runs {@code onActivate}. The gaze area is never moved nor cut by an animation ({@code PEEK}
+     * included), and only it takes the pointer. Do not resize the mascot during a fixation.
+     * <p>
+     * Closing the returned registration removes both and makes the mascot decorative again (transparent to the
+     * mouse, eyes back to rest); in a game, the registrations are also removed when it ends.
+     * <p>
+     * A companion turned off by the profile ({@link #isTurnedOff()}, {@code MASCOT_ENABLED=false}) registers
+     * nothing: hidden, it must not be a target (the eye tracker would see it, the mouse would not). A game whose
+     * target IS the mascot creates it with {@link #forGame(GameContext, double, MascotRole)} and
+     * {@link MascotRole#GAME_TARGET}, or offers another target.
      */
     public GazeRegistration bindGaze(GazeInteractions gaze, DwellSpec spec, Runnable onActivate) {
         Objects.requireNonNull(onActivate, "onActivate");
+        if (disposed || turnedOff) {
+            return () -> { };
+        }
         setInteractive(true);
         GazeRegistration hover = gaze.onGaze(gazeArea, (type, x, y) -> {
             if (type == GazeEventType.EXITED) {
                 lookAtCentre();
             } else {
-                lookAtLocal(figure.parentToLocal(x, y));
+                lookAtLocal(figure.sceneToLocal(gazeArea.localToScene(x, y)));
             }
         });
         DwellRegistration dwell = gaze.onDwell(gazeArea, spec, onActivate);
+        boolean[] closed = {false};
         return () -> {
+            if (closed[0]) {
+                return;
+            }
+            closed[0] = true;
             hover.close();
             dwell.close();
+            setInteractive(false);
+            lookAtCentre();
         };
     }
 
@@ -564,7 +627,7 @@ public final class MascotView extends Region {
                 bodyChannel.play(then, 1, false,
                     at(0, shift.yProperty(), 170, Interpolator.LINEAR),
                     at(700, shift.yProperty(), 0, Interpolator.EASE_OUT));
-                rig.setClip(peekClip);
+                clipped.setClip(peekClip);
             }
             case WAVE -> armsChannel.play(then, 1, false,
                 at(0, armRightTurn.angleProperty(), 0, Interpolator.LINEAR),
@@ -703,7 +766,8 @@ public final class MascotView extends Region {
         rigShapes.forEach(MascotView::unbind);
         rigShapes.clear();
         haloGroup.getChildren().clear();
-        rig.setClip(null);
+        clipped.setClip(null);
+        clipped.getChildren().clear();
         rig.getChildren().clear();
         getChildren().clear();
     }
@@ -736,7 +800,7 @@ public final class MascotView extends Region {
     boolean atRest() {
         return shift.getX() == 0 && shift.getY() == 0 && squash.getX() == 1 && squash.getY() == 1
             && breath.getX() == 1 && breath.getY() == 1 && armLeftTurn.getAngle() == 0 && armRightTurn.getAngle() == 0
-            && lidLeft.getY() == 1 && lidRight.getY() == 1 && rig.getClip() == null;
+            && lidLeft.getY() == 1 && lidRight.getY() == 1 && clipped.getClip() == null;
     }
 
     /** Turn of the right arm, in degrees (tests). */
