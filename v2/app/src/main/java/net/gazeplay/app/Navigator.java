@@ -89,6 +89,8 @@ final class Navigator {
     private final StatsService statistics;
     /** Decoded once per run, at tile size: the menu is shown again after every game. */
     private final Map<String, Image> thumbnails = new HashMap<>();
+    /** The GazePlay logo of the home screen, decoded once per run. */
+    private Image logo;
     /** Runs the 1.x games (empty without a 1.x distribution). */
     private final Optional<LegacyRunner> legacyRunner;
     private final HomeConfirmation homeConfirmation = new HomeConfirmation();
@@ -178,11 +180,12 @@ final class Navigator {
                 continue;
             }
             FlowPane tiles = new FlowPane(16, 16);
+            tiles.getStyleClass().addAll("menu-games", "category-" + category.name());
             for (MenuEntry entry : inCategory) {
                 tiles.getChildren().add(tile(entry.name(), entry.thumbnail().get(), entry.action(), true));
             }
             Label header = new Label(texts.text("category." + category.name()));
-            header.getStyleClass().add("category-title");
+            header.getStyleClass().addAll("category-title", "category-" + category.name());
             categories.getChildren().addAll(header, tiles);
         }
         if (settings.sing().enabled()) {
@@ -191,8 +194,10 @@ final class Navigator {
                 this::showSongs, true, DwellSpec.button(settings.game().fixationLength()), TILE_WIDTH);
             sing.setId("menu-sing");
             Label header = new Label(texts.text("menu.sing.category"));
-            header.getStyleClass().add("category-title");
-            categories.getChildren().addAll(0, List.of(header, new FlowPane(16, 16, sing)));
+            header.getStyleClass().addAll("category-title", "category-SING");
+            FlowPane singTiles = new FlowPane(16, 16, sing);
+            singTiles.getStyleClass().addAll("menu-games", "category-SING");
+            categories.getChildren().addAll(0, List.of(header, singTiles));
         }
         if (entries.isEmpty()) {
             // Every game hidden by the settings (HIDDEN_GAMES), or none installed.
@@ -214,8 +219,8 @@ final class Navigator {
         statisticsTile.setId("menu-statistics");
         javafx.scene.layout.Region spacer = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
-        javafx.scene.layout.HBox heading = new javafx.scene.layout.HBox(16, new VBox(4, title, hint), spacer,
-            statisticsTile);
+        javafx.scene.layout.HBox heading = new javafx.scene.layout.HBox(16,
+            new VBox(2, HomeDecor.brand(logo()), title, hint), spacer, statisticsTile);
         if (settingsService != null) {
             Node open = caregiverTile(texts.text("settings.open"), this::showSettings);
             open.getStyleClass().add("settings-button");
@@ -229,11 +234,33 @@ final class Navigator {
         quitTile.getStyleClass().add("quit-button");
         heading.getChildren().add(quitTile);
         heading.setAlignment(Pos.CENTER_LEFT);
-        VBox top = new VBox(4, heading, scrollBar(scroll, -1));
-        top.setPadding(new Insets(24, 24, 0, 24));
-        BorderPane menu = new BorderPane(scroll, top, null, scrollBar(scroll, +1), null);
+        heading.setPadding(new Insets(16, 24, 16, 24));
+        // The dark header of the site: confetti behind the logo and the caregiver buttons, then the stripe.
+        StackPane band = new StackPane();
+        band.getStyleClass().add("menu-header");
+        band.getChildren().addAll(HomeDecor.confetti(band), heading);
+        Node up = scrollBar(scroll, -1);
+        VBox.setMargin(up, new Insets(8, 24, 0, 24));
+        VBox top = new VBox(0, band, HomeDecor.stripe(), up);
+        // Bubbles behind the games, never scrolled: the games scroll over them.
+        StackPane games = new StackPane(HomeDecor.bubbles(), scroll);
+        BorderPane menu = new BorderPane(games, top, null, scrollBar(scroll, +1), null);
         menu.setId(MENU_ID);
+        menu.getStyleClass().addAll("home-menu", HomeDecor.themeClass(settings.game().backgroundStyle()));
         content.getChildren().setAll(menu);
+    }
+
+    /** The logo of the home screen, decoded once in the background (null when the resource is missing). */
+    private Image logo() {
+        if (logo == null) {
+            URL url = Navigator.class.getResource("gazeplay-logo.png");
+            if (url == null) {
+                log.warn("No logo for the home screen");
+                return null;
+            }
+            logo = new Image(url.toExternalForm(), true);
+        }
+        return logo;
     }
 
     /** The v2 games of the home screen: those of the catalog the profile does not hide ({@code HIDDEN_GAMES}). */

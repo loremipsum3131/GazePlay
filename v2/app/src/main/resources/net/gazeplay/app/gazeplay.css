@@ -117,6 +117,12 @@
 .mascot-stage {
     -fx-background-radius: 16;
 }
+/* Its action bar (save, back): fixed at the bottom, out of what scrolls, always whole in the window. */
+.studio-actions {
+    -fx-background-color: #171b25;
+    -fx-border-color: #2a3346 transparent transparent transparent;
+    -fx-border-width: 2 0 0 0;
+}
 .calibration-button {
     -fx-min-height: 64;
 }
@@ -193,4 +199,143 @@
     -fx-pref-width: 200;
     -fx-max-width: 200;
     -fx-min-height: 64;
+}
+/* Home screen ("Rebond" site): colours of the letters of the logo, pink #ec0054, blue #006de3, yellow #fff700,
+   green #0bbe03, and their AA shades. Decoration only: transparent to the mouse, never a gaze target, still. */
+.home-menu {
+    -accent: #5aa2ff;
+}
+.home-menu.home-light {
+    -fx-background-color: #fffdf5;
+}
+.home-menu.home-dark {
+    -fx-background-color: #10131a;
+}
+/* Dark header with confetti, as on the site, whatever the style of the profile. */
+.menu-header {
+    -fx-background-color: #111111;
+}
+.menu-header .screen-title {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 30px;
+}
+.menu-header .hint {
+    -fx-text-fill: #d6d3cb;
+}
+.menu-header .tile {
+    -fx-background-color: #2a2f3c;
+    -fx-border-color: #5a6273;
+    -fx-border-width: 2;
+    -fx-border-radius: 16;
+}
+.menu-header .tile:hover {
+    -fx-background-color: #3a4152;
+}
+.menu-header .tile-label {
+    -fx-text-fill: #f7f5ee;
+}
+.confetti {
+    -fx-opacity: 0.55;
+}
+.confetti-pink { -fx-fill: #ec0054; }
+.confetti-blue { -fx-fill: #006de3; }
+.confetti-yellow { -fx-fill: #fff700; }
+.confetti-green { -fx-fill: #0bbe03; }
+/* "Rebond": round thick letters of the logo's colours, a dark outline and a white halo (contrast on any colour). */
+.rebond-letter {
+    -fx-font-size: 34px;
+    -fx-font-weight: 900;
+    -fx-effect: dropshadow(one-pass-box, #111111, 3, 1.0, 0, 0);
+}
+.rebond {
+    -fx-effect: dropshadow(one-pass-box, #ffffff, 5, 1.0, 0, 0);
+}
+.rebond-shadow {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0, 2, 4);
+}
+.rebond-pink { -fx-fill: #ec0054; }
+.rebond-blue { -fx-fill: #006de3; }
+.rebond-yellow { -fx-fill: #fff700; }
+.rebond-green { -fx-fill: #0bbe03; }
+.brand-stripe {
+    -fx-border-color: transparent transparent #111111 transparent;
+    -fx-border-width: 0 0 3 0;
+}
+.brand-stripe-part {
+    -fx-min-height: 10;
+    -fx-pref-height: 10;
+}
+.stripe-pink { -fx-background-color: #ec0054; }
+.stripe-blue { -fx-background-color: #006de3; }
+.stripe-yellow { -fx-background-color: #fff700; }
+.stripe-green { -fx-background-color: #0bbe03; }
+/* Soft bubbles behind the games. */
+.home-light .bubble { -fx-opacity: 0.16; }
+.home-dark .bubble { -fx-opacity: 0.10; }
+.bubble-pink { -fx-fill: #ec0054; }
+.bubble-blue { -fx-fill: #006de3; }
+.bubble-yellow { -fx-fill: #ffd400; }
+.bubble-green { -fx-fill: #0bbe03; }
+/* Categories: one colour each, the title in a pill (text contrast AA: 4.9 to 16.7), the same colour under the tiles. */
+.home-menu .category-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-padding: 6 22 6 22;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-border-width: 2;
+    -fx-border-color: #111111;
+}
+.home-menu .category-SING { -accent: #fff700; }
+.home-menu .category-ACTION_REACTION { -accent: #ec0054; }
+.home-menu .category-SELECTION { -accent: #006de3; }
+.home-menu .category-MEMORIZATION { -accent: #0bbe03; }
+.home-menu .category-LOGIC_MATHS { -accent: #5aa2ff; }
+.home-menu .category-LITERACY { -accent: #ff5c93; }
+.home-menu .category-MULTIMEDIA { -accent: #6fdc5f; }
+.home-menu .category-title.category-SING { -fx-background-color: #fff700; -fx-text-fill: #111111; }
+.home-menu .category-title.category-ACTION_REACTION { -fx-background-color: #cc0049; -fx-text-fill: #ffffff; }
+.home-menu .category-title.category-SELECTION { -fx-background-color: #005bbf; -fx-text-fill: #ffffff; }
+.home-menu .category-title.category-MEMORIZATION { -fx-background-color: #0a7a04; -fx-text-fill: #ffffff; }
+.home-menu .category-title.category-LOGIC_MATHS {
+    -fx-background-color: #e3f0ff;
+    -fx-text-fill: #005bbf;
+    -fx-border-color: #005bbf;
+}
+.home-menu .category-title.category-LITERACY {
+    -fx-background-color: #ffe3ee;
+    -fx-text-fill: #c40046;
+    -fx-border-color: #c40046;
+}
+.home-menu .category-title.category-MULTIMEDIA {
+    -fx-background-color: #ddf9da;
+    -fx-text-fill: #0a7a04;
+    -fx-border-color: #0a7a04;
+}
+/* Game tiles: rounded cards, a soft shadow and a band of the category's colour drawn as backgrounds (no effect to
+   repaint while scrolling, nothing that changes their size). */
+.home-menu .menu-games .tile {
+    -fx-background-radius: 20;
+    -fx-background-insets: 3 0 -5 0, 0, 0 0 7 0;
+}
+.home-light .menu-games .tile {
+    -fx-background-color: rgba(17, 17, 17, 0.12), -accent, #ffffff;
+}
+.home-light .menu-games .tile:hover {
+    -fx-background-color: rgba(17, 17, 17, 0.12), -accent, #fffbb0;
+}
+.home-light .menu-games .tile-label, .home-light #menu-empty {
+    -fx-text-fill: #111111;
+}
+.home-dark .menu-games .tile {
+    -fx-background-color: rgba(0, 0, 0, 0.45), -accent, #1d2330;
+}
+.home-dark .menu-games .tile:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.45), -accent, #2a3346;
+}
+.home-light .scroll-bar {
+    -fx-background-color: #e3f0ff;
+}
+.home-light .scroll-bar.label {
+    -fx-text-fill: #005bbf;
 }

@@ -85,6 +85,12 @@ final class MascotStudio {
     static final Duration GAZE_TIMEOUT = Duration.ofSeconds(1);
     private static final double STAGE_WIDTH = 540;
     private static final double STAGE_HEIGHT = 640;
+    /** Largest share of the width of the centre given to the stage. */
+    private static final double STAGE_SHARE = 0.45;
+    /** Smallest scale of the stage (a mascot still large enough to see). */
+    private static final double MIN_STAGE_SCALE = 0.35;
+    /** Space between the action bar and the bottom edge of the window (pixels). */
+    static final double ACTIONS_MARGIN = 28;
     private static final String SELECTED = "selected";
     private static final String TICK = "✓ ";
 
@@ -105,6 +111,7 @@ final class MascotStudio {
     private final StackPane view = new StackPane();
     private final MascotView mascot = new MascotView();
     private final StackPane stage = new StackPane();
+    private final Rectangle stageClip = new Rectangle();
     private final Label status = new Label();
     private final Label contrast = new Label();
     private final Label performance = new Label();
@@ -182,14 +189,13 @@ final class MascotStudio {
 
         stage.setId("mascot-studio-stage");
         stage.getStyleClass().add("mascot-stage");
-        stage.setMinSize(STAGE_WIDTH, STAGE_HEIGHT);
-        stage.setPrefSize(STAGE_WIDTH, STAGE_HEIGHT);
-        stage.setMaxSize(STAGE_WIDTH, STAGE_HEIGHT);
-        Rectangle clip = new Rectangle(STAGE_WIDTH, STAGE_HEIGHT);
-        clip.setArcWidth(32);
-        clip.setArcHeight(32);
-        stage.setClip(clip);
-        stage.getChildren().add(mascot);
+        stageClip.setArcWidth(32);
+        stageClip.setArcHeight(32);
+        stage.setClip(stageClip);
+        // The mascot is drawn at its chosen size and scaled with the stage on a small screen.
+        StackPane holder = new StackPane(mascot);
+        stage.getChildren().add(holder);
+        sizeStage(1);
 
         Label title = new Label(texts.text("mascot.studio.title"));
         title.getStyleClass().add("screen-title");
@@ -224,20 +230,43 @@ final class MascotStudio {
         scroll.setFitToWidth(true);
         scroll.getStyleClass().add("menu-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
+        scroll.setMinHeight(0);
         VBox right = new VBox(16, sections, scroll);
+        right.setMinHeight(0);
         HBox.setHgrow(right, Priority.ALWAYS);
         HBox centre = new HBox(24, stage, right);
         centre.setPadding(new Insets(8, 24, 8, 24));
+        // Whatever the screen, the centre takes what the header and the action bar leave, never more: the stage
+        // shrinks with it, the controls scroll, and nothing is drawn over the action bar.
+        centre.setMinSize(0, 0);
+        Rectangle centreClip = new Rectangle();
+        centreClip.widthProperty().bind(centre.widthProperty());
+        centreClip.heightProperty().bind(centre.heightProperty());
+        centre.setClip(centreClip);
+        scope.add(centreClip.widthProperty()::unbind);
+        scope.add(centreClip.heightProperty()::unbind);
+        scope.listen(centre.widthProperty(), (observable, before, now) -> fitStage(centre));
+        scope.listen(centre.heightProperty(), (observable, before, now) -> fitStage(centre));
 
         VBox save = tile(scope, "mascot-save", texts.text("mascot.save"), this::save);
         VBox back = tile(scope, "mascot-back", texts.text("mascot.back"), onBack);
         saved.setId("mascot-studio-saved");
         saved.getStyleClass().add("hint");
-        FlowPane bottom = new FlowPane(16, 16, save, back, saved);
-        bottom.setAlignment(Pos.CENTER_LEFT);
-        bottom.setPadding(new Insets(8, 24, 20, 24));
+        saved.setWrapText(true);
+        saved.setMinWidth(0);
+        HBox.setHgrow(saved, Priority.ALWAYS);
+        // The action bar: always whole in the window, at its own height, above a margin from the bottom edge.
+        HBox actions = new HBox(16, save, back, saved);
+        actions.setId("mascot-studio-actions");
+        actions.getStyleClass().add("studio-actions");
+        actions.setAlignment(Pos.CENTER_LEFT);
+        actions.setPadding(new Insets(12, 24, ACTIONS_MARGIN, 24));
+        actions.setMinHeight(Region.USE_PREF_SIZE);
+        top.setMinHeight(Region.USE_PREF_SIZE);
 
-        BorderPane layout = new BorderPane(centre, top, null, bottom, null);
+        BorderPane layout = new BorderPane(centre, top, null, actions, null);
+        // Never taller than the window (a larger minimum would push the action bar out of it).
+        layout.setMinSize(0, 0);
         view.getChildren().add(layout);
 
         // Read only: what the targets of the application receive is never changed from here.
@@ -248,6 +277,39 @@ final class MascotStudio {
         scope.listen(mascot.emotionProperty(), (observable, before, now) -> updateStatus());
         applyPreferences();
         showSection(Section.EMOTIONS);
+    }
+
+    /**
+     * Sizes the stage for the space of {@code centre}: its full size when there is room, smaller on a small screen
+     * (at most {@link #STAGE_SHARE} of the width, so that the controls keep room), never below
+     * {@link #MIN_STAGE_SCALE}.
+     */
+    private void fitStage(HBox centre) {
+        Insets padding = centre.getPadding();
+        double height = centre.getHeight() - padding.getTop() - padding.getBottom();
+        double width = (centre.getWidth() - padding.getLeft() - padding.getRight()) * STAGE_SHARE;
+        if (height <= 0 || width <= 0) {
+            return;
+        }
+        sizeStage(Math.clamp(Math.min(height / STAGE_HEIGHT, width / STAGE_WIDTH), MIN_STAGE_SCALE, 1));
+    }
+
+    private void sizeStage(double scale) {
+        double width = STAGE_WIDTH * scale;
+        double height = STAGE_HEIGHT * scale;
+        stage.setMinSize(width, height);
+        stage.setPrefSize(width, height);
+        stage.setMaxSize(width, height);
+        stageClip.setWidth(width);
+        stageClip.setHeight(height);
+        Node holder = stage.getChildren().get(0);
+        holder.setScaleX(scale);
+        holder.setScaleY(scale);
+    }
+
+    /** Scale of the stage (1: full size; tests). */
+    double stageScale() {
+        return stage.getChildren().get(0).getScaleX();
     }
 
     /** A selection tile of the menu, sized for this screen, its registrations in {@code owner}. */
