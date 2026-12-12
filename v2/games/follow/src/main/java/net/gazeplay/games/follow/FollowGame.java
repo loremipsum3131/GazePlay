@@ -75,8 +75,8 @@ public final class FollowGame implements Game<FollowVariant> {
         pointer.getStyleClass().add(POINTER_STYLE);
         context.root().getChildren().add(pointer);
 
-        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene root. The game area receives both, in its own
-        // coordinates (v1 fed the tracker only during a video recording: GAZE-COMPAT, same fix as sprintfinish).
+        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene root; the tracker reached them through the root that
+        // addStats registers (GAZE-COMPAT §2 bis). The game area receives both, in its own coordinates: parity.
         context.gaze().onGaze(context.root(), (type, x, y) -> {
             if (type == GazeEventType.MOVED) {
                 maze.pointAt(x, y);

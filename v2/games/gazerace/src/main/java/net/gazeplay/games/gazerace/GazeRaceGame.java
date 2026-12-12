@@ -105,8 +105,8 @@ public final class GazeRaceGame implements Game<GazeRaceVariant> {
         spin = context.scope().animate(new RotateTransition(Duration.seconds(1), player));
         spin.setByAngle(360);
 
-        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene. The game area receives both (v1 fed the tracker
-        // only during a video recording, as in follow and sprintfinish).
+        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene; the tracker reached them through the root that
+        // addStats registers (GAZE-COMPAT §2 bis). The game area receives both: parity.
         context.gaze().onGaze(context.root(), (type, x, y) -> {
             if (type == GazeEventType.MOVED) {
                 race.pointAt(x, y);

@@ -86,8 +86,8 @@ public final class CasseBriqueGame implements Game<CasseBriqueVariant> {
             add(brick);
         }
 
-        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene root move the bar at once. The game area receives
-        // both (v1 fed the tracker only during a video recording, as in follow and sprintfinish).
+        // v1: GAZE_MOVED and MOUSE_MOVED filters on the scene root move the bar at once; the tracker reached them
+        // through the root that addStats registers (GAZE-COMPAT §2 bis). The game area receives both: parity.
         context.gaze().onGaze(context.root(), (type, x, y) -> {
             if (type == GazeEventType.MOVED) {
                 breakout.lookAt(x, y);
