@@ -126,6 +126,56 @@ class WhereIsItCustomGameSmokeTest {
         }
     }
 
+    @Test
+    void aCardWhosePictureCannotBeReadIsSelectableOnItsWholeSurface() throws IOException {
+        Path files = temp.resolve("files");
+        Path folder = caregiverFolder(files.resolve("whereisit/Illisible"));
+        // Every picture corrupted: both cards are empty, the one to find included.
+        for (String thing : List.of("bus", "maison", "vélo")) {
+            Files.writeString(folder.resolve("images").resolve(thing).resolve(thing + ".png"), "not a picture");
+        }
+        try (GameHarness harness = GameHarness.launch(WhereIsItCustomGame.class, CustomVariant.GRID_1X2, FAST,
+            GameHarness.Options.DEFAULT.withFilesDirectory(files).withVariantFolder("Illisible"))) {
+            harness.waitUntil(() -> cards(harness).size() == 2, QUESTION, "the cards");
+            assertThat(picturesLoaded(harness)).isZero();
+            // The mouse: JavaFX picks the card at its corners (its transparent area), not only where a picture is.
+            assertThat(cornersPicked(harness)).isTrue();
+            harness.waitUntil(() -> !rootDisabled(harness), Duration.ofSeconds(5), "the end of the mouse pause");
+
+            // The eye tracker, near a corner of each card.
+            int wrong = firstWrongCard(harness);
+            harness.fixate(node -> (PictureCard.STYLE + "-" + wrong).equals(node.getId()), -0.9, -0.9, FIXATION);
+            harness.lookAway();
+            harness.waitUntil(() -> crossShown(harness, wrong), Duration.ofSeconds(5), "the cross");
+            harness.fixate(node -> node.getStyleClass().contains(PictureCard.WINNER_STYLE), 0.9, 0.9, FIXATION);
+            harness.lookAway();
+            assertThat(harness.goalsReached()).isEqualTo(1);
+        }
+    }
+
+    /** Whether the top node JavaFX finds at each corner of each card belongs to that card. */
+    private static boolean cornersPicked(GameHarness harness) {
+        return FxToolkit.call(() -> {
+            for (Node node : harness.context().root().getChildren()) {
+                if (node instanceof PictureCard card) {
+                    javafx.geometry.Bounds bounds = card.getBoundsInParent();
+                    for (double[] corner : new double[][] {{bounds.getMinX() + 2, bounds.getMinY() + 2},
+                        {bounds.getMaxX() - 2, bounds.getMaxY() - 2}}) {
+                        javafx.geometry.Point2D local = card.parentToLocal(corner[0], corner[1]);
+                        if (!card.contains(local)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        });
+    }
+
+    private static boolean rootDisabled(GameHarness harness) {
+        return FxToolkit.call(() -> harness.context().root().isDisable());
+    }
+
     private static void play(GameHarness.Options options) {
         try (GameHarness harness = GameHarness.launch(WhereIsItCustomGame.class, CustomVariant.GRID_1X2, FAST,
             options)) {
