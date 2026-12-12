@@ -54,6 +54,27 @@ public record GameDescriptor(String id, String legacyName, List<GameCategory> ca
                     + " of game " + id);
             }
         }
+        if (variants.stream().map(GameDescriptor::numberOf).filter(Objects::nonNull).distinct().count() > 1) {
+            throw new IllegalArgumentException("The variants of game " + id + " take different numbers: "
+                + "every NumberedVariant must return the same VariantNumber (or null)");
+        }
+    }
+
+    private static VariantNumber numberOf(Enum<?> variant) {
+        return variant instanceof NumberedVariant numbered ? numbered.number() : null;
+    }
+
+    /**
+     * The number the variants of this game take ({@link NumberedVariant}), the same for all of them; empty when no
+     * variant takes one.
+     */
+    public java.util.Optional<VariantNumber> variantNumber() {
+        return variants.stream().map(GameDescriptor::numberOf).filter(Objects::nonNull).findFirst();
+    }
+
+    /** Whether {@code variant} takes the {@linkplain #variantNumber() number} of the game. */
+    public static boolean takesNumber(Enum<?> variant) {
+        return numberOf(variant) != null;
     }
 
     /** Reads the descriptor of {@code type}. */

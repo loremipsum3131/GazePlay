@@ -57,7 +57,10 @@ public final class GameSession implements GameContext, AutoCloseable {
     private final long seed;
     private final DefaultGameScope scope = new DefaultGameScope();
     private final ClasspathAssets assets;
-    private final ClipAudio audio;
+    private final SessionAudio audio;
+    private final SessionCaregiver caregiver;
+    private final SessionStorage storage;
+    private Integer variantNumber;
     private final Translations translations;
     private final SessionStats stats = new SessionStats();
     private final RandomGenerator random;
@@ -107,7 +110,10 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.seed = seed;
         ClassLoader loader = descriptor.type().getClassLoader();
         this.assets = new ClasspathAssets(loader, descriptor.resourceRoots());
-        this.audio = new ClipAudio(assets, settings.effectsVolume());
+        this.audio = new SessionAudio(new ClipAudio(assets, settings.effectsVolume()),
+            new MidiNotes(settings.effectsVolume()));
+        this.caregiver = new SessionCaregiver(scope, root, () -> !closed);
+        this.storage = new SessionStorage(descriptor.id(), () -> !closed);
         this.translations = BundleTranslations.forGame(loader, settings.locale(), descriptor.resourceRoots());
         this.random = new SplittableRandom(seed);
         this.filesDirectory = filesDirectory;
@@ -122,6 +128,41 @@ public final class GameSession implements GameContext, AutoCloseable {
         this.reservedKeys = java.util.Set.of(Objects.requireNonNull(quitKey, "quitKey"));
     }
 
+    /**
+     * The number chosen with the variant on the variant screen ({@link net.gazeplay.sdk.NumberedVariant}); ignored
+     * when the variant takes none, brought back within its bounds otherwise. Call before {@link #start()}; without
+     * it, {@link #variantNumber()} is the default value.
+     */
+    public void setVariantNumber(int number) {
+        this.variantNumber = number;
+    }
+
+    /**
+     * {@code GAZE_DRIVEN_CURSOR}: the clicks are those of a program driving the pointer from the eyes, so
+     * {@link net.gazeplay.sdk.Caregiver#onClick} ignores them, as the tiles of the menu do. Call before {@link #start()}.
+     */
+    public void setClicksIgnored(boolean ignored) {
+        caregiver.setClicksIgnored(ignored);
+    }
+
+    /** The file dialog of the caregiver (default: the system's dialog; tests: a scripted choice). */
+    public void setFileChoice(FileChoice fileChoice) {
+        caregiver.setFileChoice(fileChoice);
+    }
+
+    /**
+     * Where {@link #storage()} keeps the game's data: the profile's store (ADR-0014). Without it, the data live in
+     * memory for this session only (tests, game harness). Call before {@link #start()}.
+     */
+    public void storeGameDataIn(net.gazeplay.core.data.GameDataStore store) {
+        storage.setStore(store);
+    }
+
+    /** The application's background music, paused by {@link net.gazeplay.sdk.Audio#pauseBackgroundMusic()}. */
+    public void setBackgroundMusic(BackgroundMusic music) {
+        audio.setBackgroundMusic(music);
+    }
+
     /** Instantiates the game and calls {@link Game#start}. JavaFX thread. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void start() {
@@ -134,6 +175,7 @@ public final class GameSession implements GameContext, AutoCloseable {
         game = new WeakReference<>(instance);
         log.info("Starting game {} variant {} seed {}", descriptor.id(), variant, seed);
         startRecording();
+        caregiver.started(System.nanoTime());
         instance.start(this, (Enum) variant);
         started = true;
     }
@@ -260,6 +302,31 @@ public final class GameSession implements GameContext, AutoCloseable {
     }
 
     @Override
+    public net.gazeplay.sdk.Caregiver caregiver() {
+        return caregiver;
+    }
+
+    @Override
+    public net.gazeplay.sdk.GameStorage storage() {
+        return storage;
+    }
+
+    @Override
+    public int variantNumber() {
+        net.gazeplay.sdk.VariantNumber number = GameDescriptor.takesNumber(variant)
+            ? descriptor.variantNumber().orElseThrow() : null;
+        if (number == null) {
+            throw new IllegalStateException("Variant " + variant + " of " + descriptor.id() + " takes no number");
+        }
+        return variantNumber == null ? number.defaultValue() : number.clamp(variantNumber);
+    }
+
+    /** Whether the game paused the background music (tests). */
+    boolean backgroundMusicPaused() {
+        return audio.backgroundMusicPaused();
+    }
+
+    @Override
     public Translations translations() {
         return translations;
     }
@@ -343,7 +410,8 @@ public final class GameSession implements GameContext, AutoCloseable {
         closed = true;
         scope.close();
         saveStatistics();
-        audio.stopAll();
+        audio.close();
+        caregiver.close();
         assets.clear();
         userImages.values().forEach(net.gazeplay.core.media.UserImageLibrary::close);
         userImages.clear();
@@ -379,6 +447,14 @@ public final class GameSession implements GameContext, AutoCloseable {
 
         @Override
         public GazeRegistration onGaze(Node node, NodeGazeHandler handler) {
+            scope.ensureOpen();
+            GazeRegistration registration = gazeService.register(node, handler);
+            Runnable release = scope(registration);
+            return release::run;
+        }
+
+        @Override
+        public GazeRegistration onGaze(Node node, net.gazeplay.sdk.ChannelGazeHandler handler) {
             scope.ensureOpen();
             GazeRegistration registration = gazeService.register(node, handler);
             Runnable release = scope(registration);

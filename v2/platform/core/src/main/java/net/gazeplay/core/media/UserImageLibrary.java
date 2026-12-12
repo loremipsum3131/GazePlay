@@ -187,6 +187,15 @@ public final class UserImageLibrary implements UserImages {
         return url.toExternalForm() + "@" + size.width() + "x" + size.height() + (size.keepRatio() ? "r" : "");
     }
 
+    /**
+     * Decodes a picture chosen by the user as large as possible within {@code maxWidth} x {@code maxHeight}, natural
+     * proportions kept, with the same safety checks as the library (pixels, frames, readable headers); null when it
+     * cannot be used (logged with its file name only). Blocking: never on the JavaFX thread.
+     */
+    public static Image decodeFitting(URL url, double maxWidth, double maxHeight) {
+        return decode(url, new Size(maxWidth, maxHeight, true));
+    }
+
     /** Decodes one picture; null when it cannot be used. Any thread (JavaFX images may be created off it). */
     private static Image decode(URL url, Size size) {
         if (tooLarge(url)) {

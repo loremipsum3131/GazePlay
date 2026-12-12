@@ -251,4 +251,72 @@ class FxGazeServiceTest {
         lookAtTarget(250);
         assertThat(fired).hasValue(1);
     }
+
+    /** A pointer event as JavaFX delivers it to the node (the real pointer is not moved). */
+    private static void firePointer(javafx.scene.Node node, javafx.event.EventType<javafx.scene.input.MouseEvent> type,
+                                    double x, double y) {
+        FxToolkit.run(() -> {
+            var screen = node.localToScreen(x, y);
+            javafx.event.Event.fireEvent(node, new javafx.scene.input.MouseEvent(type, x, y, screen.getX(),
+                screen.getY(), javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false,
+                false, false, false, true, null));
+        });
+    }
+
+    /**
+     * Channel of the events (room, draw): tracker samples come as EYE_TRACKER, pointer events as POINTER, each with
+     * its own enter / move / exit sequence, in local coordinates; and the plain handler of the same node receives
+     * exactly the same events, without the channel.
+     */
+    @Test
+    void channelHandlerTellsTheEyeTrackerFromThePointerAndChangesNothingElse() throws InterruptedException {
+        // The real pointer away from the window: only the events of this test reach the target.
+        FxToolkit.run(() -> new javafx.scene.robot.Robot().mouseMove(stage.getX() + stage.getWidth() + 50,
+            stage.getY() + stage.getHeight() + 50));
+        TimeUnit.MILLISECONDS.sleep(150);
+        java.util.List<String> withChannel = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.List<String> plain = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var registrations = FxToolkit.call(() -> java.util.List.of(
+            service.register(target, (net.gazeplay.sdk.ChannelGazeHandler) (channel, type, x, y) ->
+                withChannel.add(channel + " " + type + (Double.isNaN(x) ? "" : " " + Math.round(x) + "," + Math.round(y)))),
+            service.register(target, (net.gazeplay.sdk.NodeGazeHandler) (type, x, y) ->
+                plain.add(type + (Double.isNaN(x) ? "" : " " + Math.round(x) + "," + Math.round(y))))));
+        assertThat(FxToolkit.call(service::registeredCount)).isEqualTo(4);
+
+        lookAtTarget(100);
+        tracker.lookAt(-5000, -5000);
+        TimeUnit.MILLISECONDS.sleep(100);
+        assertThat(withChannel).isNotEmpty().allMatch(event -> event.startsWith("EYE_TRACKER "));
+        assertThat(withChannel.get(0)).isEqualTo("EYE_TRACKER ENTERED 200,200");
+        assertThat(withChannel).contains("EYE_TRACKER MOVED 200,200").last().asString()
+            .startsWith("EYE_TRACKER EXITED");
+        assertThat(plain).containsExactlyElementsOf(
+            withChannel.stream().map(event -> event.substring("EYE_TRACKER ".length())).toList());
+
+        withChannel.clear();
+        plain.clear();
+        firePointer(target, javafx.scene.input.MouseEvent.MOUSE_ENTERED, 120, 130);
+        firePointer(target, javafx.scene.input.MouseEvent.MOUSE_MOVED, 121, 131);
+        firePointer(target, javafx.scene.input.MouseEvent.MOUSE_EXITED, 122, 132);
+        assertThat(withChannel).containsExactly("POINTER ENTERED 120,130", "POINTER MOVED 121,131",
+            "POINTER EXITED 122,132");
+        assertThat(plain).containsExactly("ENTERED 120,130", "MOVED 121,131", "EXITED 122,132");
+
+        FxToolkit.run(() -> registrations.forEach(net.gazeplay.sdk.GazeRegistration::close));
+        assertThat(FxToolkit.call(service::registeredCount)).isZero();
+    }
+
+    /** An error in a channel handler is isolated: the other targets keep receiving the gaze. */
+    @Test
+    void failingChannelHandlerDoesNotBreakOtherTargets() throws InterruptedException {
+        AtomicInteger fired = new AtomicInteger();
+        FxToolkit.run(() -> {
+            service.register(target, (net.gazeplay.sdk.ChannelGazeHandler) (channel, type, x, y) -> {
+                throw new IllegalStateException("game bug");
+            });
+            service.registerDwell(target, DwellSpec.of(Duration.ofMillis(100)), fired::incrementAndGet);
+        });
+        lookAtTarget(300);
+        assertThat(fired).hasValue(1);
+    }
 }

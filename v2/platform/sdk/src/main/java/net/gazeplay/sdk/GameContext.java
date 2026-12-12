@@ -41,6 +41,23 @@ public interface GameContext {
      */
     UserImages userImages(String folder);
 
+    /**
+     * Actions of the caregiver, by click only (v1 buttons that worked by click: load an image, open a file). Never
+     * needed by the player.
+     */
+    Caregiver caregiver();
+
+    /** Small texts kept for the profile from one game to the next (high scores), ADR-0014. */
+    GameStorage storage();
+
+    /**
+     * The number chosen with the variant on the variant screen ({@link NumberedVariant}), or its default value when
+     * the game was started otherwise (command line).
+     *
+     * @throws IllegalStateException when the variant takes no number
+     */
+    int variantNumber();
+
     /** Texts of the game in the user's language. */
     Translations translations();
 
