@@ -15,6 +15,6 @@
 | [0011](0011-format-des-statistiques.md) | Format et stockage des statistiques v2 | Acceptée |
 | [0012](0012-confidentialite-des-statistiques.md) | Enregistrement et conservation des statistiques par profil | Proposée |
 | [0014](0014-donnees-des-jeux-par-profil.md) | Données persistantes des jeux, par profil (`<profil>/data/<id>/`) ; ajout : images (colors) | Acceptée |
-| [0015](0015-rapports-de-resultats.md) | Rapports de résultats des jeux (gazeplayEval) : CSV sans identité, à côté des statistiques | Proposée |
+| [0015](0015-rapports-de-resultats.md) | Rapports de résultats des jeux (gazeplayEval) : CSV sans identité, à côté des statistiques | Acceptée |
 
 Nouvelle décision : copier le format, numéro suivant, statut « Proposée » tant qu'elle n'est pas validée.

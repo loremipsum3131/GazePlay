@@ -1,6 +1,6 @@
 # ADR-0015 — Rapports de résultats des jeux (évaluations)
 
-- Statut : **Proposée** (implémentée sur `refonte/v2-sdk-extensions-2`, en attente de validation : données personnelles de santé)
+- Statut : **Acceptée** (validée par l'utilisateur le 2026-12-12)
 - Date : 2026-12-12
 - Complète : [ADR-0011](0011-format-des-statistiques.md) (statistiques), [ADR-0012](0012-confidentialite-des-statistiques.md) (enregistrement et conservation)
 
@@ -22,7 +22,7 @@ Contenu v1 : nom de l'évaluation, date, durée, nombre d'images et de sons, ite
 
 gazeplayEvalTest (démonstration avec deux items fournis) n'écrit aucun rapport.
 
-## Décision proposée
+## Décision
 
 1. **API** : `ctx.report().save(lignes, résultat -> …)` (`Report`, SDK). Le jeu fournit un tableau de cellules texte ; la plateforme l'écrit. Un jeu n'écrit jamais de fichier lui-même.
 2. **Format : CSV**, plus de XLSX ni d'Apache POI.
@@ -49,7 +49,7 @@ gazeplayEvalTest (démonstration avec deux items fournis) n'écrit aucun rapport
 − Les rapports ne sont pas encore **affichés** par l'écran Statistiques (seulement exportés et supprimés avec le reste).
 − Les rapports v1 (`.csv` UTF-16 et `.xlsx`) restent où ils sont : la purge, qui ne vise que les noms v2, ne les touche pas (même règle que l'ADR-0012 §3).
 
-## À valider
+## Points validés par l'utilisateur le 2026-12-12
 
 1. **Aucune identité dans le rapport** (clés `Profil` et `Anonymous` ignorées). Alternative : accepter un pseudonyme ou des initiales saisis dans `config.json`.
 2. **`STATS_RECORDING = none` bloque aussi les rapports.** Alternative : un réglage distinct « rapports d'évaluation », si une structure veut les rapports sans aucune statistique.
