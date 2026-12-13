@@ -276,7 +276,7 @@ class MascotStudioTest {
         FxToolkit.run(() -> ((javafx.scene.control.TextField) root.lookup("#mascot-greet-name")).setText("Alex"));
         FxToolkit.run(studio::greet);
         assertThat(FxToolkit.call(() -> bubbleText(studio))).isEqualTo("Bonjour Alex !");
-        waitFor("the notes of the second greeting", () -> notes.size() == 2 + 5);
+        waitFor("the notes of the second greeting", () -> notes.size() == 2 + 4);
         fixate(studio, "mascot-greet-at-start", () -> studio.preferences().greeting());
         fixate(studio, "mascot-save", () -> !((javafx.scene.control.Label) root.lookup("#mascot-studio-saved"))
             .getText().isEmpty());

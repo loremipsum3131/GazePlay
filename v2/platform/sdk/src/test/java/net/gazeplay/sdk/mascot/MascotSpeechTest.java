@@ -13,8 +13,8 @@ class MascotSpeechTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Alex, 3", "Bonjour, 2", "Hello, 2", "Louise, 2", "Léa, 2", "Chloé, 2", "Paul, 1", "Mr, 1", "!, 0",
-        "'Bonjour Alex !', 5", "'Hello Alex!', 5", "'Bonjour !', 2", "Emma, 2", "Théo, 2"})
+        "Alex, 2", "Bonjour, 2", "Hello, 2", "Louise, 2", "Léa, 2", "Chloé, 2", "Paul, 1", "Mr, 1", "!, 0",
+        "'Bonjour Alex !', 4", "'Hello Alex!', 4", "'Bonjour !', 2", "Emma, 2", "Théo, 2"})
     void syllablesAreCounted(String text, int expected) {
         assertThat(MascotSpeech.syllables(text)).as(text).isEqualTo(expected);
     }

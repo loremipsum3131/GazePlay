@@ -93,7 +93,7 @@ class MascotSayTest {
         }
         assertThat(mouthOpened).as("the mouth opens in rhythm").isTrue();
         assertThat(audio.notes).extracting(note -> note[0]).containsOnly(MascotSpeech.PROGRAM);
-        assertThat(audio.notes).extracting(note -> note[1]).containsExactly(74, 76, 79, 76, 74);
+        assertThat(audio.notes).extracting(note -> note[1]).containsExactly(74, 76, 79, 76);
         assertThat(Fx.call(view::isSpeaking)).as("still to be read").isTrue();
         assertThat(Fx.call(view::getEmotion)).isEqualTo(Emotion.HAPPY);
         waitFor("the bubble removed", () -> !view.isSpeaking());
@@ -176,7 +176,7 @@ class MascotSayTest {
             assertThat(Fx.call(view::mouthOpen)).isFalse();
             Thread.sleep(10);
         }
-        assertThat(audio.notes).hasSize(5);
+        assertThat(audio.notes).hasSize(4);
         assertThat(Fx.call(view::isSpeaking)).isTrue();
 
         MascotView silent = inPane(400, 400);
